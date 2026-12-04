@@ -179,3 +179,32 @@
         scroll-behavior: auto !important;
     }
 }
+
+@media print {
+    @page {
+        margin: 8mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .receipt-sheet {
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+    }
+
+    .receipt-sheet,
+    .receipt-sheet * {
+        color: #000000 !important;
+        border-color: #222222 !important;
+        box-shadow: none !important;
+    }
+}

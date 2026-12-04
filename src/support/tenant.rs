@@ -1,3 +1,5 @@
+use laravel::prelude::*;
+
 use crate::models::{Branch, Shop, ShopMember, ShopRole, User};
 
 /// Verified proof that `user_id` is an active member of `shop_id`.
@@ -109,5 +111,19 @@ impl ShopScope {
             .filter(Branch::id.eq(branch_id))
             .first_or_fail()
             .await
+    }
+
+    pub async fn resolve_active(user: &User, session: &Session) -> laravel::Result<Self> {
+        let preferred_shop_id: Option<u64> = session.get("current_shop_id");
+        let Some(scope) = Self::resolve(user, preferred_shop_id).await? else {
+            return Err(laravel::abort(403));
+        };
+        Ok(scope)
+    }
+
+    pub async fn resolve_owner(user: &User, session: &Session) -> laravel::Result<Self> {
+        let scope = Self::resolve_active(user, session).await?;
+        scope.require_owner()?;
+        Ok(scope)
     }
 }

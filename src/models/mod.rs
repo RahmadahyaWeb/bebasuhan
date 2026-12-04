@@ -1,11 +1,41 @@
+mod audit_log;
 mod branch;
+mod customer;
+mod gallery_photo;
+mod loyalty_program;
+mod order;
+mod order_item;
+mod order_photo;
+mod order_status_log;
+mod payment_proof;
+mod pickup_zone;
+mod review;
 mod service;
 mod shop;
 mod shop_member;
+mod shop_photo;
+mod status_stage;
 mod user;
+mod voucher;
 
+pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use branch::{Branch, BranchFactory, BranchPolicy};
+pub use customer::{Customer, CustomerFactory, CustomerPolicy};
+pub use gallery_photo::{GalleryPhoto, GalleryPhotoFactory, GalleryPhotoPolicy};
+pub use loyalty_program::{
+    AfterFullMode, LoyaltyMilestone, LoyaltyMode, LoyaltyProgram, LoyaltyProgramFactory, LoyaltyRewardType, StampIcon,
+};
+pub use order::{DeliveryKind, Order, OrderFactory, OrderPolicy, OrderSource, PayStatus};
+pub use order_item::OrderItem;
+pub use order_photo::{OrderPhoto, OrderPhotoKind};
+pub use order_status_log::OrderStatusLog;
+pub use payment_proof::{PaymentProof, PaymentProofFactory, PaymentProofPolicy, ProofStatus};
+pub use pickup_zone::{PickupZone, PickupZoneFactory, PickupZonePolicy};
+pub use review::Review;
 pub use service::{Service, ServiceFactory, ServicePolicy};
 pub use shop::{DayHours, OpeningHours, Plan, ProPeriod, Shop, ShopFactory, ShopPolicy};
 pub use shop_member::{ShopMember, ShopMemberFactory, ShopMemberPolicy, ShopRole};
+pub use shop_photo::{MAX_SHOP_PHOTOS, ShopPhoto, ShopPhotoFactory, ShopPhotoPolicy};
+pub use status_stage::{StatusStage, StatusStageFactory, StatusStagePolicy};
 pub use user::{User, UserFactory};
+pub use voucher::{Voucher, VoucherFactory, VoucherPolicy, VoucherRedemption, VoucherType};

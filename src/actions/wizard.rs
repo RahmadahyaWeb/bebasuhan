@@ -1,6 +1,7 @@
 use laravel::db;
 use laravel::model::{create, update};
 
+use crate::actions::audit;
 use crate::models::{Branch, OpeningHours, Service, Shop, ShopMember, ShopRole, User};
 use crate::support::shop_rules::prefix_from_name;
 use crate::support::tenant::ShopScope;
@@ -74,6 +75,15 @@ pub async fn save_opening_hours(
     })
     .await?;
 
+    audit::record(
+        scope,
+        "settings.update",
+        "shop",
+        scope.shop_id,
+        Some(serde_json::json!({ "fields": ["opening_hours", "timezone"] })),
+    )
+    .await?;
+
     Ok(shop)
 }
 
@@ -113,6 +123,15 @@ pub async fn save_qris(scope: &ShopScope, qris_static: &str) -> laravel::Result<
     let mut shop = scope.shop.clone();
     update!(shop { qris_static }).await?;
 
+    audit::record(
+        scope,
+        "settings.update",
+        "shop",
+        scope.shop_id,
+        Some(serde_json::json!({ "fields": ["qris_static"] })),
+    )
+    .await?;
+
     Ok(shop)
 }
 
@@ -129,6 +148,15 @@ pub async fn save_maps(scope: &ShopScope, google_place_id: &str, maps_url: Optio
     } else {
         update!(shop { google_place_id }).await?;
     }
+
+    audit::record(
+        scope,
+        "settings.update",
+        "shop",
+        scope.shop_id,
+        Some(serde_json::json!({ "fields": ["maps_url", "google_place_id"] })),
+    )
+    .await?;
 
     Ok(shop)
 }

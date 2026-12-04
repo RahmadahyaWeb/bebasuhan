@@ -1,0 +1,40 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import field %}
+
+{% block content %}
+<div>
+    <a href="/zona" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Zona pickup</a>
+    <h1 class="type-display mt-1">{{ "Edit zona pickup" if zone else "Tambah zona pickup" }}</h1>
+</div>
+
+<form
+    method="POST"
+    action="{{ '/zona/' ~ zone.id if zone else '/zona' }}"
+    class="max-w-xl space-y-5 rounded-2xl border border-border bg-card p-5"
+>
+    {{ csrf_field() }}
+
+    {{ field(name="name", label="Nama zona", value=(zone.name if zone else ""), attrs={"placeholder": "Contoh: Banjarbaru (sampai 5 km)", "maxlength": "60", "required": true}) }}
+    {{ field(name="fee", label="Ongkir jemput (Rupiah)", type="number", value=(zone.fee if zone else 10000), attrs={"inputmode": "numeric", "min": "0", "required": true}) }}
+
+    <label class="flex min-h-11 items-center gap-2.5 text-base">
+        <input type="checkbox" name="active" value="on" {% if not zone or zone.active %}checked{% endif %} class="size-4 rounded border-input">
+        <span>Aktifkan zona ini di form order</span>
+    </label>
+
+    <div class="flex flex-wrap items-center gap-3 pt-2">
+        {% call button(variant="primary", size="touch", type="submit") %}
+            {{ "Simpan perubahan" if zone else "Simpan zona" }}
+        {% endcall %}
+        {% call link_button(href="/zona", variant="outline", size="touch") %}Batal{% endcall %}
+    </div>
+</form>
+
+{% if zone %}
+    <form method="POST" action="/zona/{{ zone.id }}/hapus" class="max-w-xl">
+        {{ csrf_field() }}
+        {% call button(variant="destructive", size="touch", type="submit") %}Hapus zona{% endcall %}
+    </form>
+{% endif %}
+{% endblock %}

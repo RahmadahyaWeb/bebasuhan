@@ -1,6 +1,6 @@
 {% extends "layouts.app" %}
 
-{% block theme_color %}{{ shop_accent_color|default('#ffffff') }}{% endblock %}
+{% block theme_color %}{{ "#ffffff" if has_photo_hero is defined and has_photo_hero else shop_accent_color|default("#ffffff") }}{% endblock %}
 
 {% block body_attrs %}style="--brand: {{ shop_accent_color|default('#141414') }};"{% endblock %}
 

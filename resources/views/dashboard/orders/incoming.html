@@ -1,0 +1,129 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.badge" import status_badge %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="type-display">Order masuk</h1>
+        <p class="type-body-sm mt-1 text-muted-foreground">
+            Order online yang menunggu kamu terima atau tolak. Yang paling lama berada di atas.
+        </p>
+    </div>
+    {% call link_button(href="/order/baru", variant="outline", size="touch") %}
+        + Input order
+    {% endcall %}
+</div>
+
+{% include "dashboard/orders/_tabs.html" %}
+
+{% if orders|length == 0 %}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="type-title">Tidak ada order menunggu konfirmasi</p>
+        <p class="type-body-sm mt-1 text-muted-foreground">Order online dari halaman toko akan masuk ke sini.</p>
+    </div>
+{% else %}
+    <ul class="space-y-4">
+        {% for o in orders %}
+            <li class="rounded-2xl border border-border bg-card p-5 space-y-4" data-incoming-card>
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="/order/{{ o.id }}" class="font-heading text-lg font-semibold tabular-nums hover:underline">
+                                {{ o.code }}
+                            </a>
+                            {{ status_badge(o.status_label, tone="pending") }}
+                            <span class="type-label text-muted-foreground">{{ o.waiting_age_label }}</span>
+                        </div>
+                        <p class="mt-1 text-sm font-medium">
+                            {{ o.customer_name }}
+                            <span class="font-normal text-muted-foreground">· {{ o.customer_phone_display }}</span>
+                        </p>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-heading text-lg font-semibold tabular-nums">{{ o.total|rupiah }}</p>
+                        <p class="type-label text-muted-foreground">Subtotal {{ o.subtotal|rupiah }}</p>
+                    </div>
+                </div>
+
+                <div class="rounded-xl bg-muted/50 px-3.5 py-2.5 text-sm space-y-1">
+                    <p class="font-medium">{{ o.items_summary }}</p>
+                    <p class="text-muted-foreground">
+                        {{ o.pickup_tag_label }}
+                        {% if o.pickup_zone_name %} · {{ o.pickup_zone_name }}{% endif %}
+                        {% if o.pickup_slot_label %} · {{ o.pickup_slot_label }}{% endif %}
+                    </p>
+                    {% if o.pickup_address %}
+                        <p class="text-muted-foreground">Alamat: {{ o.pickup_address }}</p>
+                    {% endif %}
+                    {% if o.customer_note %}
+                        <p class="text-foreground">Catatan: {{ o.customer_note }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="grid gap-3 border-t border-border pt-4 lg:grid-cols-2">
+                    <form method="POST" action="/order/{{ o.id }}/terima" class="space-y-3 rounded-xl border border-border p-3.5">
+                        {{ csrf_field() }}
+                        <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+                            <input
+                                type="checkbox"
+                                name="change_price"
+                                value="on"
+                                data-price-adjust-toggle
+                                class="size-4 rounded border-input accent-primary"
+                            >
+                            <span>Sesuaikan harga layanan</span>
+                        </label>
+                        <div class="hidden space-y-2.5" data-price-adjust-fields>
+                            <div>
+                                <label for="adj-sub-{{ o.id }}" class="block type-label font-medium">Harga layanan baru (Rp)</label>
+                                <input
+                                    id="adj-sub-{{ o.id }}"
+                                    name="subtotal"
+                                    type="number"
+                                    min="0"
+                                    max="100000000"
+                                    value="{{ o.subtotal }}"
+                                    class="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring"
+                                >
+                            </div>
+                            <div>
+                                <label for="adj-reason-{{ o.id }}" class="block type-label font-medium">Alasan perubahan harga</label>
+                                <input
+                                    id="adj-reason-{{ o.id }}"
+                                    name="reason"
+                                    type="text"
+                                    maxlength="200"
+                                    placeholder="Contoh: Tambah unyellowing sol"
+                                    class="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring"
+                                >
+                            </div>
+                        </div>
+                        {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+                            Terima order
+                        {% endcall %}
+                    </form>
+
+                    <form method="POST" action="/order/{{ o.id }}/tolak" class="flex flex-col justify-between gap-3 rounded-xl border border-border p-3.5">
+                        {{ csrf_field() }}
+                        <div>
+                            <label for="rej-reason-{{ o.id }}" class="block type-label font-medium">Alasan penolakan (opsional)</label>
+                            <input
+                                id="rej-reason-{{ o.id }}"
+                                name="reason"
+                                type="text"
+                                maxlength="255"
+                                placeholder="Contoh: Slot penuh minggu ini"
+                                class="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring"
+                            >
+                        </div>
+                        {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full text-destructive hover:bg-destructive/10"}) %}
+                            Tolak order
+                        {% endcall %}
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

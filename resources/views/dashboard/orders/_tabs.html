@@ -1,0 +1,29 @@
+<nav aria-label="Kategori order" class="flex gap-1.5 overflow-x-auto pb-1">
+    <a
+        href="/order"
+        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'aktif' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
+    >
+        <span>Aktif</span>
+        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'aktif' else 'bg-muted text-muted-foreground' }}">
+            {{ tabs.active }}
+        </span>
+    </a>
+    <a
+        href="/order/masuk"
+        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'masuk' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
+    >
+        <span>Masuk</span>
+        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'masuk' else 'bg-muted text-muted-foreground' }}">
+            {{ tabs.waiting }}
+        </span>
+    </a>
+    <a
+        href="/order/selesai"
+        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'selesai' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
+    >
+        <span>Selesai</span>
+        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'selesai' else 'bg-muted text-muted-foreground' }}">
+            {{ tabs.closed }}
+        </span>
+    </a>
+</nav>

@@ -1,0 +1,47 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import link_button %}
+{% from "components.badge" import status_badge %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="type-display">Zona pickup</h1>
+        <p class="type-body-sm mt-1 text-muted-foreground">
+            Pelanggan yang minta sepatunya dijemput memilih salah satu zona ini. Ongkir ikut ke total.
+        </p>
+    </div>
+    {% call link_button(href="/zona/baru", variant="primary", size="touch") %}
+        Tambah zona
+    {% endcall %}
+</div>
+
+{% if zones|length == 0 %}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="type-title">Belum ada zona</p>
+        <p class="type-body-sm mt-1 text-muted-foreground">Tanpa zona, pelanggan hanya bisa antar sendiri ke toko.</p>
+    </div>
+{% else %}
+    <ol class="divide-y divide-border rounded-2xl border border-border bg-card">
+        {% for z in zones %}
+            <li class="flex items-center gap-3 p-4">
+                <a href="/zona/{{ z.id }}" class="flex min-w-0 flex-1 flex-col justify-center rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="truncate type-title">{{ z.name }}</span>
+                        {% if not z.active %}
+                            {{ status_badge("Nonaktif", tone="muted") }}
+                        {% endif %}
+                    </div>
+                    <span class="type-body-sm mt-0.5 text-muted-foreground tabular-nums">
+                        {{ z.fee|rupiah if z.fee > 0 else "Gratis" }}
+                    </span>
+                </a>
+                <form method="POST" action="/zona/{{ z.id }}/urutan" class="flex shrink-0 gap-1">
+                    {{ csrf_field() }}
+                    <button type="submit" name="dir" value="up" {% if loop.first %}disabled{% endif %} aria-label="Naikkan {{ z.name }}" class="inline-flex size-11 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">↑</button>
+                    <button type="submit" name="dir" value="down" {% if loop.last %}disabled{% endif %} aria-label="Turunkan {{ z.name }}" class="inline-flex size-11 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">↓</button>
+                </form>
+            </li>
+        {% endfor %}
+    </ol>
+{% endif %}
+{% endblock %}

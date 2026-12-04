@@ -1,0 +1,46 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import link_button %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="type-display">Foto toko</h1>
+        <p class="type-body-sm mt-1 text-muted-foreground tabular-nums">
+            {{ photos|length }}/{{ max_photos }} foto. Tampil di grid halaman toko dengan lightbox.
+        </p>
+    </div>
+    {% if photos|length < max_photos %}
+        {% call link_button(href="/foto-toko/baru", variant="primary", size="touch") %}
+            Tambah foto
+        {% endcall %}
+    {% endif %}
+</div>
+
+{% if photos|length == 0 %}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="type-title">Belum ada foto toko</p>
+        <p class="type-body-sm mt-1 text-muted-foreground">Unggah foto tempat, proses cuci, atau hasil sepatu (maksimal {{ max_photos }} foto).</p>
+    </div>
+{% else %}
+    <ol class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {% for p in photos %}
+            <li class="space-y-2 rounded-2xl border border-border bg-card p-2.5">
+                <a href="/foto-toko/{{ p.id }}" class="block overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <img src="{{ image_url(p.photo) }}" alt="{{ p.caption|default('Foto toko') }}" class="aspect-square w-full object-cover" loading="lazy">
+                </a>
+                {% if p.caption %}
+                    <p class="truncate px-1 type-body-sm text-muted-foreground">{{ p.caption }}</p>
+                {% endif %}
+                <div class="flex items-center justify-between px-1">
+                    <a href="/foto-toko/{{ p.id }}" class="type-body-sm font-medium underline underline-offset-4">Edit</a>
+                    <form method="POST" action="/foto-toko/{{ p.id }}/urutan" class="flex gap-1">
+                        {{ csrf_field() }}
+                        <button type="submit" name="dir" value="up" {% if loop.first %}disabled{% endif %} aria-label="Naikkan" class="inline-flex size-9 items-center justify-center rounded-full border border-border text-xs hover:bg-muted disabled:opacity-40">↑</button>
+                        <button type="submit" name="dir" value="down" {% if loop.last %}disabled{% endif %} aria-label="Turunkan" class="inline-flex size-9 items-center justify-center rounded-full border border-border text-xs hover:bg-muted disabled:opacity-40">↓</button>
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+    </ol>
+{% endif %}
+{% endblock %}

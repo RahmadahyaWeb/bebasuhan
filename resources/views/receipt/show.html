@@ -1,0 +1,184 @@
+{% extends "layouts.app" %}
+
+{% block theme_color %}#ffffff{% endblock %}
+
+{% block body_attrs %}{% if accent_color %}style="--brand: {{ accent_color }};"{% endif %}{% endblock %}
+
+{% block body %}
+<div class="min-h-svh bg-background px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] print:min-h-0 print:p-0">
+    <header class="mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 pb-4 print:hidden">
+        <a
+            href="{{ back_href }}"
+            class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+        >
+            ← {{ back_label }}
+        </a>
+        <button
+            type="button"
+            data-print-receipt
+            class="inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors {{ 'bg-brand text-brand-foreground hover:bg-brand/90' if accent_color else 'bg-primary text-primary-foreground hover:bg-primary/90' }}"
+        >
+            Cetak nota
+        </button>
+    </header>
+
+    <main class="mx-auto max-w-lg print:max-w-none">
+        <article class="receipt-sheet rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <div class="border-b border-dashed border-border pb-4">
+                <h1 class="font-heading text-2xl leading-8 font-semibold tracking-tight">{{ shop_name }}</h1>
+                {% if show_branch_name %}
+                    <p class="mt-0.5 text-sm font-medium text-foreground">{{ branch_name }}</p>
+                {% endif %}
+                {% if branch_address %}
+                    <p class="mt-1 text-sm leading-5 text-muted-foreground select-text break-words">{{ branch_address }}</p>
+                {% endif %}
+                {% if branch_whatsapp_display %}
+                    <p class="mt-1 text-sm text-muted-foreground select-text tabular-nums">
+                        WA {{ branch_whatsapp_display }}
+                    </p>
+                {% endif %}
+            </div>
+
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-border py-4">
+                <div>
+                    <p class="text-[13px] font-medium text-muted-foreground">Nota order</p>
+                    <p class="mt-0.5 font-heading text-2xl leading-8 font-semibold tracking-wide select-text tabular-nums">
+                        {{ order.code }}
+                    </p>
+                </div>
+                <span
+                    class="inline-flex h-7 items-center rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap {{ 'border-foreground bg-foreground text-background print:bg-white print:text-black' if order.is_paid else 'border-foreground bg-background text-foreground' }}"
+                >
+                    {{ order.pay_status_label }}
+                </span>
+            </div>
+
+            <dl class="grid gap-2 border-b border-dashed border-border py-4 text-sm leading-5">
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Tanggal terima</dt>
+                    <dd class="text-right font-medium tabular-nums">{{ order.created_at_label }}</dd>
+                </div>
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Estimasi selesai</dt>
+                    <dd class="text-right font-medium tabular-nums">{{ order.est_ready_text }}</dd>
+                </div>
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Status order</dt>
+                    <dd class="text-right font-medium">{{ order.status_label }}</dd>
+                </div>
+                {% if order.paid_at_label %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">Tanggal lunas</dt>
+                        <dd class="text-right font-medium tabular-nums">{{ order.paid_at_label }}</dd>
+                    </div>
+                {% endif %}
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Pelanggan</dt>
+                    <dd class="text-right font-medium">{{ order.customer_name }}</dd>
+                </div>
+                {% if order.customer_phone_display %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">No. WA</dt>
+                        <dd class="text-right font-medium select-text tabular-nums">{{ order.customer_phone_display }}</dd>
+                    </div>
+                {% endif %}
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Pengiriman</dt>
+                    <dd class="text-right font-medium">{{ order.delivery_label }}</dd>
+                </div>
+                {% if order.is_pickup and order.pickup_date_label %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">Jadwal jemput</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ order.pickup_date_label }}{% if order.pickup_slot_label %} · {{ order.pickup_slot_label }}{% endif %}
+                        </dd>
+                    </div>
+                {% endif %}
+                {% if order.is_pickup and order.address %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">Alamat</dt>
+                        <dd class="max-w-[65%] text-right font-medium select-text break-words">{{ order.address }}</dd>
+                    </div>
+                {% endif %}
+            </dl>
+
+            <section aria-labelledby="receipt-items-heading" class="border-b border-dashed border-border py-4">
+                <h2 id="receipt-items-heading" class="text-[13px] font-semibold text-muted-foreground">
+                    Rincian sepatu ({{ items|length }} pasang)
+                </h2>
+                <ul class="mt-3 grid gap-3">
+                    {% for item in items %}
+                        <li class="break-inside-avoid">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <p class="text-sm font-semibold">Pasang {{ item.pair_no }}</p>
+                                <p class="text-sm font-semibold tabular-nums">{{ item.price|rupiah }}</p>
+                            </div>
+                            <ul class="mt-1 grid gap-0.5 text-sm text-muted-foreground">
+                                {% for svc in item.services %}
+                                    <li class="flex justify-between gap-3">
+                                        <span>{{ svc.name }}</span>
+                                        <span class="tabular-nums">{{ svc.price|rupiah }}</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                            {% if item.condition_note %}
+                                <p class="mt-1 text-[13px] leading-4 text-muted-foreground break-words">
+                                    Kondisi: {{ item.condition_note }}
+                                </p>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if order.customer_note %}
+                    <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-foreground print:border print:bg-white break-words">
+                        Catatan: {{ order.customer_note }}
+                    </p>
+                {% endif %}
+            </section>
+
+            <dl class="break-inside-avoid grid gap-1.5 pt-4 text-sm leading-5">
+                <div class="flex justify-between gap-4">
+                    <dt class="text-muted-foreground">Subtotal layanan</dt>
+                    <dd class="font-medium tabular-nums">{{ order.subtotal|rupiah }}</dd>
+                </div>
+                {% if order.price_note %}
+                    <div class="text-[13px] text-muted-foreground">
+                        <dt class="sr-only">Penyesuaian harga</dt>
+                        <dd>Penyesuaian harga: {{ order.price_note }}</dd>
+                    </div>
+                {% endif %}
+                {% if order.discount > 0 %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">Voucher{{ (" " ~ order.voucher_code) if order.voucher_code else "" }}</dt>
+                        <dd class="font-medium tabular-nums">−{{ order.discount|rupiah }}</dd>
+                    </div>
+                {% endif %}
+                {% if order.pickup_fee > 0 %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">
+                            Ongkir pickup{{ (" (" ~ order.pickup_zone_name ~ ")") if order.pickup_zone_name else "" }}
+                        </dt>
+                        <dd class="font-medium tabular-nums">{{ order.pickup_fee|rupiah }}</dd>
+                    </div>
+                {% endif %}
+                {% if order.storage_fee > 0 %}
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-muted-foreground">Biaya simpan</dt>
+                        <dd class="font-medium tabular-nums">{{ order.storage_fee|rupiah }}</dd>
+                    </div>
+                {% endif %}
+                <div class="mt-2 flex items-baseline justify-between gap-4 border-t border-border pt-3">
+                    <dt class="text-base font-semibold">Total</dt>
+                    <dd class="font-heading text-2xl leading-8 font-semibold tabular-nums">
+                        {{ order.total|rupiah }}
+                    </dd>
+                </div>
+            </dl>
+
+            <p class="mt-5 border-t border-dashed border-border pt-4 text-center text-[13px] leading-4 text-muted-foreground">
+                Terima kasih sudah mempercayakan sepatu kamu ke {{ shop_name }}.
+            </p>
+        </article>
+    </main>
+</div>
+{% endblock %}

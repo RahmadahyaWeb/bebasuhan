@@ -1,0 +1,87 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button %}
+{% from "components.input" import field, textarea %}
+
+{% block content %}
+<div>
+    <h1 class="type-display">Profil &amp; banner toko</h1>
+    <p class="type-body-sm mt-1 text-muted-foreground">
+        Tampil di halaman publik {{ shop.slug }}.{{ root_domain }}.
+    </p>
+</div>
+
+<form method="POST" action="/profil" enctype="multipart/form-data" class="max-w-2xl space-y-5 rounded-2xl border border-border bg-card p-5">
+    {{ csrf_field() }}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        {{ field(name="name", label="Nama toko", value=shop.name, attrs={"required": true}) }}
+        {{ field(name="order_prefix", label="Awalan kode order", value=shop.order_prefix, description="2–5 huruf kapital, misal SKL.", attrs={"maxlength": "5", "required": true}) }}
+    </div>
+
+    <div class="space-y-1.5">
+        <label for="description" class="block type-label font-medium text-foreground">Deskripsi singkat</label>
+        {{ textarea(name="description", value=(old("description", shop.description if shop.description else "")), rows=3, invalid=(true if error("description") else false), attrs={"placeholder": "Ceritakan layanan dan keunggulan toko kamu."}) }}
+        {% if error("description") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("description") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        {{ field(name="accent_color", label="Warna aksen toko", value=shop.accent_color, description="Minimal kontras 4,5:1 dengan teks putih.", attrs={"placeholder": "#16423c", "required": true}) }}
+        {{ field(name="whatsapp", label="Nomor WA toko", type="tel", value=(branch.whatsapp if branch and branch.whatsapp else ""), attrs={"inputmode": "tel", "placeholder": "0812 3456 7890", "required": true}) }}
+    </div>
+
+    <div class="space-y-1.5">
+        <label for="address" class="block type-label font-medium text-foreground">Alamat cabang utama</label>
+        {{ textarea(name="address", value=(old("address", branch.address if branch and branch.address else "")), rows=2, invalid=(true if error("address") else false)) }}
+        {% if error("address") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("address") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        {{ field(name="instagram", label="Instagram (opsional)", value=(shop.instagram if shop.instagram else ""), attrs={"placeholder": "soklenn.store"}) }}
+        {{ field(name="tiktok", label="TikTok (opsional)", value=(shop.tiktok if shop.tiktok else ""), attrs={"placeholder": "soklenn.store"}) }}
+    </div>
+
+    <div class="grid gap-5 border-t border-border pt-4 sm:grid-cols-2">
+        <div class="space-y-2">
+            <label for="logo" class="block type-label font-medium">Logo toko</label>
+            {% if shop.logo %}
+                <div class="flex items-center gap-3">
+                    <img src="{{ image_url(shop.logo) }}" alt="Logo {{ shop.name }}" width="56" height="56" class="size-14 rounded-full border border-border bg-muted object-cover">
+                    <label class="inline-flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="remove_logo" value="on" class="size-4 rounded border-input">
+                        Hapus logo
+                    </label>
+                </div>
+            {% endif %}
+            <input id="logo" name="logo" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+            {% if error("logo") %}
+                <p class="type-body-sm text-destructive" role="alert">{{ error("logo") }}</p>
+            {% endif %}
+        </div>
+
+        <div class="space-y-2">
+            <label for="banner" class="block type-label font-medium">Banner hero toko</label>
+            {% if shop.banner %}
+                <div class="space-y-2">
+                    <img src="{{ image_url(shop.banner) }}" alt="Banner {{ shop.name }}" class="aspect-[16/7] w-full rounded-xl border border-border bg-muted object-cover">
+                    <label class="inline-flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="remove_banner" value="on" class="size-4 rounded border-input">
+                        Hapus banner
+                    </label>
+                </div>
+            {% endif %}
+            <input id="banner" name="banner" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+            {% if error("banner") %}
+                <p class="type-body-sm text-destructive" role="alert">{{ error("banner") }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="pt-2">
+        {% call button(variant="primary", size="touch", type="submit") %}Simpan profil{% endcall %}
+    </div>
+</form>
+{% endblock %}

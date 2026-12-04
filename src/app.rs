@@ -35,6 +35,12 @@ pub fn configure() -> ApplicationBuilder {
                     .twitter_card(TwitterCard::SummaryLargeImage),
             );
         })
+        .with_views(|views, _| {
+            views.minijinja(|env| {
+                env.add_function("image_url", |key: String| crate::services::uploads::image_url(&key));
+                env.add_filter("rupiah", |amount: i64| crate::support::format::rupiah(amount));
+            });
+        })
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)

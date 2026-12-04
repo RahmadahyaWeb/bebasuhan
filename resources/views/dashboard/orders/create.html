@@ -1,0 +1,166 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import field, textarea %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <a href="/order" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Order aktif</a>
+        <h1 class="type-display mt-1">Input order</h1>
+        <p class="type-body-sm mt-1 text-muted-foreground">Order langsung di toko mulai dari status diterima.</p>
+    </div>
+</div>
+
+{% if services|length == 0 %}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="type-title">Belum ada layanan aktif</p>
+        <p class="type-body-sm mt-1 text-muted-foreground">Tambahkan layanan dulu supaya bisa membuat order.</p>
+        {% if is_owner %}
+            <div class="mt-4">
+                {% call link_button(href="/layanan/baru", variant="primary", size="touch") %}Tambah layanan{% endcall %}
+            </div>
+        {% endif %}
+    </div>
+{% else %}
+    <form
+        method="POST"
+        action="/order/baru"
+        enctype="multipart/form-data"
+        data-staff-order-form
+        data-max-pairs="{{ max_pairs }}"
+        data-csrf="{{ csrf_token() }}"
+        class="max-w-2xl space-y-6"
+    >
+        {{ csrf_field() }}
+
+        <section class="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h2 class="type-title">Pelanggan</h2>
+            {{ field(
+                name="phone",
+                label="Nomor WhatsApp",
+                type="tel",
+                attrs={"placeholder": "0812 3456 7890", "inputmode": "tel", "autocomplete": "tel", "required": true, "data-staff-phone": "true"}
+            ) }}
+            <p class="type-body-sm text-muted-foreground hidden" data-customer-match></p>
+            {{ field(
+                name="name",
+                label="Nama pelanggan",
+                attrs={"placeholder": "Contoh: Budi Santoso", "autocomplete": "name", "required": true, "data-staff-name": "true"}
+            ) }}
+            <div class="space-y-1.5">
+                <label for="note" class="block type-label font-medium text-foreground">Catatan order (opsional)</label>
+                {{ textarea(
+                    name="note",
+                    attrs={"placeholder": "Permintaan khusus pelanggan"}
+                ) }}
+            </div>
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="type-title">Sepatu &amp; layanan</h2>
+                    <p class="type-body-sm text-muted-foreground">Pilih 1 atau lebih layanan per pasang.</p>
+                </div>
+                <button type="button" data-add-pair class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+                    + Tambah pasang
+                </button>
+            </div>
+
+            {% if error("pairs") %}
+                <p class="type-body-sm text-destructive" role="alert">{{ error("pairs") }}</p>
+            {% endif %}
+
+            <div class="space-y-4" data-pair-list>
+                <div class="rounded-xl border border-border p-4 space-y-3" data-pair-card>
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="font-heading text-base font-semibold" data-pair-title>Pasang 1</p>
+                        <button type="button" data-remove-pair class="hidden h-9 items-center rounded-full border border-border px-3 text-xs font-medium text-destructive hover:bg-destructive/10">
+                            Hapus
+                        </button>
+                    </div>
+
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        {% for s in services %}
+                            <label class="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-input px-3 py-2 text-sm hover:bg-muted/50">
+                                <span class="flex items-center gap-2 min-w-0">
+                                    <input
+                                        type="checkbox"
+                                        name="pairs[0][service_ids][]"
+                                        value="{{ s.id }}"
+                                        data-service-price="{{ s.price }}"
+                                        data-service-days="{{ s.est_days }}"
+                                        data-pair-service
+                                        class="size-4 shrink-0 rounded border-input accent-primary"
+                                    >
+                                    <span class="truncate font-medium">{{ s.name }}</span>
+                                </span>
+                                <span class="shrink-0 text-muted-foreground tabular-nums">{{ s.price|rupiah }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+
+                    <div>
+                        <label for="pair-note-0" class="block type-label font-medium" data-note-label>Catatan kondisi (opsional)</label>
+                        <input
+                            id="pair-note-0"
+                            type="text"
+                            name="pairs[0][condition_note]"
+                            maxlength="255"
+                            placeholder="Contoh: Sol menguning, lecet ujung kanan"
+                            data-pair-note
+                            class="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="pair-photo-0" class="block type-label font-medium" data-photo-label>Foto kondisi sebelum dicuci (opsional)</label>
+                        <input
+                            id="pair-photo-0"
+                            type="file"
+                            name="pairs[0][photo]"
+                            accept="image/*"
+                            data-pair-photo
+                            class="mt-1 block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                        >
+                    </div>
+                </div>
+            </div>
+
+            {% if vouchers_enabled %}
+                <div class="border-t border-border pt-4 space-y-2">
+                    <label for="staff-voucher-code" class="block type-label font-medium">Kode voucher (opsional)</label>
+                    <div class="flex gap-2">
+                        <input
+                            id="staff-voucher-code"
+                            name="voucher_code"
+                            type="text"
+                            maxlength="40"
+                            placeholder="CONTOH10"
+                            data-staff-voucher-input
+                            class="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-base uppercase outline-none focus-visible:border-ring"
+                        >
+                        <button type="button" data-staff-voucher-btn class="inline-flex h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+                            Pakai
+                        </button>
+                    </div>
+                    {% if error("voucher_code") %}
+                        <p class="type-body-sm text-destructive">{{ error("voucher_code") }}</p>
+                    {% endif %}
+                    <p class="type-body-sm text-muted-foreground" data-staff-voucher-feedback></p>
+                </div>
+            {% endif %}
+
+            <div class="flex items-center justify-between border-t border-border pt-4">
+                <div>
+                    <p class="type-body-sm text-muted-foreground">Perkiraan total</p>
+                    <p class="font-heading text-2xl font-semibold tabular-nums" data-staff-total>Rp0</p>
+                </div>
+                {% call button(variant="primary", size="touch", type="submit") %}
+                    Simpan order
+                {% endcall %}
+            </div>
+        </section>
+    </form>
+{% endif %}
+{% endblock %}

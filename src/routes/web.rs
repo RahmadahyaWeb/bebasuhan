@@ -2,13 +2,17 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, branches, design, passwords, root, shop, social, verification, wizard};
+use crate::http::handlers::{
+    auth, branches, design, files, gallery, orders, passwords, payments, profile, public_orders, root, services, shop,
+    shop_photos, social, stages, verification, wizard, zones,
+};
 use crate::http::middleware::site::{ensure_auth_site, ensure_site};
 use crate::support::host::SiteKind;
 
 pub fn routes(route: &mut Router) {
     route.get("/", root::show);
     route.get("/_ui", design::show);
+    route.get("/files/{kind}/{name}", files::show);
 
     route.middleware(ensure_auth_site).group(|route| {
         route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -65,10 +69,80 @@ pub fn routes(route: &mut Router) {
             route.get("/mulai/maps", wizard::step5);
             route.post("/mulai/maps", wizard::store_step5);
             route.get("/mulai/wa", wizard::step6);
+
+            route.get("/layanan", services::index);
+            route.get("/layanan/baru", services::create_form);
+            route.post("/layanan", services::store);
+            route.get("/layanan/{id}", services::edit);
+            route.post("/layanan/{id}", services::update_service);
+            route.post("/layanan/{id}/hapus", services::destroy);
+            route.post("/layanan/{id}/urutan", services::reorder);
+
+            route.get("/galeri", gallery::index);
+            route.get("/galeri/baru", gallery::create_form);
+            route.post("/galeri", gallery::store);
+            route.get("/galeri/{id}", gallery::edit);
+            route.post("/galeri/{id}", gallery::update_item);
+            route.post("/galeri/{id}/hapus", gallery::destroy);
+            route.post("/galeri/{id}/urutan", gallery::reorder);
+
+            route.get("/foto-toko", shop_photos::index);
+            route.get("/foto-toko/baru", shop_photos::create_form);
+            route.post("/foto-toko", shop_photos::store);
+            route.get("/foto-toko/{id}", shop_photos::edit);
+            route.post("/foto-toko/{id}", shop_photos::update_photo);
+            route.post("/foto-toko/{id}/hapus", shop_photos::destroy);
+            route.post("/foto-toko/{id}/urutan", shop_photos::reorder);
+
+            route.get("/profil", profile::edit);
+            route.post("/profil", profile::update_profile);
+
+            route.get("/zona", zones::index);
+            route.get("/zona/baru", zones::create_form);
+            route.post("/zona", zones::store);
+            route.get("/zona/{id}", zones::edit);
+            route.post("/zona/{id}", zones::update_zone);
+            route.post("/zona/{id}/hapus", zones::destroy);
+            route.post("/zona/{id}/urutan", zones::reorder);
+
+            route.get("/tahap", stages::edit);
+            route.post("/tahap", stages::update_stages);
+
+            route.get("/customers/lookup", orders::lookup_customer);
+
+            route.get("/order", orders::index);
+            route.get("/order/masuk", orders::incoming);
+            route.get("/order/selesai", orders::closed);
+            route.get("/order/baru", orders::create_form);
+            route.post("/order/baru", orders::store);
+            route.post("/order/voucher", orders::preview_voucher);
+            route.post("/order/status-bulk", orders::bulk_status);
+            route.get("/order/{id}", orders::show);
+            route.get("/order/{id}/nota", orders::nota);
+            route.post("/order/{id}/terima", orders::accept);
+            route.post("/order/{id}/tolak", orders::reject);
+            route.post("/order/{id}/status", orders::update_status);
+            route.post("/order/{id}/foto", orders::store_photo);
+
+            route.get("/pembayaran", payments::index);
+            route.post("/pembayaran/{id}/lunas", payments::confirm_proof);
+            route.post("/pembayaran/{id}/tolak", payments::reject_proof);
+            route.post("/pembayaran/{id}/tunai", payments::confirm_cash);
         });
 
     route.middleware(ensure_site(SiteKind::Shop)).group(|route| {
+        route.get("/pesan", public_orders::create_form);
+        route
+            .post("/pesan", public_orders::store)
+            .middleware(Throttle::per_minute(30).bucket("online-order"));
+        route
+            .post("/pesan/voucher", public_orders::preview_voucher)
+            .middleware(Throttle::per_minute(30).bucket("online-order-voucher"));
         route.get("/t/{token}", shop::track);
+        route.get("/t/{token}/nota", shop::nota);
+        route
+            .post("/t/{token}/bukti", shop::store_proof)
+            .middleware(Throttle::per_minute(10).bucket("payment-proof"));
     });
 
     route

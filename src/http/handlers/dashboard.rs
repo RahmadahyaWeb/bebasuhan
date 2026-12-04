@@ -1,12 +1,25 @@
 use laravel::auth::{Auth, MustVerifyEmail};
 use laravel::head::{self, Head, Robots};
 use laravel::prelude::*;
+use laravel::view;
 
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::{auth as auth_handler, verification, wizard};
 use crate::models::{Branch, User};
 use crate::support::host::shop_origin;
 use crate::support::tenant::ShopScope;
+
+pub fn share_chrome(request: &Request, user: &User, scope: &ShopScope, nav: &str) {
+    let config = laravel::config();
+    let root_domain = &config.section::<JanjiyanConfig>().root_domain;
+    let public_url = shop_origin(&request.origin(), root_domain, &scope.shop.slug);
+
+    view::share("dash_user", user.clone());
+    view::share("dash_shop", scope.shop.clone());
+    view::share("dash_is_owner", scope.is_owner());
+    view::share("dash_public_url", public_url);
+    view::share("dash_nav", nav.to_owned());
+}
 
 pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
@@ -25,6 +38,8 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     };
 
     head::merge(Head::new().title("Dashboard").robots(Robots::None));
+
+    share_chrome(&request, &user, &scope, "home");
 
     let config = laravel::config();
     let root_domain = &config.section::<JanjiyanConfig>().root_domain;

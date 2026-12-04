@@ -1,115 +1,568 @@
 {% extends "layouts.shop" %}
 {% from "components.button" import link_button %}
 {% from "components.card" import card %}
-{% from "components.badge" import status_badge %}
 
 {% block content %}
-<div class="mx-auto min-h-svh w-full max-w-2xl bg-background pb-24">
-    <header class="bg-brand px-4 pb-10 pt-[calc(env(safe-area-inset-top)+1.5rem)] text-brand-foreground">
-        <p class="type-label opacity-80">{{ shop_slug }}.{{ root_domain }}</p>
-    </header>
-
-    <main class="-mt-6 space-y-8 rounded-t-3xl bg-background px-4 pt-6">
-        <section class="space-y-3">
-            <div class="flex items-start justify-between gap-3">
-                <h1 class="type-display sm:text-[32px] sm:leading-[40px]">{{ shop_name }}</h1>
-                {{ status_badge("Buka", tone="active") }}
-            </div>
-            {% if shop_description %}
-                <p class="type-body max-w-prose text-muted-foreground">{{ shop_description }}</p>
-            {% endif %}
-            {% if primary_branch and primary_branch.address %}
-                <p class="type-body-sm select-text text-muted-foreground">{{ primary_branch.address }}</p>
-            {% endif %}
-        </section>
-
-        {% if services %}
-            <section id="layanan" class="space-y-3">
-                <h2 class="type-headline">Layanan</h2>
-                <div class="grid gap-3">
-                    {% for service in services %}
-                        {% call card() %}
-                            <div class="flex items-center justify-between gap-4">
-                                <div class="min-w-0 space-y-0.5">
-                                    <p class="type-title">{{ service.name }}</p>
-                                    <p class="type-body-sm text-muted-foreground tabular-nums">
-                                        Estimasi {{ service.est_days }} hari
-                                    </p>
-                                    <p class="type-title pt-1 tabular-nums">Rp{{ service.price }}</p>
-                                </div>
-                                {% call link_button(href="#", variant="outline", size="sm") %}
-                                    Pesan
-                                {% endcall %}
+<div class="min-h-svh bg-background {{ 'pb-[calc(env(safe-area-inset-bottom)+6.5rem)] lg:pb-16' if has_bottom_bar else 'pb-16' }}">
+    <div class="mx-auto max-w-5xl lg:px-6 lg:pt-8">
+        <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8">
+            <div class="min-w-0">
+                {# Hero media: banner (if set) -> first before-after pair -> solid brand ribbon #}
+                {% if shop_banner %}
+                    <div class="relative bg-muted lg:overflow-hidden lg:rounded-3xl">
+                        <button
+                            type="button"
+                            data-lightbox-open="banner"
+                            data-lightbox-index="0"
+                            aria-label="Lihat banner {{ shop_name }} ukuran penuh"
+                            class="group block w-full overflow-hidden text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                            <div class="relative aspect-[16/9] w-full sm:aspect-[16/8] lg:aspect-[16/6]">
+                                <img
+                                    src="{{ image_url(shop_banner) }}"
+                                    alt="Banner {{ shop_name }}"
+                                    loading="eager"
+                                    fetchpriority="high"
+                                    class="size-full bg-muted object-cover transition-transform duration-200 ease-out group-active:scale-[0.99]"
+                                >
                             </div>
-                        {% endcall %}
-                    {% endfor %}
-                </div>
-            </section>
-        {% endif %}
-
-        {% if hours_list %}
-            <section id="jam" class="space-y-3">
-                <h2 class="type-headline">Jam buka</h2>
-                <dl class="divide-y divide-border rounded-2xl border border-border">
-                    {% for day in hours_list %}
-                        <div class="flex items-center justify-between px-4 py-3 text-sm">
-                            <dt class="font-medium text-foreground">{{ day.label }}</dt>
-                            <dd class="tabular-nums {{ 'text-foreground' if day.is_open else 'text-muted-foreground' }}">
-                                {{ day.text }}
-                            </dd>
-                        </div>
-                    {% endfor %}
-                </dl>
-            </section>
-        {% endif %}
-
-        <section id="lokasi" class="space-y-3">
-            <h2 class="type-headline">Cabang</h2>
-            <div class="grid gap-3">
-                {% for branch in branches %}
-                    {% call card() %}
-                        <p class="type-title">{{ branch.name }}</p>
-                        {% if branch.address %}
-                            <p class="type-body-sm mt-1 select-text text-muted-foreground">{{ branch.address }}</p>
+                        </button>
+                    </div>
+                {% elif hero_gallery %}
+                    <div class="relative bg-muted lg:overflow-hidden lg:rounded-3xl">
+                        <button
+                            type="button"
+                            data-lightbox-open="gallery"
+                            data-lightbox-index="0"
+                            aria-label="Lihat foto sebelum dan sesudah{{ ': ' ~ hero_gallery.caption if hero_gallery.caption else '' }}"
+                            class="block w-full text-left outline-none transition-transform duration-150 ease-out active:scale-[0.99] focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                            <div class="grid grid-cols-2 gap-0.5">
+                                <figure class="relative">
+                                    <img
+                                        src="{{ image_url(hero_gallery.before_photo) }}"
+                                        alt="Sebelum{{ ': ' ~ hero_gallery.caption if hero_gallery.caption else ' · ' ~ shop_name }}"
+                                        loading="eager"
+                                        fetchpriority="high"
+                                        class="h-60 w-full bg-muted object-cover sm:h-72"
+                                    >
+                                    <figcaption aria-hidden="true" class="absolute top-3 left-3 rounded-full bg-background/95 px-2.5 py-0.5 text-[13px] leading-4 font-medium text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.12)]">
+                                        Sebelum
+                                    </figcaption>
+                                </figure>
+                                <figure class="relative">
+                                    <img
+                                        src="{{ image_url(hero_gallery.after_photo) }}"
+                                        alt="Sesudah{{ ': ' ~ hero_gallery.caption if hero_gallery.caption else ' · ' ~ shop_name }}"
+                                        loading="eager"
+                                        fetchpriority="high"
+                                        class="h-60 w-full bg-muted object-cover sm:h-72"
+                                    >
+                                    <figcaption aria-hidden="true" class="absolute top-3 left-3 rounded-full bg-background/95 px-2.5 py-0.5 text-[13px] leading-4 font-medium text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.12)]">
+                                        Sesudah
+                                    </figcaption>
+                                </figure>
+                            </div>
+                        </button>
+                        {% if gallery_photos|length > 1 %}
+                            <a
+                                href="#hasil"
+                                class="absolute right-3 bottom-9 inline-flex h-7 items-center rounded-full bg-foreground/80 px-2.5 text-[13px] leading-4 font-medium text-background tabular-nums backdrop-blur lg:bottom-3"
+                            >
+                                1/{{ gallery_photos|length }}
+                            </a>
                         {% endif %}
-                    {% endcall %}
-                {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="bg-brand px-4 pb-10 pt-[calc(env(safe-area-inset-top)+1.5rem)] text-brand-foreground lg:rounded-3xl lg:px-6 lg:py-6">
+                        <p class="type-label opacity-85">{{ shop_slug }}.{{ root_domain }}</p>
+                    </div>
+                {% endif %}
+
+                {# Overlapping white identity sheet on phones #}
+                <header id="shop-identity" class="relative z-10 -mt-6 rounded-t-3xl bg-background px-4 pt-5 pb-4 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-6">
+                    <div class="flex items-start gap-3.5">
+                        {% if shop_logo %}
+                            <img
+                                src="{{ image_url(shop_logo) }}"
+                                alt=""
+                                width="52"
+                                height="52"
+                                loading="eager"
+                                class="size-13 shrink-0 rounded-full border border-border bg-muted object-cover"
+                            >
+                        {% endif %}
+                        <div class="min-w-0 flex-1">
+                            <h1 class="type-display sm:text-[32px] sm:leading-[40px]">{{ shop_name }}</h1>
+                            {% if is_open_now is not none %}
+                                <p class="mt-1 flex flex-wrap items-center gap-1.5 text-sm leading-5 text-muted-foreground">
+                                    <span
+                                        aria-hidden="true"
+                                        class="inline-block size-2 shrink-0 rounded-full {{ 'bg-brand' if is_open_now else 'bg-muted-foreground/60' }}"
+                                    ></span>
+                                    <span class="font-semibold text-foreground">
+                                        {{ "Buka sekarang" if is_open_now else "Tutup sekarang" }}
+                                    </span>
+                                    {% if closes_at %}
+                                        <span class="tabular-nums">· tutup {{ closes_at }}</span>
+                                    {% elif opens_at %}
+                                        <span class="tabular-nums">· buka {{ opens_at }}</span>
+                                    {% endif %}
+                                </p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if primary_branch and primary_branch.address %}
+                        <a
+                            href="#lokasi"
+                            class="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-3.5 py-2 text-sm leading-5 text-foreground transition-colors hover:bg-muted"
+                        >
+                            <svg class="size-4 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            <span class="truncate">{{ primary_branch.address }}</span>
+                        </a>
+                    {% endif %}
+
+                    {% if shop_description %}
+                        <p class="mt-4 max-w-prose break-words type-body text-foreground/90">{{ shop_description }}</p>
+                    {% endif %}
+                </header>
+
+                <main class="px-4 lg:px-0">
+                    {% if tabs|length >= 2 %}
+                        <nav
+                            data-section-nav
+                            aria-label="Bagian halaman toko"
+                            class="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:mx-0 lg:px-0"
+                        >
+                            <div class="flex gap-1 overflow-x-auto py-1">
+                                {% for tab in tabs %}
+                                    <a
+                                        href="#{{ tab.id }}"
+                                        data-section-tab="{{ tab.id }}"
+                                        class="relative inline-flex min-h-11 shrink-0 items-center px-3 type-label whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground {{ 'font-semibold text-foreground' if loop.first }}"
+                                    >
+                                        {{ tab.label }}
+                                        <span
+                                            data-tab-bar
+                                            class="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-brand transition-opacity {{ 'opacity-100' if loop.first else 'opacity-0' }}"
+                                        ></span>
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        </nav>
+                    {% endif %}
+
+                    <section id="layanan" aria-labelledby="layanan-heading" class="mt-6 scroll-mt-16">
+                        <h2 id="layanan-heading" class="type-headline">Layanan</h2>
+                        {% if services|length == 0 %}
+                            <p class="mt-3 type-body text-muted-foreground">
+                                Daftar layanan belum diisi. Tanya langsung lewat WA, ya.
+                            </p>
+                        {% else %}
+                            <ul class="mt-3 grid gap-3">
+                                {% for service in services %}
+                                    <li class="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+                                        {% if service.photo %}
+                                            <img
+                                                src="{{ image_url(service.photo) }}"
+                                                alt=""
+                                                width="56"
+                                                height="56"
+                                                loading="lazy"
+                                                class="size-14 shrink-0 rounded-xl bg-muted object-cover"
+                                            >
+                                        {% endif %}
+                                        <div class="min-w-0 flex-1">
+                                            <p class="break-words type-title">{{ service.name }}</p>
+                                            <p class="mt-0.5 type-body-sm text-muted-foreground tabular-nums">
+                                                Estimasi {{ service.est_days }} hari
+                                            </p>
+                                            <p class="mt-1.5 type-title tabular-nums">{{ service.price|rupiah }}</p>
+                                        </div>
+                                        <a
+                                            href="/pesan?layanan={{ service.id }}"
+                                            aria-label="Pesan {{ service.name }}"
+                                            class="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97]"
+                                        >
+                                            Pesan
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </section>
+
+                    {% if loyalty_preview %}
+                        <section id="loyalti" aria-labelledby="loyalti-heading" class="mt-10 scroll-mt-16">
+                            <h2 id="loyalti-heading" class="type-headline">Kartu stempel</h2>
+                            <p class="mt-1 mb-3 max-w-prose type-body-sm text-muted-foreground">
+                                Kumpulkan stempel otomatis tiap order selesai dan lunas. Progres stempelmu tampil di link lacak order.
+                            </p>
+                            <div
+                                class="rounded-3xl p-5 text-white"
+                                style="background-color: {{ loyalty_preview.card_bg_color }};"
+                            >
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-[12px] font-medium opacity-80">{{ shop_name }}</p>
+                                        <p class="font-heading text-lg font-semibold">{{ loyalty_preview.card_title }}</p>
+                                    </div>
+                                    <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-medium tabular-nums">
+                                        0 / {{ loyalty_preview.slots|length }}
+                                    </span>
+                                </div>
+                                <div
+                                    class="mt-4 grid gap-2"
+                                    style="grid-template-columns: repeat({{ loyalty_preview.card_columns }}, minmax(0, 1fr));"
+                                >
+                                    {% for slot in loyalty_preview.slots %}
+                                        <div
+                                            class="flex aspect-square flex-col items-center justify-center rounded-2xl border border-white/25 bg-white/10 text-center"
+                                            {% if slot.badge_text %}style="border-color: {{ loyalty_preview.card_accent_color }};"{% endif %}
+                                        >
+                                            {% if slot.badge_text %}
+                                                <span
+                                                    class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                                                    style="background-color: {{ loyalty_preview.card_accent_color }};"
+                                                >
+                                                    {{ slot.badge_text }}
+                                                </span>
+                                            {% else %}
+                                                <span class="text-xs font-medium opacity-75 tabular-nums">{{ slot.number }}</span>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <p class="mt-3 text-xs opacity-80">
+                                    {{ loyalty_preview.mode_label }}
+                                    {% if loyalty_preview.card_note %} · {{ loyalty_preview.card_note }}{% endif %}
+                                </p>
+                            </div>
+                        </section>
+                    {% endif %}
+
+                    {% if gallery_photos %}
+                        <section id="hasil" aria-labelledby="hasil-heading" class="mt-10 scroll-mt-16">
+                            <h2 id="hasil-heading" class="type-headline">Hasil kerja</h2>
+                            <ul class="mt-3 grid gap-5">
+                                {% for g in gallery_photos %}
+                                    <li class="rounded-2xl border border-border bg-card p-3">
+                                        <button
+                                            type="button"
+                                            data-lightbox-open="gallery"
+                                            data-lightbox-index="{{ loop.index0 }}"
+                                            aria-label="Lihat hasil kerja {{ loop.index }}{{ ': ' ~ g.caption if g.caption else '' }}"
+                                            class="block w-full rounded-xl text-left outline-none transition-transform duration-150 ease-out active:scale-[0.99] focus-visible:ring-3 focus-visible:ring-ring/50"
+                                        >
+                                            <div class="grid grid-cols-2 gap-1.5">
+                                                <figure class="relative">
+                                                    <img
+                                                        src="{{ image_url(g.before_photo) }}"
+                                                        alt="Sebelum{{ ': ' ~ g.caption if g.caption else '' }}"
+                                                        loading="lazy"
+                                                        class="aspect-square w-full rounded-xl bg-muted object-cover"
+                                                    >
+                                                    <figcaption aria-hidden="true" class="absolute top-2 left-2 rounded-full bg-background/95 px-2.5 py-0.5 text-[13px] leading-4 font-medium">
+                                                        Sebelum
+                                                    </figcaption>
+                                                </figure>
+                                                <figure class="relative">
+                                                    <img
+                                                        src="{{ image_url(g.after_photo) }}"
+                                                        alt="Sesudah{{ ': ' ~ g.caption if g.caption else '' }}"
+                                                        loading="lazy"
+                                                        class="aspect-square w-full rounded-xl bg-muted object-cover"
+                                                    >
+                                                    <figcaption aria-hidden="true" class="absolute top-2 left-2 rounded-full bg-background/95 px-2.5 py-0.5 text-[13px] leading-4 font-medium">
+                                                        Sesudah
+                                                    </figcaption>
+                                                </figure>
+                                            </div>
+                                        </button>
+                                        {% if g.caption %}
+                                            <p class="mt-2.5 break-words px-1 type-body-sm text-muted-foreground">{{ g.caption }}</p>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </section>
+                    {% endif %}
+
+                    {% if shop_photos %}
+                        <section id="foto" aria-labelledby="foto-heading" class="mt-10 scroll-mt-16">
+                            <h2 id="foto-heading" class="type-headline">Foto toko</h2>
+                            <ul class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                {% for p in shop_photos %}
+                                    <li>
+                                        <button
+                                            type="button"
+                                            data-lightbox-open="photos"
+                                            data-lightbox-index="{{ loop.index0 }}"
+                                            aria-label="{{ 'Lihat foto: ' ~ p.caption if p.caption else 'Lihat foto toko ' ~ loop.index }}"
+                                            class="relative block aspect-square w-full overflow-hidden rounded-2xl border border-border bg-muted text-left outline-none transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
+                                        >
+                                            <img
+                                                src="{{ image_url(p.photo) }}"
+                                                alt="{{ p.caption|default('Foto ' ~ shop_name ~ ' ' ~ loop.index) }}"
+                                                loading="lazy"
+                                                class="size-full object-cover"
+                                            >
+                                        </button>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </section>
+                    {% endif %}
+
+                    {% if reviews_summary is defined and reviews_summary.count > 0 %}
+                        <section id="ulasan" aria-labelledby="ulasan-heading" class="mt-10 scroll-mt-16">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <h2 id="ulasan-heading" class="type-headline">Ulasan</h2>
+                                <p class="type-body-sm text-muted-foreground tabular-nums">
+                                    <span class="font-heading text-lg font-semibold text-foreground">{{ reviews_summary.average }}</span> / 5 · {{ reviews_summary.count }} ulasan
+                                </p>
+                            </div>
+                            <ul class="mt-3 grid gap-3">
+                                {% for r in reviews_summary.items %}
+                                    <li class="rounded-2xl border border-border bg-card p-4">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <p class="font-semibold">{{ r.customer_name }}</p>
+                                            <p class="type-body-sm font-medium text-brand tabular-nums" aria-label="{{ r.rating }} dari 5 bintang">
+                                                {{ r.rating }}/5 ★
+                                            </p>
+                                        </div>
+                                        {% if r.comment %}
+                                            <p class="mt-1.5 break-words type-body-sm text-foreground/85">{{ r.comment }}</p>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </section>
+                    {% endif %}
+
+                    {% if hours_list %}
+                        <section id="jam" aria-labelledby="jam-heading" class="mt-10 scroll-mt-16">
+                            <h2 id="jam-heading" class="type-headline">Jam buka</h2>
+                            <dl class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card px-4">
+                                {% for day in hours_list %}
+                                    <div class="flex items-center justify-between py-3 text-base leading-6 {{ 'font-semibold text-foreground' if day.is_today else 'text-foreground/90' }}">
+                                        <dt class="flex items-center gap-2">
+                                            <span
+                                                aria-hidden="true"
+                                                class="size-2 rounded-full {{ 'bg-brand' if day.is_today else ('bg-border' if day.is_open else 'bg-transparent') }}"
+                                            ></span>
+                                            {{ day.label }}
+                                            {% if day.is_today %}<span class="sr-only"> (hari ini)</span>{% endif %}
+                                        </dt>
+                                        <dd class="tabular-nums">{{ day.text }}</dd>
+                                    </div>
+                                {% endfor %}
+                            </dl>
+                        </section>
+                    {% endif %}
+
+                    {% if primary_branch %}
+                        <section id="lokasi" aria-labelledby="lokasi-heading" class="mt-10 scroll-mt-16">
+                            <h2 id="lokasi-heading" class="type-headline">Lokasi</h2>
+                            <div class="mt-3 rounded-2xl border border-border bg-card p-4">
+                                {% if map_query %}
+                                    <div data-map-container>
+                                        <button
+                                            type="button"
+                                            data-map-embed
+                                            data-map-query="{{ map_query }}"
+                                            data-map-title="Peta lokasi {{ shop_name }}"
+                                            class="flex aspect-[4/3] w-full items-center justify-center rounded-2xl bg-muted text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                                        >
+                                            Tampilkan peta
+                                        </button>
+                                    </div>
+                                {% endif %}
+                                <p class="{{ 'mt-3 ' if map_query else '' }}type-title">{{ primary_branch.name }}</p>
+                                {% if primary_branch.address %}
+                                    <p class="mt-1 max-w-prose break-words type-body select-text">{{ primary_branch.address }}</p>
+                                {% endif %}
+                                {% if maps_link %}
+                                    <a
+                                        href="{{ maps_link }}"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        class="mt-1.5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold underline underline-offset-4"
+                                    >
+                                        Buka di Google Maps →
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </section>
+                    {% endif %}
+
+                    {% if shop_instagram or shop_tiktok %}
+                        <section aria-labelledby="sosmed-heading" class="mt-10">
+                            <h2 id="sosmed-heading" class="type-headline">Ikuti kami</h2>
+                            <ul class="mt-3 flex flex-wrap gap-2">
+                                {% if shop_instagram %}
+                                    <li>
+                                        <a
+                                            href="https://instagram.com/{{ shop_instagram }}"
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            class="inline-flex h-11 items-center rounded-full border border-border bg-background px-5 text-sm font-medium hover:bg-muted"
+                                        >
+                                            Instagram @{{ shop_instagram }}
+                                        </a>
+                                    </li>
+                                {% endif %}
+                                {% if shop_tiktok %}
+                                    <li>
+                                        <a
+                                            href="https://www.tiktok.com/@{{ shop_tiktok }}"
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            class="inline-flex h-11 items-center rounded-full border border-border bg-background px-5 text-sm font-medium hover:bg-muted"
+                                        >
+                                            TikTok @{{ shop_tiktok }}
+                                        </a>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </section>
+                    {% endif %}
+
+                    {% if shop_plan == "gratis" %}
+                        <footer class="mt-10 border-t border-border pt-6">
+                            <p class="type-body-sm text-muted-foreground">
+                                Dibuat dengan <a href="{{ landing_origin }}" class="font-medium text-foreground underline underline-offset-4">Janjiyan</a>
+                            </p>
+                        </footer>
+                    {% endif %}
+                </main>
             </div>
-        </section>
 
-        {% if shop_instagram or shop_tiktok %}
-            <section class="flex flex-wrap gap-2">
-                {% if shop_instagram %}
-                    <a href="https://instagram.com/{{ shop_instagram }}" target="_blank" rel="noreferrer" class="inline-flex h-9 items-center rounded-full border border-border px-3.5 text-sm font-medium text-foreground hover:bg-accent">
-                        Instagram @{{ shop_instagram }}
-                    </a>
-                {% endif %}
-                {% if shop_tiktok %}
-                    <a href="https://tiktok.com/@{{ shop_tiktok }}" target="_blank" rel="noreferrer" class="inline-flex h-9 items-center rounded-full border border-border px-3.5 text-sm font-medium text-foreground hover:bg-accent">
-                        TikTok @{{ shop_tiktok }}
-                    </a>
-                {% endif %}
-            </section>
-        {% endif %}
-
-        {% if shop_plan == "gratis" %}
-            <p class="type-body-sm text-muted-foreground">
-                Dibuat dengan <a href="{{ landing_origin }}" class="underline underline-offset-4">Janjiyan</a>
-            </p>
-        {% endif %}
-    </main>
-
-    <div class="fixed inset-x-0 bottom-0 border-t border-border bg-background/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur">
-        <div class="mx-auto flex max-w-2xl items-center gap-3">
-            {% if primary_branch and primary_branch.whatsapp %}
-                {% call link_button(href="https://wa.me/" ~ primary_branch.whatsapp, variant="outline", size="lg", attrs={"class": "flex-1", "target": "_blank", "rel": "noreferrer"}) %}
-                    Chat WA
-                {% endcall %}
+            {# Desktop sticky summary & CTA card #}
+            {% if has_bottom_bar %}
+                <aside class="hidden lg:sticky lg:top-8 lg:block">
+                    <div class="rounded-2xl border border-border bg-card p-5">
+                        <p class="type-headline">{{ shop_name }}</p>
+                        {% if is_open_now is not none %}
+                            <p class="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                                <span
+                                    aria-hidden="true"
+                                    class="inline-block size-2 rounded-full {{ 'bg-brand' if is_open_now else 'bg-muted-foreground/60' }}"
+                                ></span>
+                                <span class="font-medium text-foreground">
+                                    {{ "Buka sekarang" if is_open_now else "Tutup sekarang" }}
+                                </span>
+                                {% if closes_at %}<span class="tabular-nums">· tutup {{ closes_at }}</span>{% endif %}
+                            </p>
+                        {% endif %}
+                        {% if services|length > 0 %}
+                            <p class="mt-3 text-sm text-muted-foreground tabular-nums">
+                                {{ services|length }} layanan tersedia
+                            </p>
+                        {% endif %}
+                        <div class="mt-4 grid gap-2.5">
+                            {% if services|length > 0 %}
+                                {% call link_button(href="/pesan", variant="brand", size="lg", attrs={"class": "w-full"}) %}
+                                    Pesan sekarang
+                                {% endcall %}
+                            {% endif %}
+                            {% if wa_href %}
+                                {% call link_button(href=wa_href, variant="outline", size="touch", attrs={"class": "w-full", "target": "_blank", "rel": "noreferrer"}) %}
+                                    Chat WA
+                                {% endcall %}
+                            {% endif %}
+                        </div>
+                        {% if primary_branch and primary_branch.address %}
+                            <p class="mt-4 border-t border-border pt-4 break-words text-sm leading-5 text-muted-foreground select-text">
+                                {{ primary_branch.address }}
+                            </p>
+                        {% endif %}
+                    </div>
+                </aside>
             {% endif %}
-            {% call link_button(href="#", variant="brand", size="lg", attrs={"class": "flex-1"}) %}
-                Pesan sekarang
-            {% endcall %}
         </div>
     </div>
+
+    {# Mobile sticky bottom CTA bar #}
+    {% if has_bottom_bar %}
+        <div class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgb(0_0_0/0.05)] backdrop-blur lg:hidden">
+            <div class="mx-auto flex max-w-2xl items-center gap-2.5">
+                {% if wa_href %}
+                    {% call link_button(href=wa_href, variant="outline", size="lg", attrs={"class": "flex-1", "target": "_blank", "rel": "noreferrer"}) %}
+                        Chat WA
+                    {% endcall %}
+                {% else %}
+                    <p class="min-w-0 flex-1 text-sm text-muted-foreground tabular-nums">
+                        {{ services|length }} layanan tersedia
+                    </p>
+                {% endif %}
+                {% if services|length > 0 %}
+                    {% call link_button(href="/pesan", variant="brand", size="lg", attrs={"class": "flex-[1.4]"}) %}
+                        Pesan sekarang
+                    {% endcall %}
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
 </div>
+
+{# Full-screen accessible photo lightbox (click, keyboard Escape/Arrows, touch swipe) #}
+<dialog
+    data-lightbox-dialog
+    data-lightbox-groups="{{ lightbox_groups_json }}"
+    aria-label="Penampil foto ukuran penuh"
+    class="m-0 h-dvh max-h-none w-screen max-w-none bg-foreground/95 p-0 text-background backdrop:bg-foreground/95"
+>
+    <div class="flex h-full flex-col justify-between">
+        <div class="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3">
+            <p data-lightbox-counter class="type-label text-background/85 tabular-nums"></p>
+            <div class="flex items-center gap-2">
+                <div data-lightbox-pair-tabs class="hidden items-center gap-1 rounded-full bg-white/10 p-1">
+                    <button type="button" data-pair-mode="both" class="h-8 rounded-full px-3 text-xs font-medium">Berdampingan</button>
+                    <button type="button" data-pair-mode="before" class="h-8 rounded-full px-3 text-xs font-medium">Sebelum</button>
+                    <button type="button" data-pair-mode="after" class="h-8 rounded-full px-3 text-xs font-medium">Sesudah</button>
+                </div>
+                <button
+                    type="button"
+                    data-lightbox-close
+                    aria-label="Tutup galeri"
+                    class="inline-flex size-11 items-center justify-center rounded-full bg-white/15 text-lg font-medium text-white hover:bg-white/25"
+                >
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <div
+            data-lightbox-stage
+            class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 select-none touch-pan-y"
+        >
+            <button
+                type="button"
+                data-lightbox-prev
+                aria-label="Foto sebelumnya"
+                class="absolute left-3 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/50 text-lg text-white hover:bg-black/75 disabled:hidden"
+            >
+                ←
+            </button>
+            <div data-lightbox-content class="flex max-h-full max-w-4xl items-center justify-center"></div>
+            <button
+                type="button"
+                data-lightbox-next
+                aria-label="Foto berikutnya"
+                class="absolute right-3 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/50 text-lg text-white hover:bg-black/75 disabled:hidden"
+            >
+                →
+            </button>
+        </div>
+
+        <div class="px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-center">
+            <p data-lightbox-caption class="mx-auto max-w-prose type-body-sm text-white/90"></p>
+        </div>
+    </div>
+</dialog>
 {% endblock %}

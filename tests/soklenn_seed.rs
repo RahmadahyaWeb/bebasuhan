@@ -1,9 +1,12 @@
-use app::models::{Branch, Plan, Shop, ShopMember, ShopRole};
+use app::models::{Branch, GalleryPhoto, Plan, Service, Shop, ShopMember, ShopPhoto, ShopRole};
 use app::seeders;
+use app::services::uploads::UPLOADS_DISK;
+use laravel::storage;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn soklenn_seeder_is_idempotent(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake(UPLOADS_DISK)?;
     app.seed(seeders::soklenn).await;
     seeders::soklenn().await?;
 
@@ -14,6 +17,7 @@ async fn soklenn_seeder_is_idempotent(app: Application) -> laravel::Result<()> {
     assert_eq!(shops[0].timezone, "Asia/Makassar");
     assert_eq!(shops[0].order_prefix, "SKL");
     assert_eq!(shops[0].plan, Plan::Pro);
+    assert!(shops[0].logo.is_some());
 
     let branches = Branch::query().filter(Branch::shop_id.eq(shops[0].id)).get().await?;
     assert_eq!(branches.len(), 1);
@@ -26,11 +30,34 @@ async fn soklenn_seeder_is_idempotent(app: Application) -> laravel::Result<()> {
     assert_eq!(members.len(), 1);
     assert_eq!(members[0].role, ShopRole::Owner);
 
+    assert_eq!(
+        Service::query()
+            .filter(Service::shop_id.eq(shops[0].id))
+            .count()
+            .await?,
+        2
+    );
+    assert_eq!(
+        GalleryPhoto::query()
+            .filter(GalleryPhoto::shop_id.eq(shops[0].id))
+            .count()
+            .await?,
+        3
+    );
+    assert_eq!(
+        ShopPhoto::query()
+            .filter(ShopPhoto::shop_id.eq(shops[0].id))
+            .count()
+            .await?,
+        3
+    );
+
     Ok(())
 }
 
 #[laravel::test]
 async fn soklenn_seed_command_runs_idempotently(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake(UPLOADS_DISK)?;
     app.command("soklenn:seed")
         .await
         .assert_successful()

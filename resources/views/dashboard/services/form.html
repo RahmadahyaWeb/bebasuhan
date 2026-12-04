@@ -1,0 +1,65 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import field %}
+
+{% block content %}
+<div class="flex items-center justify-between gap-3">
+    <div>
+        <a href="/layanan" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Layanan</a>
+        <h1 class="type-display mt-1">{{ "Edit layanan" if service else "Tambah layanan" }}</h1>
+    </div>
+</div>
+
+<form
+    method="POST"
+    action="{{ '/layanan/' ~ service.id if service else '/layanan' }}"
+    enctype="multipart/form-data"
+    class="max-w-xl space-y-5 rounded-2xl border border-border bg-card p-5"
+>
+    {{ csrf_field() }}
+
+    {{ field(name="name", label="Nama layanan", value=(service.name if service else ""), attrs={"placeholder": "Contoh: Deep Clean", "required": true}) }}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        {{ field(name="price", label="Harga (Rupiah)", type="number", value=(service.price if service else ""), attrs={"inputmode": "numeric", "min": "0", "required": true}) }}
+        {{ field(name="est_days", label="Estimasi pengerjaan (hari)", type="number", value=(service.est_days if service else 3), attrs={"inputmode": "numeric", "min": "0", "max": "60", "required": true}) }}
+    </div>
+
+    <div class="space-y-2">
+        <label for="photo" class="block type-label font-medium">Foto layanan (opsional)</label>
+        {% if service and service.photo %}
+            <div class="flex items-center gap-4">
+                <img src="{{ image_url(service.photo) }}" alt="{{ service.name }}" width="80" height="80" class="size-20 rounded-xl border border-border bg-muted object-cover">
+                <label class="inline-flex min-h-11 items-center gap-2 text-sm text-foreground">
+                    <input type="checkbox" name="remove_photo" value="on" class="size-4 rounded border-input">
+                    Hapus foto saat ini
+                </label>
+            </div>
+        {% endif %}
+        <input id="photo" name="photo" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
+        <p class="type-body-sm text-muted-foreground">JPG, PNG, atau WebP maksimal 5 MB.</p>
+        {% if error("photo") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("photo") }}</p>
+        {% endif %}
+    </div>
+
+    <label class="flex min-h-11 items-center gap-2.5 text-base">
+        <input type="checkbox" name="active" value="on" {% if not service or service.active %}checked{% endif %} class="size-4 rounded border-input">
+        <span>Tampilkan layanan ini di halaman toko</span>
+    </label>
+
+    <div class="flex flex-wrap items-center gap-3 pt-2">
+        {% call button(variant="primary", size="touch", type="submit") %}
+            {{ "Simpan perubahan" if service else "Simpan layanan" }}
+        {% endcall %}
+        {% call link_button(href="/layanan", variant="outline", size="touch") %}Batal{% endcall %}
+    </div>
+</form>
+
+{% if service %}
+    <form method="POST" action="/layanan/{{ service.id }}/hapus" class="max-w-xl">
+        {{ csrf_field() }}
+        {% call button(variant="destructive", size="touch", type="submit") %}Hapus layanan{% endcall %}
+    </form>
+{% endif %}
+{% endblock %}

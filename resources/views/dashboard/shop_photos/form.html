@@ -1,0 +1,52 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import field %}
+
+{% block content %}
+<div>
+    <a href="/foto-toko" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Foto toko</a>
+    <h1 class="type-display mt-1">{{ "Edit foto toko" if item else "Tambah foto toko" }}</h1>
+</div>
+
+{% if at_limit and not item %}
+    <div class="rounded-2xl border border-destructive/40 bg-destructive/10 p-5 text-sm text-destructive" role="alert">
+        Maksimal {{ max_photos }} foto toko sudah tercapai. Hapus salah satu foto dulu untuk mengunggah yang baru.
+    </div>
+{% else %}
+    <form
+        method="POST"
+        action="{{ '/foto-toko/' ~ item.id if item else '/foto-toko' }}"
+        enctype="multipart/form-data"
+        class="max-w-xl space-y-5 rounded-2xl border border-border bg-card p-5"
+    >
+        {{ csrf_field() }}
+
+        <div class="space-y-2">
+            <label for="photo" class="block type-label font-medium">Foto</label>
+            {% if item %}
+                <img src="{{ image_url(item.photo) }}" alt="{{ item.caption|default('Foto toko') }}" class="size-32 rounded-xl border border-border bg-muted object-cover">
+            {% endif %}
+            <input id="photo" name="photo" type="file" accept="image/*" {% if not item %}required{% endif %} class="block w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
+            {% if error("photo") %}
+                <p class="type-body-sm text-destructive" role="alert">{{ error("photo") }}</p>
+            {% endif %}
+        </div>
+
+        {{ field(name="caption", label="Keterangan (opsional)", value=(item.caption if item and item.caption else ""), attrs={"placeholder": "Contoh: Meja penerimaan sepatu Soklenn", "maxlength": "120"}) }}
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+            {% call button(variant="primary", size="touch", type="submit") %}
+                {{ "Simpan perubahan" if item else "Simpan foto" }}
+            {% endcall %}
+            {% call link_button(href="/foto-toko", variant="outline", size="touch") %}Batal{% endcall %}
+        </div>
+    </form>
+{% endif %}
+
+{% if item %}
+    <form method="POST" action="/foto-toko/{{ item.id }}/hapus" class="max-w-xl">
+        {{ csrf_field() }}
+        {% call button(variant="destructive", size="touch", type="submit") %}Hapus foto{% endcall %}
+    </form>
+{% endif %}
+{% endblock %}

@@ -13,13 +13,14 @@ name = "app"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 laravel-rust = { version = "0.2", default-features = false, features = ["minijinja", "database-mysql"] }
 mimalloc = "0.1"
-qrcode = { version = "0.15", default-features = false }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rqrr = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
+webp = "0.3"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]
@@ -27,3 +28,9 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.libwebp-sys]
+opt-level = 2

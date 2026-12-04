@@ -1,0 +1,49 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import link_button %}
+{% from "components.badge" import status_badge %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="type-display">Order selesai</h1>
+        <p class="type-body-sm mt-1 text-muted-foreground">
+            Daftar order yang sudah selesai, ditolak, atau dibatalkan. Hingga 100 order terbaru.
+        </p>
+    </div>
+    {% call link_button(href="/order/baru", variant="outline", size="touch") %}
+        + Input order
+    {% endcall %}
+</div>
+
+{% include "dashboard/orders/_tabs.html" %}
+
+{% if orders|length == 0 %}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="type-title">Belum ada order selesai</p>
+    </div>
+{% else %}
+    <ul class="divide-y divide-border rounded-2xl border border-border bg-card">
+        {% for o in orders %}
+            <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="/order/{{ o.id }}" class="font-heading text-base font-semibold tabular-nums hover:underline">
+                            {{ o.code }}
+                        </a>
+                        {{ status_badge(o.status_label, tone=o.status_tone) }}
+                    </div>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        {{ o.customer_name }} · {{ o.items_summary }} · {{ o.created_at_label }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <p class="font-heading text-base font-semibold tabular-nums">{{ o.total|rupiah }}</p>
+                    <a href="/order/{{ o.id }}" class="inline-flex h-10 items-center rounded-full border border-border px-3.5 text-sm font-medium hover:bg-muted">
+                        Detail
+                    </a>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

@@ -1,9 +1,74 @@
-use laravel::head::{self, Head};
-use laravel::prelude::*;
-use laravel::view::View;
+use std::collections::HashMap;
 
-use crate::models::{Branch, Service, Shop};
+use laravel::head::{self, Head, Robots};
+use laravel::http::UploadedFile;
+use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
+use laravel::validation::{ValidRequest, invalid};
+use laravel::view::View;
+use serde::Serialize;
+
+use crate::actions::payments;
+use crate::models::{
+    Branch, DeliveryKind, GalleryPhoto, LoyaltyMilestone, LoyaltyProgram, Order, OrderItem, OrderPhoto, OrderPhotoKind,
+    OrderStatusLog, PayStatus, Plan, ProofStatus, Review, Service, Shop, ShopPhoto,
+};
+use crate::services::{
+    qris,
+    uploads::{self, UploadKind},
+};
+use crate::support::format::{OpenStatus, format_date_id, format_datetime_tz, open_now};
 use crate::support::host::Site;
+use crate::support::order_code::is_valid_track_token;
+use crate::support::order_rules::{ItemServiceSnapshot, slot_label};
+use crate::support::order_status::{OrderStatus, label_of, load_shop_stages};
+use crate::support::privacy::{first_name, mask_address};
+use crate::support::receipt::{ReceiptAudience, build_receipt_data};
+
+#[derive(Serialize)]
+struct LightboxSlide {
+    kind: &'static str,
+    id: String,
+    src: Option<String>,
+    alt: Option<String>,
+    before_src: Option<String>,
+    after_src: Option<String>,
+    before_alt: Option<String>,
+    after_alt: Option<String>,
+    caption: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PublicReviewItem {
+    id: u64,
+    rating: i32,
+    comment: Option<String>,
+    customer_name: String,
+}
+
+#[derive(Serialize)]
+struct ReviewsSummary {
+    count: usize,
+    average: String,
+    items: Vec<PublicReviewItem>,
+}
+
+#[derive(Serialize)]
+struct LoyaltySlotView {
+    number: i32,
+    badge_text: Option<String>,
+}
+
+#[derive(Serialize)]
+struct LoyaltyPreviewView {
+    card_title: String,
+    card_bg_color: String,
+    card_accent_color: String,
+    card_columns: i32,
+    card_note: Option<String>,
+    mode_label: &'static str,
+    slots: Vec<LoyaltySlotView>,
+}
 
 pub async fn show(slug: String) -> laravel::Result<View> {
     let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
@@ -27,35 +92,260 @@ pub async fn show(slug: String) -> laravel::Result<View> {
         .get()
         .await?;
 
+    let gallery_photos = GalleryPhoto::query()
+        .filter(GalleryPhoto::shop_id.eq(shop.id))
+        .order_by(GalleryPhoto::sort_order.asc())
+        .order_by(GalleryPhoto::id.asc())
+        .get()
+        .await?;
+
+    let shop_photos = ShopPhoto::query()
+        .filter(ShopPhoto::shop_id.eq(shop.id))
+        .order_by(ShopPhoto::sort_order.asc())
+        .order_by(ShopPhoto::id.asc())
+        .get()
+        .await?;
+
+    let loyalty_preview = if shop.plan == Plan::Pro {
+        if let Some(program) =
+            LoyaltyProgram::first_where(LoyaltyProgram::shop_id.eq(shop.id) & LoyaltyProgram::active.eq(true)).await?
+        {
+            let milestones = LoyaltyMilestone::query()
+                .filter(LoyaltyMilestone::shop_id.eq(shop.id))
+                .order_by(LoyaltyMilestone::stamp_number.asc())
+                .get()
+                .await?;
+
+            let slots = (1..=program.target_stamps.clamp(2, 30))
+                .map(|number| {
+                    let badge_text = milestones
+                        .iter()
+                        .find(|m| m.stamp_number == number)
+                        .map(|m| m.badge_text.clone());
+                    LoyaltySlotView { number, badge_text }
+                })
+                .collect();
+
+            let mode_label = match program.mode {
+                crate::models::LoyaltyMode::PerPasang => "1 stempel per pasang selesai & lunas",
+                crate::models::LoyaltyMode::PerOrder => "1 stempel per order selesai & lunas",
+            };
+
+            Some(LoyaltyPreviewView {
+                card_title: program.card_title,
+                card_bg_color: program.card_bg_color,
+                card_accent_color: program.card_accent_color,
+                card_columns: program.card_columns.clamp(3, 6),
+                card_note: program.card_note,
+                mode_label,
+                slots,
+            })
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let visible_reviews = Review::query()
+        .with(Review::customer)
+        .filter(Review::shop_id.eq(shop.id) & Review::hidden.eq(false))
+        .order_by(Review::created_at.desc())
+        .order_by(Review::id.desc())
+        .limit(20)
+        .get()
+        .await?;
+
+    let total_reviews = Review::query()
+        .filter(Review::shop_id.eq(shop.id) & Review::hidden.eq(false))
+        .count()
+        .await? as usize;
+
+    let reviews_summary = if total_reviews > 0 && !visible_reviews.is_empty() {
+        let sum: i64 = visible_reviews.iter().map(|r| i64::from(r.rating)).sum();
+        let avg = (sum as f64) / (visible_reviews.len() as f64);
+        let items = visible_reviews
+            .into_iter()
+            .map(|r| {
+                let name = if r.customer.anonymized_at.is_none() {
+                    first_name(&r.customer.name)
+                } else {
+                    "Pelanggan".to_owned()
+                };
+                PublicReviewItem {
+                    id: r.id,
+                    rating: r.rating,
+                    comment: r.comment,
+                    customer_name: name,
+                }
+            })
+            .collect();
+        ReviewsSummary {
+            count: total_reviews,
+            average: format!("{avg:.1}"),
+            items,
+        }
+    } else {
+        ReviewsSummary {
+            count: 0,
+            average: "0.0".to_owned(),
+            items: Vec::new(),
+        }
+    };
+
     let primary_branch = branches.first().cloned();
+    let open_status: Option<OpenStatus> = shop.opening_hours.as_ref().map(|h| open_now(h, &shop.timezone));
+
+    let hours_list = shop.opening_hours.as_ref().map(|h| {
+        let today_key = open_status.as_ref().map_or("", |s| s.today_key);
+        [
+            ("mon", "Senin", &h.mon),
+            ("tue", "Selasa", &h.tue),
+            ("wed", "Rabu", &h.wed),
+            ("thu", "Kamis", &h.thu),
+            ("fri", "Jumat", &h.fri),
+            ("sat", "Sabtu", &h.sat),
+            ("sun", "Minggu", &h.sun),
+        ]
+        .into_iter()
+        .map(|(key, label, day)| {
+            let text = match day {
+                Some(d) => format!("{}–{}", d.open.replace(':', "."), d.close.replace(':', ".")),
+                None => "Tutup".to_owned(),
+            };
+            serde_json::json!({
+                "key": key,
+                "label": label,
+                "text": text,
+                "is_open": day.is_some(),
+                "is_today": key == today_key,
+            })
+        })
+        .collect::<Vec<_>>()
+    });
+
+    let map_query = primary_branch
+        .as_ref()
+        .and_then(|b| b.address.as_deref())
+        .filter(|addr| !addr.trim().is_empty())
+        .map(|addr| format!("{}, {}", shop.name, addr));
+
+    let maps_link = shop.maps_url.clone().or_else(|| {
+        map_query.as_ref().map(|q| {
+            let mut url = format!("https://www.google.com/maps/search/?api=1&query={}", urlencoded(q));
+            if let Some(ref pid) = shop.google_place_id {
+                url.push_str(&format!("&query_place_id={}", urlencoded(pid)));
+            }
+            url
+        })
+    });
+
+    let wa_href = primary_branch.as_ref().and_then(|b| b.whatsapp.as_deref()).map(|wa| {
+        let text = format!("Halo {}, saya mau tanya soal cuci sepatu.", shop.name);
+        format!("https://wa.me/{wa}?text={}", urlencoded(&text))
+    });
+
+    let mut tabs: Vec<serde_json::Value> = vec![serde_json::json!({ "id": "layanan", "label": "Layanan" })];
+    if loyalty_preview.is_some() {
+        tabs.push(serde_json::json!({ "id": "loyalti", "label": "Kartu stempel" }));
+    }
+    if !gallery_photos.is_empty() {
+        tabs.push(serde_json::json!({ "id": "hasil", "label": "Hasil kerja" }));
+    }
+    if !shop_photos.is_empty() {
+        tabs.push(serde_json::json!({ "id": "foto", "label": "Foto toko" }));
+    }
+    if reviews_summary.count > 0 {
+        tabs.push(serde_json::json!({ "id": "ulasan", "label": "Ulasan" }));
+    }
+    if hours_list.is_some() {
+        tabs.push(serde_json::json!({ "id": "jam", "label": "Jam buka" }));
+    }
+    if map_query.is_some() {
+        tabs.push(serde_json::json!({ "id": "lokasi", "label": "Lokasi" }));
+    }
+
+    let banner_slides = shop
+        .banner
+        .as_ref()
+        .map(|b| {
+            vec![LightboxSlide {
+                kind: "single",
+                id: "banner".to_owned(),
+                src: Some(uploads::image_url(b)),
+                alt: Some(format!("Banner {}", shop.name)),
+                before_src: None,
+                after_src: None,
+                before_alt: None,
+                after_alt: None,
+                caption: Some(shop.name.clone()),
+            }]
+        })
+        .unwrap_or_default();
+
+    let gallery_slides: Vec<LightboxSlide> = gallery_photos
+        .iter()
+        .enumerate()
+        .map(|(i, g)| LightboxSlide {
+            kind: "pair",
+            id: format!("gallery-{}", g.id),
+            src: None,
+            alt: None,
+            before_src: Some(uploads::image_url(&g.before_photo)),
+            after_src: Some(uploads::image_url(&g.after_photo)),
+            before_alt: Some(match &g.caption {
+                Some(c) => format!("Sebelum: {c}"),
+                None => format!("Sebelum · hasil kerja {}", i + 1),
+            }),
+            after_alt: Some(match &g.caption {
+                Some(c) => format!("Sesudah: {c}"),
+                None => format!("Sesudah · hasil kerja {}", i + 1),
+            }),
+            caption: g.caption.clone(),
+        })
+        .collect();
+
+    let photo_slides: Vec<LightboxSlide> = shop_photos
+        .iter()
+        .enumerate()
+        .map(|(i, p)| LightboxSlide {
+            kind: "single",
+            id: format!("photo-{}", p.id),
+            src: Some(uploads::image_url(&p.photo)),
+            alt: Some(
+                p.caption
+                    .clone()
+                    .unwrap_or_else(|| format!("Foto {} {}", shop.name, i + 1)),
+            ),
+            before_src: None,
+            after_src: None,
+            before_alt: None,
+            after_alt: None,
+            caption: p.caption.clone(),
+        })
+        .collect();
+
+    let lightbox_groups = serde_json::json!({
+        "banner": banner_slides,
+        "gallery": gallery_slides,
+        "photos": photo_slides,
+    });
+    let lightbox_groups_json = serde_json::to_string(&lightbox_groups).unwrap_or_else(|_| "{}".to_owned());
+
+    let hero_gallery = gallery_photos.first().cloned();
+    let has_photo_hero = shop.banner.is_some() || hero_gallery.is_some();
+    let has_bottom_bar = wa_href.is_some() || !services.is_empty();
     let shop_accent_color = shop.accent_color.clone();
     let description = shop
         .description
         .clone()
         .unwrap_or_else(|| format!("Layanan cuci sepatu {}.", shop.name));
 
-    let hours_list = shop.opening_hours.as_ref().map(|h| {
-        [
-            ("Senin", &h.mon),
-            ("Selasa", &h.tue),
-            ("Rabu", &h.wed),
-            ("Kamis", &h.thu),
-            ("Jumat", &h.fri),
-            ("Sabtu", &h.sat),
-            ("Minggu", &h.sun),
-        ]
-        .into_iter()
-        .map(|(label, day)| {
-            let text = match day {
-                Some(d) => format!("{} – {}", d.open, d.close),
-                None => "Tutup".to_owned(),
-            };
-            serde_json::json!({ "label": label, "text": text, "is_open": day.is_some() })
-        })
-        .collect::<Vec<_>>()
-    });
-
-    head::merge(Head::new().title(&shop.name).description(description));
+    head::merge(
+        Head::new()
+            .title(format!("{} · cuci sepatu", shop.name))
+            .description(description),
+    );
 
     Ok(view(
         "shop.show",
@@ -64,6 +354,8 @@ pub async fn show(slug: String) -> laravel::Result<View> {
             shop_name => shop.name,
             shop_slug => shop.slug,
             shop_description => shop.description,
+            shop_logo => shop.logo,
+            shop_banner => shop.banner,
             shop_timezone => shop.timezone,
             shop_instagram => shop.instagram,
             shop_tiktok => shop.tiktok,
@@ -71,12 +363,86 @@ pub async fn show(slug: String) -> laravel::Result<View> {
             primary_branch,
             branches,
             services,
+            gallery_photos,
+            hero_gallery,
+            shop_photos,
+            loyalty_preview,
+            reviews_summary,
             hours_list,
+            is_open_now => open_status.as_ref().map(|s| s.open),
+            closes_at => open_status.as_ref().and_then(|s| s.closes_at.clone()),
+            opens_at => open_status.as_ref().and_then(|s| s.opens_at.clone()),
+            map_query,
+            maps_link,
+            wa_href,
+            tabs,
+            lightbox_groups_json,
+            has_photo_hero,
+            has_bottom_bar,
         },
     ))
 }
 
-pub async fn track(Params(token): Params<String>) -> laravel::Result<Response> {
+fn urlencoded(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char);
+            }
+            b' ' => out.push_str("%20"),
+            other => {
+                use std::fmt::Write;
+                let _ = write!(out, "%{other:02X}");
+            }
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+struct TrackPhotoView {
+    kind_label: &'static str,
+    url: String,
+}
+
+#[derive(Serialize)]
+struct TrackItemView {
+    pair_no: i32,
+    price: i32,
+    condition_note: Option<String>,
+    services: Vec<ItemServiceSnapshot>,
+    photos: Vec<TrackPhotoView>,
+}
+
+#[derive(Serialize)]
+struct TrackLogView {
+    label: String,
+    note: Option<String>,
+    created_at_iso: String,
+    created_at_label: String,
+    is_latest: bool,
+}
+
+#[derive(Serialize)]
+struct TrackQrisView {
+    merchant_name: String,
+    amount: i64,
+    qr_data_url: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct PaymentProofForm {
+    #[validate(
+        required.message("Pilih foto bukti pembayaran terlebih dahulu."),
+        image.message("File harus berupa gambar (JPG, PNG, GIF, atau WebP)."),
+        max_kilobytes(5120).message("Ukuran gambar maksimal 5 MB.")
+    )]
+    pub proof: UploadedFile,
+}
+
+pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
     let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
         return Err(laravel::abort(404));
     };
@@ -85,10 +451,259 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<Response> {
         return Err(laravel::abort(404));
     };
 
-    if shop.is_suspended() || token.len() < 22 {
+    if shop.is_suspended() || !is_valid_track_token(&token) {
         return Err(laravel::abort(404));
     }
 
-    // Order tracking table arrives in Phase 2 (T2.05 / T2.08); unknown tokens return 404.
-    Err(laravel::abort(404))
+    let Some(order) = Order::query()
+        .with(Order::customer)
+        .with(Order::branch)
+        .filter(Order::shop_id.eq(shop.id) & Order::track_token.eq(&token))
+        .first()
+        .await?
+    else {
+        return Err(laravel::abort(404));
+    };
+
+    let stages = load_shop_stages(shop.id).await?;
+    let status_label = label_of(&stages, order.status);
+    let status_tone = order.status.badge_tone();
+
+    let mut raw_items = OrderItem::query()
+        .filter(OrderItem::order_id.eq(order.id))
+        .order_by(OrderItem::pair_no.asc())
+        .get()
+        .await?;
+    raw_items.sort_by_key(|i| i.pair_no);
+
+    let photos = OrderPhoto::query()
+        .filter(OrderPhoto::order_id.eq(order.id))
+        .order_by(OrderPhoto::id.asc())
+        .get()
+        .await?;
+
+    let token_suffix = format!("?t={}", urlencoded(&order.track_token));
+    let mut photos_by_item: HashMap<u64, Vec<TrackPhotoView>> = HashMap::new();
+    for p in photos {
+        let kind_label = if p.kind == OrderPhotoKind::Before {
+            "Sebelum"
+        } else {
+            "Sesudah"
+        };
+        photos_by_item.entry(p.item_id).or_default().push(TrackPhotoView {
+            kind_label,
+            url: format!("{}{}", uploads::image_url(&p.path), token_suffix),
+        });
+    }
+
+    let items: Vec<TrackItemView> = raw_items
+        .into_iter()
+        .map(|it| TrackItemView {
+            pair_no: it.pair_no,
+            price: it.price,
+            condition_note: it.condition_note,
+            services: it.services.0,
+            photos: photos_by_item.remove(&it.id).unwrap_or_default(),
+        })
+        .collect();
+
+    let raw_logs = OrderStatusLog::query()
+        .filter(OrderStatusLog::order_id.eq(order.id))
+        .order_by(OrderStatusLog::id.asc())
+        .get()
+        .await?;
+    let log_count = raw_logs.len();
+    let logs: Vec<TrackLogView> = raw_logs
+        .into_iter()
+        .enumerate()
+        .map(|(idx, l)| TrackLogView {
+            label: label_of(&stages, l.to_status),
+            note: l.note,
+            created_at_iso: l.created_at.to_string(),
+            created_at_label: format_datetime_tz(l.created_at, &shop.timezone),
+            is_latest: idx + 1 == log_count,
+        })
+        .collect();
+
+    let customer_first_name = first_name(&order.customer.name);
+    let masked_address = order
+        .pickup_address
+        .as_deref()
+        .map(mask_address)
+        .filter(|s| !s.is_empty());
+
+    let est_ready_text = if let Some(d) = order.est_ready_date {
+        format_date_id(d)
+    } else if order.est_days > 0 {
+        format!("{} hari setelah diterima", order.est_days)
+    } else {
+        "Menunggu konfirmasi toko".to_owned()
+    };
+
+    let branch_wa = match order.branch.whatsapp.as_deref() {
+        Some(wa) if !wa.is_empty() => Some(wa.to_owned()),
+        _ => Branch::query()
+            .filter(Branch::shop_id.eq(shop.id))
+            .order_by(Branch::id.asc())
+            .value(Branch::whatsapp)
+            .await?
+            .flatten(),
+    };
+    let wa_href = branch_wa.map(|wa| {
+        let msg = format!("Halo {}, saya mau tanya soal order {}.", shop.name, order.code);
+        format!("https://wa.me/{wa}?text={}", urlencoded(&msg))
+    });
+
+    let can_pay = order.pay_status == PayStatus::BelumBayar
+        && order.total > 0
+        && !matches!(order.status, OrderStatus::Ditolak | OrderStatus::Batal);
+
+    let qris = if can_pay
+        && let Some(ref static_qris) = shop.qris_static
+        && let Ok(dyn_qris) = qris::to_dynamic_qris(static_qris, i64::from(order.total))
+        && let Ok(qr_data_url) = qris::render_qr_png_data_url(&dyn_qris.qris)
+    {
+        Some(TrackQrisView {
+            merchant_name: dyn_qris.merchant_name,
+            amount: dyn_qris.amount,
+            qr_data_url,
+        })
+    } else {
+        None
+    };
+
+    let latest_proof = payments::latest_proof_for_order(shop.id, order.id).await?;
+    let rejected_reason = latest_proof
+        .filter(|p| p.status == ProofStatus::Ditolak)
+        .and_then(|p| p.reject_reason);
+    let is_waiting_verification = order.pay_status == PayStatus::MenungguVerifikasi;
+
+    head::merge(
+        Head::new()
+            .title(format!("Lacak {} · {}", order.code, shop.name))
+            .robots(Robots::None),
+    );
+
+    Ok(view(
+        "shop.track",
+        data! {
+            shop_accent_color => shop.accent_color,
+            shop_name => shop.name,
+            shop_logo => shop.logo,
+            shop_is_free => shop.plan == Plan::Gratis,
+            order_code => order.code,
+            track_token => order.track_token,
+            status_label,
+            status_tone,
+            customer_first_name,
+            est_ready_text,
+            pay_status_label => order.pay_status.label(),
+            can_pay,
+            qris,
+            is_waiting_verification,
+            rejected_reason,
+            is_pickup => order.delivery == DeliveryKind::Pickup,
+            pickup_zone_name => order.pickup_zone_name,
+            pickup_date_label => order.pickup_date.map(format_date_id),
+            pickup_slot_label => order.pickup_slot.as_deref().map(slot_label),
+            masked_address,
+            subtotal => order.subtotal,
+            discount => order.discount,
+            voucher_code => order.voucher_code,
+            pickup_fee => order.pickup_fee,
+            storage_fee => order.storage_fee,
+            total => order.total,
+            price_note => order.price_note,
+            items,
+            logs,
+            wa_href,
+        },
+    ))
+}
+
+pub async fn store_proof(
+    Params(token): Params<String>,
+    input: ValidRequest<PaymentProofForm>,
+) -> laravel::Result<Redirect> {
+    let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
+        return Err(laravel::abort(404));
+    };
+
+    let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
+        return Err(laravel::abort(404));
+    };
+
+    if shop.is_suspended() || !is_valid_track_token(&token) {
+        return Err(laravel::abort(404));
+    }
+
+    let Some(order) = Order::query()
+        .filter(Order::shop_id.eq(shop.id) & Order::track_token.eq(&token))
+        .first()
+        .await?
+    else {
+        return Err(laravel::abort(404));
+    };
+
+    let (form, request) = input.into_parts();
+    rate_limit::attempt(
+        &format!("payment-proof:order:{}:{}", order.id, request.ip()),
+        Limit::per_hour(10),
+    )
+    .await??;
+
+    let key = match uploads::save_uploaded_file(UploadKind::Proof, &form.proof).await? {
+        Ok(key) => key,
+        Err(err) => invalid!(proof => err.to_string()),
+    };
+
+    match payments::submit_payment_proof(shop.id, &token, &key).await? {
+        Ok(_) => Ok(Redirect::to(format!("/t/{token}"))
+            .with("status", "Bukti pembayaran terkirim. Toko akan segera memverifikasi.")),
+        Err(msg) => {
+            let _ = uploads::delete_image(Some(&key)).await;
+            invalid!(proof => msg);
+        }
+    }
+}
+
+pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
+    let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
+        return Err(laravel::abort(404));
+    };
+
+    let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
+        return Err(laravel::abort(404));
+    };
+
+    if shop.is_suspended() || !is_valid_track_token(&token) {
+        return Err(laravel::abort(404));
+    }
+
+    let Some(order) = Order::query()
+        .with(Order::customer)
+        .with(Order::branch)
+        .filter(Order::shop_id.eq(shop.id) & Order::track_token.eq(&token))
+        .first()
+        .await?
+    else {
+        return Err(laravel::abort(404));
+    };
+
+    let stages = load_shop_stages(shop.id).await?;
+    let items = OrderItem::query()
+        .filter(OrderItem::order_id.eq(order.id))
+        .order_by(OrderItem::pair_no.asc())
+        .get()
+        .await?;
+
+    let receipt = build_receipt_data(&shop, &order, &items, &stages, ReceiptAudience::Public);
+
+    head::merge(
+        Head::new()
+            .title(format!("Nota {} · {}", order.code, shop.name))
+            .robots(Robots::None),
+    );
+
+    Ok(view("receipt.show", receipt))
 }

@@ -1,0 +1,249 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button %}
+{% from "components.badge" import status_badge %}
+
+{% block content %}
+<div>
+    <h1 class="type-display">Konfirmasi bayar</h1>
+    <p class="type-body-sm mt-1 text-muted-foreground">
+        Cek mutasi rekening atau e-wallet sesuai nominal diharapkan sebelum menandai order lunas.
+    </p>
+</div>
+
+<div class="space-y-8">
+    <section aria-labelledby="pending-proof-heading">
+        <div class="flex items-baseline justify-between gap-2">
+            <h2 id="pending-proof-heading" class="type-headline">
+                Menunggu verifikasi ({{ pending_items|length }})
+            </h2>
+            {% if pending_items|length > 0 %}
+                <span class="type-label text-muted-foreground">Urut dari tertua</span>
+            {% endif %}
+        </div>
+
+        {% if pending_items|length == 0 %}
+            <div class="mt-3 rounded-2xl border border-border bg-muted/40 p-6 text-center">
+                <p class="type-title">Belum ada bukti bayar yang menunggu</p>
+                <p class="type-body-sm mt-1 text-muted-foreground">
+                    Saat pelanggan mengunggah bukti transfer di link lacak, antrean akan muncul di sini.
+                </p>
+            </div>
+        {% else %}
+            <ul class="mt-3 space-y-4">
+                {% for item in pending_items %}
+                    <li class="rounded-2xl border border-border bg-card p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="/order/{{ item.order_id }}" class="font-heading text-lg font-semibold tracking-wide select-text tabular-nums underline-offset-4 hover:underline">
+                                        {{ item.code }}
+                                    </a>
+                                    <a href="/order/{{ item.order_id }}/nota" class="inline-flex min-h-11 items-center -my-2 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                                        Nota
+                                    </a>
+                                </div>
+                                <p class="type-label text-muted-foreground tabular-nums">
+                                    Bukti masuk {{ item.proof_uploaded_label }}
+                                </p>
+                            </div>
+                            {{ status_badge(item.status_label, tone=item.status_tone) }}
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-baseline justify-between gap-3 border-y border-border py-3">
+                            <div class="min-w-0">
+                                <p class="font-medium">{{ item.customer_name }}</p>
+                                <a href="{{ item.wa_href }}" target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center -my-2 text-sm text-muted-foreground underline underline-offset-4 tabular-nums">
+                                    {{ item.customer_phone_display }}
+                                </a>
+                            </div>
+                            <div class="text-right">
+                                <p class="type-label text-muted-foreground">Nominal diharapkan</p>
+                                <p class="font-heading text-2xl leading-8 font-semibold tabular-nums">
+                                    {{ item.total|rupiah }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 flex items-center gap-3">
+                            <button
+                                type="button"
+                                data-proof-preview-open
+                                data-proof-src="{{ item.proof_url }}"
+                                data-proof-code="{{ item.code }}"
+                                data-proof-total="{{ item.total|rupiah }}"
+                                aria-label="Perbesar foto bukti bayar order {{ item.code }}"
+                                class="size-24 shrink-0 overflow-hidden rounded-xl border border-border bg-muted transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            >
+                                <img
+                                    src="{{ item.proof_url }}"
+                                    alt="Foto bukti bayar order {{ item.code }}"
+                                    width="96"
+                                    height="96"
+                                    class="size-full object-cover"
+                                >
+                            </button>
+                            <p class="type-body-sm text-muted-foreground">
+                                Cocokkan nominal dengan mutasi rekening sebelum menekan Lunas. Ketuk foto untuk memperbesar.
+                            </p>
+                        </div>
+
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <a
+                                href="{{ item.wa_paid_href }}"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                                Kirim WA
+                            </a>
+                            <button
+                                type="button"
+                                data-reject-open
+                                data-reject-action="/pembayaran/{{ item.order_id }}/tolak"
+                                data-reject-code="{{ item.code }}"
+                                class="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                                Tolak bukti
+                            </button>
+                            <form method="POST" action="/pembayaran/{{ item.order_id }}/lunas" class="flex flex-1">
+                                {{ csrf_field() }}
+                                {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+                                    Lunas
+                                {% endcall %}
+                            </form>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="unpaid-cash-heading">
+        <h2 id="unpaid-cash-heading" class="type-headline">
+            Belum bayar ({{ unpaid_items|length }})
+        </h2>
+        <p class="type-body-sm mt-1 text-muted-foreground">
+            Untuk pembayaran tunai di kasir atau transfer yang sudah dicek langsung tanpa bukti.
+        </p>
+
+        {% if unpaid_items|length == 0 %}
+            <p class="mt-3 rounded-2xl border border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
+                Semua order aktif sudah lunas atau sedang menunggu verifikasi.
+            </p>
+        {% else %}
+            <ul class="mt-3 space-y-3">
+                {% for item in unpaid_items %}
+                    <li class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a href="/order/{{ item.order_id }}" class="font-heading text-base font-semibold tracking-wide select-text tabular-nums underline-offset-4 hover:underline">
+                                    {{ item.code }}
+                                </a>
+                                {{ status_badge(item.status_label, tone=item.status_tone) }}
+                            </div>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                {{ item.customer_name }} ·
+                                <span class="font-semibold text-foreground tabular-nums">{{ item.total|rupiah }}</span>
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a
+                                href="{{ item.wa_paid_href }}"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                                Kirim WA
+                            </a>
+                            <button
+                                type="button"
+                                data-cash-open
+                                data-cash-action="/pembayaran/{{ item.order_id }}/tunai"
+                                data-cash-code="{{ item.code }}"
+                                data-cash-customer="{{ item.customer_name }}"
+                                data-cash-total="{{ item.total|rupiah }}"
+                                class="inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                                Lunas tunai
+                            </button>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+</div>
+
+<dialog data-reject-dialog aria-labelledby="reject-dialog-title" class="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-background p-5 text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop:bg-foreground/30">
+    <h2 id="reject-dialog-title" class="font-heading text-xl font-semibold">
+        Tolak bukti bayar <span data-reject-code-label class="tabular-nums"></span>?
+    </h2>
+    <p class="mt-1.5 text-sm text-muted-foreground">
+        Alasan ini akan tampil di link lacak agar pelanggan bisa mengunggah bukti yang benar.
+    </p>
+    <form method="POST" action="" data-reject-form class="mt-4 grid gap-3">
+        {{ csrf_field() }}
+        <label class="grid gap-1.5">
+            <span class="text-sm font-medium">Alasan penolakan</span>
+            <textarea
+                name="reason"
+                rows="3"
+                required
+                minlength="3"
+                maxlength="255"
+                data-reject-input
+                placeholder="Misal: Nominal transfer tidak sesuai atau foto buram"
+                class="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            ></textarea>
+        </label>
+        <div class="mt-1 flex justify-end gap-2">
+            <button type="button" data-dialog-close class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+                Batal
+            </button>
+            {% call button(variant="destructive", size="touch", type="submit") %}Tolak bukti{% endcall %}
+        </div>
+    </form>
+</dialog>
+
+<dialog data-cash-dialog aria-labelledby="cash-dialog-title" class="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-background p-5 text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop:bg-foreground/30">
+    <h2 id="cash-dialog-title" class="font-heading text-xl font-semibold">
+        Tandai <span data-cash-code-label class="tabular-nums"></span> lunas tunai?
+    </h2>
+    <p class="mt-2 text-sm text-muted-foreground">
+        Order atas nama <span data-cash-customer-label class="font-medium text-foreground"></span> sebesar
+        <span data-cash-total-label class="font-semibold text-foreground tabular-nums"></span>
+        akan ditandai lunas tanpa bukti transfer.
+    </p>
+    <form method="POST" action="" data-cash-form class="mt-5 flex justify-end gap-2">
+        {{ csrf_field() }}
+        <button type="button" data-dialog-close class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+            Batal
+        </button>
+        {% call button(variant="primary", size="touch", type="submit") %}Ya, tandai lunas{% endcall %}
+    </form>
+</dialog>
+
+<dialog data-proof-preview-dialog aria-labelledby="proof-preview-title" class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-3xl border border-border bg-background p-4 text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop:bg-foreground/45">
+    <div class="flex items-center justify-between gap-2 pb-3">
+        <div>
+            <h2 id="proof-preview-title" class="font-heading text-lg font-semibold tabular-nums">
+                Bukti bayar <span data-preview-code></span>
+            </h2>
+            <p class="text-sm text-muted-foreground tabular-nums">
+                Nominal diharapkan: <span data-preview-total></span>
+            </p>
+        </div>
+        <button
+            type="button"
+            data-dialog-close
+            aria-label="Tutup pratinjau bukti"
+            class="inline-flex size-11 items-center justify-center rounded-full border border-border bg-background hover:bg-muted"
+        >
+            ✕
+        </button>
+    </div>
+    <div class="max-h-[70dvh] overflow-auto overscroll-contain rounded-xl bg-muted">
+        <img src="" alt="" data-preview-img class="mx-auto max-h-[70dvh] w-auto object-contain">
+    </div>
+</dialog>
+{% endblock %}

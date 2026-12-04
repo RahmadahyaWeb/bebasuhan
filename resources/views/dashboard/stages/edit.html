@@ -1,0 +1,44 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button %}
+{% from "components.input" import field %}
+
+{% block content %}
+<div>
+    <h1 class="type-display">Tahap status</h1>
+    <p class="type-body-sm mt-1 text-muted-foreground">
+        Tahap tengah bisa kamu ganti nama atau matikan. Tahap yang mati disembunyikan dari opsi ubah status dan link lacak.
+    </p>
+</div>
+
+<form method="POST" action="/tahap" class="max-w-xl space-y-4">
+    {{ csrf_field() }}
+
+    {% for s in middle_stages %}
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div class="flex items-center justify-between gap-3">
+                <p class="type-title">{{ s.default_label }}</p>
+                <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                    <input
+                        type="checkbox"
+                        name="active_{{ s.key_str }}"
+                        value="on"
+                        {% if s.active %}checked{% endif %}
+                        class="size-4 rounded border-input"
+                    >
+                    <span>Aktif</span>
+                </label>
+            </div>
+            {{ field(
+                name="label_" ~ s.key_str,
+                label="Nama tampilan",
+                value=s.label,
+                attrs={"maxlength": "40", "placeholder": s.default_label}
+            ) }}
+        </div>
+    {% endfor %}
+
+    <div class="pt-2">
+        {% call button(variant="primary", size="touch", type="submit") %}Simpan tahap status{% endcall %}
+    </div>
+</form>
+{% endblock %}

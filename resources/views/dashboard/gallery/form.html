@@ -1,0 +1,57 @@
+{% extends "layouts.dashboard" %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import field %}
+
+{% block content %}
+<div>
+    <a href="/galeri" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Galeri before-after</a>
+    <h1 class="type-display mt-1">{{ "Edit before-after" if item else "Tambah before-after" }}</h1>
+</div>
+
+<form
+    method="POST"
+    action="{{ '/galeri/' ~ item.id if item else '/galeri' }}"
+    enctype="multipart/form-data"
+    class="max-w-xl space-y-5 rounded-2xl border border-border bg-card p-5"
+>
+    {{ csrf_field() }}
+
+    <div class="space-y-2">
+        <label for="before" class="block type-label font-medium">Foto sebelum</label>
+        {% if item %}
+            <img src="{{ image_url(item.before_photo) }}" alt="Sebelum" class="size-28 rounded-xl border border-border bg-muted object-cover">
+        {% endif %}
+        <input id="before" name="before" type="file" accept="image/*" {% if not item %}required{% endif %} class="block w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
+        {% if error("before") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("before") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="space-y-2">
+        <label for="after" class="block type-label font-medium">Foto sesudah</label>
+        {% if item %}
+            <img src="{{ image_url(item.after_photo) }}" alt="Sesudah" class="size-28 rounded-xl border border-border bg-muted object-cover">
+        {% endif %}
+        <input id="after" name="after" type="file" accept="image/*" {% if not item %}required{% endif %} class="block w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
+        {% if error("after") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("after") }}</p>
+        {% endif %}
+    </div>
+
+    {{ field(name="caption", label="Keterangan (opsional)", value=(item.caption if item and item.caption else ""), attrs={"placeholder": "Contoh: Deep Clean sneakers putih", "maxlength": "120"}) }}
+
+    <div class="flex flex-wrap items-center gap-3 pt-2">
+        {% call button(variant="primary", size="touch", type="submit") %}
+            {{ "Simpan perubahan" if item else "Simpan ke galeri" }}
+        {% endcall %}
+        {% call link_button(href="/galeri", variant="outline", size="touch") %}Batal{% endcall %}
+    </div>
+</form>
+
+{% if item %}
+    <form method="POST" action="/galeri/{{ item.id }}/hapus" class="max-w-xl">
+        {{ csrf_field() }}
+        {% call button(variant="destructive", size="touch", type="submit") %}Hapus pasangan foto{% endcall %}
+    </form>
+{% endif %}
+{% endblock %}

@@ -118,3 +118,38 @@ pub fn is_valid_hhmm(value: &str) -> bool {
     };
     hour < 24 && min < 60
 }
+
+pub fn is_valid_order_prefix(prefix: &str) -> bool {
+    (2..=5).contains(&prefix.len()) && prefix.bytes().all(|b| b.is_ascii_uppercase())
+}
+
+/// Normalize Instagram/TikTok handles (strip `@` or URL prefix, validate 1..=30 chars).
+pub fn clean_social_handle(raw: &str) -> Option<String> {
+    let mut s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    for prefix in [
+        "https://instagram.com/",
+        "https://www.instagram.com/",
+        "http://instagram.com/",
+        "https://tiktok.com/@",
+        "https://www.tiktok.com/@",
+        "https://tiktok.com/",
+        "https://www.tiktok.com/",
+    ] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            s = rest;
+            break;
+        }
+    }
+    s = s.split(['?', '/']).next().unwrap_or(s);
+    s = s.trim_start_matches('@').trim();
+    if s.is_empty() || s.len() > 30 {
+        return None;
+    }
+    if !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_') {
+        return None;
+    }
+    Some(s.to_owned())
+}
