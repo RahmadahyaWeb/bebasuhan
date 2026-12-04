@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        {{ head() }}
+        {{ vite("resources/css/app.css", "resources/js/app.ts") }}
+        {% block head %}{% endblock %}
+    </head>
+    <body class="bg-white text-neutral-950 antialiased">
+        {% block body %}{% endblock %}
+    </body>
+</html>

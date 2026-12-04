@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
