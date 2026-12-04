@@ -1,13 +1,18 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="font-sans antialiased">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+        <meta name="color-scheme" content="light">
+        <meta name="theme-color" content="{% block theme_color %}#ffffff{% endblock %}">
         {{ head() }}
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
         {{ vite("resources/css/app.css", "resources/js/app.ts") }}
         {% block head %}{% endblock %}
     </head>
-    <body class="bg-white text-neutral-950 antialiased">
+    <body class="min-h-svh bg-background text-foreground" {% block body_attrs %}{% endblock %}>
         {% block body %}{% endblock %}
     </body>
 </html>

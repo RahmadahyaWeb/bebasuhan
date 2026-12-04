@@ -1,0 +1,9 @@
+{% extends "layouts.app" %}
+
+{% block theme_color %}{{ shop_accent_color|default('#ffffff') }}{% endblock %}
+
+{% block body_attrs %}style="--brand: {{ shop_accent_color|default('#141414') }};"{% endblock %}
+
+{% block body %}
+{% block content %}{% endblock %}
+{% endblock %}

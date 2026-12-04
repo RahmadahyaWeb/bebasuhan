@@ -1,0 +1,88 @@
+{% extends "layouts.app" %}
+{% from "components.button" import button, link_button %}
+{% from "components.card" import card %}
+{% from "components.badge" import status_badge %}
+{% from "components.banner" import flash_banner %}
+
+{% block body %}
+<header class="border-b border-border bg-background">
+    <div class="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
+        <span class="font-heading text-lg font-semibold tracking-tight">
+            {% if shop %}{{ shop.name }}{% else %}Janjiyan Dashboard{% endif %}
+        </span>
+        <div class="flex items-center gap-2">
+            {% if public_url %}
+                <a href="{{ public_url }}" target="_blank" rel="noreferrer" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                    Lihat halaman toko
+                </a>
+            {% endif %}
+            {% if user %}
+                <form method="POST" action="/keluar">
+                    {{ csrf_field() }}
+                    {% call button(variant="ghost", size="sm", type="submit") %}Keluar{% endcall %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+<main class="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    {{ flash_banner() }}
+
+    {% if user %}
+        {% if shop %}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 class="type-display">{{ shop.name }}</h1>
+                    <p class="type-body-sm mt-1 text-muted-foreground tabular-nums">
+                        {{ shop.slug }}.{{ root_domain }} · {{ shop.timezone }}
+                    </p>
+                </div>
+                {{ status_badge("Pro" if shop.plan == "pro" else "Gratis", tone="active" if shop.plan == "pro" else "muted") }}
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                {% for branch in branches %}
+                    {% call card() %}
+                        <p class="type-title">{{ branch.name }}</p>
+                        {% if branch.address %}
+                            <p class="type-body-sm mt-1 text-muted-foreground">{{ branch.address }}</p>
+                        {% endif %}
+                        {% if branch.whatsapp %}
+                            <p class="type-body-sm mt-2 text-muted-foreground tabular-nums">WA: +{{ branch.whatsapp }}</p>
+                        {% endif %}
+                    {% endcall %}
+                {% endfor %}
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+                {% call link_button(href="/mulai/jam", variant="outline", size="touch") %}Atur jam &amp; wizard toko{% endcall %}
+                {% if public_url %}
+                    {% call link_button(href=public_url, variant="primary", size="touch") %}Buka halaman toko{% endcall %}
+                {% endif %}
+            </div>
+        {% else %}
+            {% call card() %}
+                <h1 class="type-headline">Siapkan toko cuci sepatu kamu</h1>
+                <p class="type-body-sm mt-2 text-muted-foreground">
+                    Kamu belum memiliki toko. Lengkapi 6 langkah singkat untuk mengaktifkan link toko kamu.
+                </p>
+                <div class="mt-4">
+                    {% call link_button(href="/mulai", variant="primary", size="touch") %}Mulai buat toko{% endcall %}
+                </div>
+            {% endcall %}
+        {% endif %}
+    {% else %}
+        {% call card() %}
+            <h1 class="type-headline">Masuk ke dashboard Janjiyan</h1>
+            <p class="type-body-sm mt-2 text-muted-foreground">
+                Kelola order, status cuci, dan halaman publik toko cuci sepatu kamu.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-3">
+                {% call link_button(href="/masuk", variant="primary", size="touch") %}Masuk{% endcall %}
+                {% call link_button(href="/daftar", variant="outline", size="touch") %}Buat akun{% endcall %}
+            </div>
+        {% endcall %}
+    {% endif %}
+</main>
+{% endblock %}

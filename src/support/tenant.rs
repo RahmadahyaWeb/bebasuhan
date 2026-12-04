@@ -1,0 +1,113 @@
+use crate::models::{Branch, Shop, ShopMember, ShopRole, User};
+
+/// Verified proof that `user_id` is an active member of `shop_id`.
+/// Can only be constructed by `ShopScope::for_user` or `ShopScope::resolve`.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct ShopScope {
+    pub shop_id: u64,
+    pub user_id: u64,
+    pub role: ShopRole,
+    pub branch_id: Option<u64>,
+    pub shop: Shop,
+}
+
+impl ShopScope {
+    /// Load and verify active membership for `user` in `shop_id`.
+    /// Returns `404` if the user is not a member of the shop so foreign shop IDs cannot be probed.
+    pub async fn for_user(user: &User, shop_id: u64) -> laravel::Result<Self> {
+        let Some((shop, member)) = ShopMember::find_active_for_user(user.id, shop_id).await? else {
+            return Err(laravel::abort(404));
+        };
+
+        if shop.is_suspended() {
+            return Err(laravel::abort(403));
+        }
+
+        if member.role == ShopRole::Staf && !shop.is_pro() {
+            return Err(laravel::abort(403));
+        }
+
+        Ok(Self {
+            shop_id: shop.id,
+            user_id: user.id,
+            role: member.role,
+            branch_id: member.branch_id,
+            shop,
+        })
+    }
+
+    /// Resolve the active shop for `user`, preferring `preferred_shop_id` if provided
+    /// and falling back to their earliest membership.
+    pub async fn resolve(user: &User, preferred_shop_id: Option<u64>) -> laravel::Result<Option<Self>> {
+        if let Some(shop_id) = preferred_shop_id
+            && let Some((shop, member)) = ShopMember::find_active_for_user(user.id, shop_id).await?
+        {
+            return Ok(Self::from_loaded(user, shop, member));
+        }
+
+        let Some(member) = ShopMember::query()
+            .filter(ShopMember::user_id.eq(user.id))
+            .order_by(ShopMember::id.asc())
+            .first()
+            .await?
+        else {
+            return Ok(None);
+        };
+
+        let Some(shop) = Shop::find(member.shop_id).await? else {
+            return Ok(None);
+        };
+
+        Ok(Self::from_loaded(user, shop, member))
+    }
+
+    fn from_loaded(user: &User, shop: Shop, member: ShopMember) -> Option<Self> {
+        if shop.is_suspended() {
+            return None;
+        }
+        if member.role == ShopRole::Staf && !shop.is_pro() {
+            return None;
+        }
+
+        Some(Self {
+            shop_id: shop.id,
+            user_id: user.id,
+            role: member.role,
+            branch_id: member.branch_id,
+            shop,
+        })
+    }
+
+    pub fn is_owner(&self) -> bool {
+        self.role == ShopRole::Owner
+    }
+
+    pub fn require_owner(&self) -> laravel::Result<()> {
+        if !self.is_owner() {
+            return Err(laravel::abort(403));
+        }
+
+        Ok(())
+    }
+
+    /// Staff locked to a single branch cannot override their branch filter.
+    pub fn effective_branch_id(&self, requested_branch_id: Option<u64>) -> Option<u64> {
+        if self.role == ShopRole::Staf && self.branch_id.is_some() {
+            return self.branch_id;
+        }
+
+        requested_branch_id
+    }
+
+    pub async fn branches(&self) -> laravel::Result<Vec<Branch>> {
+        Branch::for_shop(self).order_by(Branch::id.asc()).get().await
+    }
+
+    pub async fn find_branch_or_fail(&self, branch_id: u64) -> laravel::Result<Branch> {
+        Branch::for_shop(self)
+            .filter(Branch::id.eq(branch_id))
+            .first_or_fail()
+            .await
+    }
+}

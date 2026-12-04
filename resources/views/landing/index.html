@@ -1,0 +1,51 @@
+{% extends "layouts.app" %}
+{% from "components.button" import link_button %}
+{% from "components.card" import card %}
+
+{% block body %}
+<header class="border-b border-border bg-background">
+    <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+        <a href="/" class="font-heading text-xl font-semibold tracking-tight">Janjiyan</a>
+        <div class="flex items-center gap-2">
+            {% call link_button(href=app_origin ~ "/masuk", variant="ghost", size="sm") %}Masuk{% endcall %}
+            {% call link_button(href=app_origin ~ "/daftar", variant="primary", size="sm") %}Daftar gratis{% endcall %}
+        </div>
+    </div>
+</header>
+
+<main class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+    <div class="max-w-2xl space-y-6">
+        <h1 class="font-heading text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
+            Satu link rapi untuk toko cuci sepatu kamu.
+        </h1>
+        <p class="type-body max-w-prose text-muted-foreground">
+            Katalog harga, order online, pembayaran QRIS langsung ke rekening toko, dan link lacak status tanpa login untuk pelanggan.
+        </p>
+        <div class="flex flex-col gap-3 sm:flex-row">
+            {% call link_button(href=app_origin ~ "/daftar", variant="primary", size="lg") %}Buat halaman toko{% endcall %}
+            {% call link_button(href=app_origin ~ "/masuk", variant="outline", size="lg") %}Masuk dashboard{% endcall %}
+        </div>
+    </div>
+
+    <section class="mt-14 grid gap-3 sm:grid-cols-3">
+        {% call card() %}
+            <h2 class="type-title">Halaman toko siap bio IG</h2>
+            <p class="type-body-sm mt-1.5 text-muted-foreground">
+                Pelanggan langsung melihat daftar layanan, jam buka, lokasi, dan foto hasil kerja tanpa perlu tanya harga lewat chat.
+            </p>
+        {% endcall %}
+        {% call card() %}
+            <h2 class="type-title">Lacak status tanpa akun</h2>
+            <p class="type-body-sm mt-1.5 text-muted-foreground">
+                Setiap order mendapat token lacak khusus beserta QRIS dinamis sesuai nominal tagihan.
+            </p>
+        {% endcall %}
+        {% call card() %}
+            <h2 class="type-title">Uang langsung ke toko</h2>
+            <p class="type-body-sm mt-1.5 text-muted-foreground">
+                Janjiyan tidak menahan dana pelanggan. Pembayaran masuk langsung lewat QRIS statis milik toko sendiri.
+            </p>
+        {% endcall %}
+    </section>
+</main>
+{% endblock %}

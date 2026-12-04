@@ -1,0 +1,68 @@
+{% extends "layouts.wizard" %}
+{% from "components.wizard_progress" import wizard_progress %}
+{% from "components.button" import button %}
+{% from "components.card" import card %}
+{% from "components.input" import field %}
+{% from "components.banner" import error_summary %}
+
+{% block header_left %}
+    <a href="/mulai/qris" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        Kembali
+    </a>
+{% endblock %}
+
+{% block step_number %}5{% endblock %}
+{% block progress %}{{ wizard_progress(5) }}{% endblock %}
+
+{% block heading %}Google Maps{% endblock %}
+{% block description %}
+    <p class="mt-2 max-w-prose text-muted-foreground">
+        Supaya pelanggan gampang menemukan toko dan bisa memberi ulasan Google.
+    </p>
+{% endblock %}
+
+{% block content %}
+{% if saved_place_id %}
+    {% call card() %}
+        <p class="type-label text-muted-foreground">Google Place ID tersimpan</p>
+        <p class="mt-1 font-mono text-sm text-foreground break-all">{{ saved_place_id }}</p>
+        {% if saved_maps_url %}
+            <p class="type-body-sm mt-1 truncate text-muted-foreground">{{ saved_maps_url }}</p>
+        {% endif %}
+    {% endcall %}
+{% endif %}
+
+<form method="POST" action="/mulai/maps" class="space-y-5" novalidate>
+    {{ csrf_field() }}
+    {{ error_summary() }}
+
+    {{ field(
+        name="maps",
+        label="Link Google Maps toko",
+        type="url",
+        description="Buka Google Maps toko kamu → Bagikan → Salin link (atau langsung tempel Place ID).",
+        attrs={"placeholder": "https://maps.app.goo.gl/..."}
+    ) }}
+
+    {{ field(
+        name="place_id",
+        label="Google Place ID (opsional)",
+        description="Diisi jika link pendek tidak memuat Place ID otomatis. Biasanya diawali ChIJ.",
+        attrs={"placeholder": "ChIJ..."}
+    ) }}
+
+    <div class="space-y-3">
+        {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+            Simpan &amp; lanjut
+        {% endcall %}
+        <button
+            type="submit"
+            name="skip"
+            value="1"
+            class="inline-flex h-11 w-full items-center justify-center rounded-full text-base font-medium text-muted-foreground underline-offset-4 hover:bg-accent hover:text-foreground"
+        >
+            Lewati dulu
+        </button>
+    </div>
+</form>
+{% endblock %}

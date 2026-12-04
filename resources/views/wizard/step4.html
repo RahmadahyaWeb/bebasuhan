@@ -1,0 +1,87 @@
+{% extends "layouts.wizard" %}
+{% from "components.wizard_progress" import wizard_progress %}
+{% from "components.button" import button %}
+{% from "components.card" import card %}
+{% from "components.input" import textarea %}
+{% from "components.banner" import error_summary %}
+
+{% block header_left %}
+    <a href="/mulai/layanan" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        Kembali
+    </a>
+{% endblock %}
+
+{% block step_number %}4{% endblock %}
+{% block progress %}{{ wizard_progress(4) }}{% endblock %}
+
+{% block heading %}QRIS toko{% endblock %}
+{% block description %}
+    <p class="mt-2 max-w-prose text-muted-foreground">
+        Uang pelanggan langsung masuk ke rekening atau e-wallet kamu. Janjiyan tidak memegang uang.
+    </p>
+{% endblock %}
+
+{% block content %}
+{% if saved_merchant %}
+    {% call card() %}
+        <p class="type-label text-muted-foreground">QRIS tersimpan</p>
+        <p class="type-title mt-1">{{ saved_merchant }}</p>
+    {% endcall %}
+{% endif %}
+
+<form method="POST" action="/mulai/qris" enctype="multipart/form-data" class="space-y-5" novalidate>
+    {{ csrf_field() }}
+    {{ error_summary() }}
+
+    <div class="space-y-1.5">
+        <label for="image" class="block type-label font-medium text-foreground">
+            Upload foto atau tangkapan layar QRIS statis
+        </label>
+        <input
+            id="image"
+            name="image"
+            type="file"
+            accept="image/*"
+            class="block w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-base text-foreground file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-3.5 file:py-1.5 file:text-sm file:font-medium"
+        >
+        <p class="type-body-sm text-muted-foreground">PNG, JPG, atau WebP maksimal 5 MB. QR dibaca otomatis di server.</p>
+        {% if error("image") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("image") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="flex items-center gap-3 text-sm text-muted-foreground">
+        <span class="h-px flex-1 bg-border"></span>
+        <span>atau tempel teks QRIS</span>
+        <span class="h-px flex-1 bg-border"></span>
+    </div>
+
+    <div class="space-y-1.5">
+        <label for="qris" class="block type-label font-medium text-foreground">String QRIS statis</label>
+        {{ textarea(
+            name="qris",
+            value=old("qris", ""),
+            rows=3,
+            invalid=(true if error("qris") else false),
+            attrs={"placeholder": "000201010211..."}
+        ) }}
+        {% if error("qris") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("qris") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="space-y-3">
+        {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+            Simpan &amp; lanjut
+        {% endcall %}
+        <button
+            type="submit"
+            name="skip"
+            value="1"
+            class="inline-flex h-11 w-full items-center justify-center rounded-full text-base font-medium text-muted-foreground underline-offset-4 hover:bg-accent hover:text-foreground"
+        >
+            Lewati dulu
+        </button>
+    </div>
+</form>
+{% endblock %}

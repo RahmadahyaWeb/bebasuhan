@@ -1,0 +1,43 @@
+{% macro button(variant="primary", size="touch", type="button", attrs={}) -%}
+    <button {{ attributes(attrs).merge(
+        type=type,
+        class=[
+            "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+            {
+                "bg-primary text-primary-foreground hover:bg-primary/90": variant == "primary",
+                "bg-brand text-brand-foreground hover:opacity-90": variant == "brand",
+                "border border-input bg-background text-foreground hover:bg-accent": variant == "outline",
+                "bg-transparent text-foreground hover:bg-accent": variant == "ghost",
+                "bg-destructive text-white hover:bg-destructive/90": variant == "destructive",
+                "h-11 px-5 text-base": size == "touch",
+                "h-12 px-6 text-base font-semibold": size == "lg",
+                "h-9 px-3.5 text-sm": size == "sm",
+                "size-11": size == "icon"
+            }
+        ]
+    ) }}>
+        {{ caller() }}
+    </button>
+{%- endmacro %}
+
+{% macro link_button(href, variant="primary", size="touch", attrs={}) -%}
+    <a {{ attributes(attrs).merge(
+        href=href,
+        class=[
+            "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            {
+                "bg-primary text-primary-foreground hover:bg-primary/90": variant == "primary",
+                "bg-brand text-brand-foreground hover:opacity-90": variant == "brand",
+                "border border-input bg-background text-foreground hover:bg-accent": variant == "outline",
+                "bg-transparent text-foreground hover:bg-accent": variant == "ghost",
+                "bg-destructive text-white hover:bg-destructive/90": variant == "destructive",
+                "h-11 px-5 text-base": size == "touch",
+                "h-12 px-6 text-base font-semibold": size == "lg",
+                "h-9 px-3.5 text-sm": size == "sm",
+                "size-11": size == "icon"
+            }
+        ]
+    ) }}>
+        {{ caller() }}
+    </a>
+{%- endmacro %}

@@ -1,0 +1,88 @@
+{% extends "layouts.wizard" %}
+{% from "components.wizard_progress" import wizard_progress %}
+{% from "components.button" import button %}
+{% from "components.banner" import error_summary %}
+
+{% block step_number %}2{% endblock %}
+{% block progress %}{{ wizard_progress(2) }}{% endblock %}
+
+{% block heading %}Jam buka{% endblock %}
+{% block description %}
+    <p class="mt-2 max-w-prose text-muted-foreground">
+        Tampil di halaman toko, lengkap dengan status buka atau tutup sekarang.
+    </p>
+{% endblock %}
+
+{% block content %}
+<form method="POST" action="/mulai/jam" class="space-y-6" novalidate>
+    {{ csrf_field() }}
+    {{ error_summary() }}
+
+    <div class="space-y-1.5">
+        <label for="timezone" class="block type-label font-medium text-foreground">Zona waktu</label>
+        <select
+            id="timezone"
+            name="timezone"
+            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+            {% for value, label in timezones %}
+                <option value="{{ value }}" {% if old("timezone", timezone) == value %}selected{% endif %}>
+                    {{ label }}
+                </option>
+            {% endfor %}
+        </select>
+        {% if error("timezone") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("timezone") }}</p>
+        {% endif %}
+    </div>
+
+    <div class="divide-y divide-border rounded-2xl border border-border">
+        {% for day in days %}
+            <div class="space-y-2 p-4" data-hour-row>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-medium">
+                        <input
+                            type="checkbox"
+                            name="open_{{ day.key }}"
+                            value="1"
+                            class="size-4 rounded border-input accent-primary"
+                            data-hour-toggle
+                            {% if day.is_open %}checked{% endif %}
+                        >
+                        <span>{{ day.label }}</span>
+                    </label>
+
+                    <div class="flex items-center gap-2">
+                        <input
+                            type="time"
+                            name="from_{{ day.key }}"
+                            value="{{ old('from_' ~ day.key, day.open) }}"
+                            aria-label="Jam buka {{ day.label }}"
+                            class="h-11 rounded-xl border border-input bg-background px-2.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
+                            data-hour-time
+                            {% if not day.is_open %}disabled{% endif %}
+                        >
+                        <span class="text-sm text-muted-foreground">–</span>
+                        <input
+                            type="time"
+                            name="to_{{ day.key }}"
+                            value="{{ old('to_' ~ day.key, day.close) }}"
+                            aria-label="Jam tutup {{ day.label }}"
+                            class="h-11 rounded-xl border border-input bg-background px-2.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
+                            data-hour-time
+                            {% if not day.is_open %}disabled{% endif %}
+                        >
+                    </div>
+                </div>
+                {% if error(day.key) %}
+                    <p class="type-body-sm text-destructive" role="alert">{{ error(day.key) }}</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+        Simpan &amp; lanjut
+    {% endcall %}
+</form>
+{% endblock %}

@@ -1,1 +1,13 @@
+pub mod admin;
+pub mod auth;
+pub mod branches;
+pub mod dashboard;
+pub mod design;
+pub mod landing;
+pub mod passwords;
+pub mod root;
+pub mod shop;
+pub mod social;
+pub mod verification;
 pub mod welcome;
+pub mod wizard;

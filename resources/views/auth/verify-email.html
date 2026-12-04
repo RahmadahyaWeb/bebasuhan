@@ -1,0 +1,31 @@
+{% extends "layouts.auth" %}
+{% from "components.button" import button %}
+{% from "components.card" import card %}
+
+{% block heading %}Cek email kamu{% endblock %}
+{% block subheading %}
+<p class="type-body-sm text-muted-foreground">
+    Kami sudah mengirim link verifikasi ke <span class="font-medium text-foreground">{{ email }}</span>.
+</p>
+{% endblock %}
+
+{% block content %}
+{% call card() %}
+    <p class="type-body-sm text-muted-foreground">
+        Klik link di email tersebut untuk mengaktifkan akun. Belum menerima email?
+    </p>
+    <form method="POST" action="/verifikasi-email" class="mt-4">
+        {{ csrf_field() }}
+        {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full"}) %}
+            Kirim ulang link verifikasi
+        {% endcall %}
+    </form>
+{% endcall %}
+
+<form method="POST" action="/keluar">
+    {{ csrf_field() }}
+    {% call button(variant="ghost", size="touch", type="submit", attrs={"class": "w-full"}) %}
+        Keluar
+    {% endcall %}
+</form>
+{% endblock %}

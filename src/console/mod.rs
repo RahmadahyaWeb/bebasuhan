@@ -1,4 +1,5 @@
 mod inspire;
+mod seed_soklenn;
 
 use laravel::schedule::{self, Schedule};
 

@@ -1,0 +1,152 @@
+{% extends "layouts.wizard" %}
+{% from "components.wizard_progress" import wizard_progress %}
+{% from "components.button" import button %}
+{% from "components.input" import field, textarea %}
+{% from "components.banner" import error_summary %}
+
+{% block header_right %}
+    <form method="POST" action="/keluar">
+        {{ csrf_field() }}
+        <button type="submit" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Keluar
+        </button>
+    </form>
+{% endblock %}
+
+{% block account_line %}
+    <p class="mt-3 text-sm text-muted-foreground">
+        Masuk sebagai <span class="font-medium text-foreground">{{ account_email }}</span>
+    </p>
+{% endblock %}
+
+{% block step_number %}1{% endblock %}
+{% block progress %}{{ wizard_progress(1) }}{% endblock %}
+
+{% block heading %}Buat toko kamu{% endblock %}
+{% block description %}
+    <p class="mt-2 max-w-prose text-muted-foreground">
+        Nama, alamat halaman, warna, dan cabang pertama. Pilih alamat halaman dengan teliti: link ini yang kamu bagikan ke pelanggan.
+    </p>
+{% endblock %}
+
+{% block content %}
+<form method="POST" action="/mulai" class="space-y-6" data-wizard-step1 novalidate>
+    {{ csrf_field() }}
+    {{ error_summary() }}
+
+    {{ field(
+        name="name",
+        label="Nama toko",
+        attrs={"maxlength": 100, "placeholder": "misal Soklenn", "required": true}
+    ) }}
+
+    <div class="space-y-1.5">
+        {{ field(
+            name="slug",
+            label="Alamat halaman toko",
+            attrs={
+                "maxlength": 40,
+                "autocapitalize": "none",
+                "autocorrect": "off",
+                "spellcheck": "false",
+                "placeholder": "misal soklenn",
+                "required": true
+            }
+        ) }}
+        <p class="type-body-sm break-all text-muted-foreground">
+            <span class="font-medium text-foreground" data-slug-preview>{{ old("slug", "namatoko") }}</span>.{{ root_domain }}
+        </p>
+    </div>
+
+    <fieldset class="space-y-3">
+        <legend class="type-label font-medium text-foreground">Warna toko</legend>
+        <p class="type-body-sm text-muted-foreground">Dipakai di header dan tombol utama halaman toko.</p>
+
+        {% set selected_color = old("accent_color", "#16423c") %}
+        <div class="flex flex-wrap items-center gap-3">
+            {% for hex, label in presets %}
+                <label class="relative cursor-pointer">
+                    <input
+                        type="radio"
+                        name="accent_preset"
+                        value="{{ hex }}"
+                        class="peer sr-only"
+                        data-color-preset
+                        {% if selected_color == hex %}checked{% endif %}
+                    >
+                    <span
+                        class="block size-11 rounded-full ring-offset-2 ring-offset-background transition-transform duration-150 ease-out peer-checked:ring-2 peer-checked:ring-ring peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 active:scale-[0.95]"
+                        style="background-color: {{ hex }};"
+                    ></span>
+                    <span class="sr-only">{{ label }}</span>
+                </label>
+            {% endfor %}
+
+            <label class="flex h-11 cursor-pointer items-center gap-2 rounded-full border border-input px-3">
+                <input
+                    type="color"
+                    value="{{ selected_color }}"
+                    data-color-picker
+                    class="size-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                    aria-label="Warna lain"
+                >
+                <span class="text-sm">Lainnya</span>
+            </label>
+        </div>
+
+        <input type="hidden" name="accent_color" value="{{ selected_color }}" data-color-value>
+
+        <div
+            class="rounded-xl bg-brand px-4 py-5 text-brand-foreground"
+            style="--brand: {{ selected_color }};"
+            data-brand-preview
+            aria-hidden="true"
+        >
+            <p class="font-heading text-2xl font-semibold" data-shop-name-preview>{{ old("name", "Nama toko") }}</p>
+        </div>
+
+        <p class="type-body-sm text-muted-foreground" data-contrast-status>
+            Kontras dengan tulisan putih minimal 4,5:1.
+        </p>
+        {% if error("accent_color") %}
+            <p class="type-body-sm text-destructive" role="alert">{{ error("accent_color") }}</p>
+        {% endif %}
+    </fieldset>
+
+    <fieldset class="space-y-4 border-t border-border pt-6">
+        <legend class="type-headline">Cabang pertama</legend>
+
+        {{ field(
+            name="branch_name",
+            label="Nama cabang",
+            attrs={"maxlength": 100, "placeholder": "misal Cabang Banjarbaru", "required": true}
+        ) }}
+
+        <div class="space-y-1.5">
+            <label for="address" class="block type-label font-medium text-foreground">Alamat</label>
+            {{ textarea(
+                name="address",
+                value=old("address", ""),
+                rows=3,
+                invalid=(true if error("address") else false),
+                attrs={"maxlength": 500, "placeholder": "Alamat lengkap cabang"}
+            ) }}
+            {% if error("address") %}
+                <p class="type-body-sm text-destructive" role="alert">{{ error("address") }}</p>
+            {% endif %}
+        </div>
+
+        {{ field(
+            name="whatsapp",
+            label="Nomor WA toko",
+            type="tel",
+            description="Untuk tombol Chat toko di halaman toko.",
+            attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0812 3456 7890", "required": true}
+        ) }}
+    </fieldset>
+
+    {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full", "data-submit-step1": true}) %}
+        Buat toko
+    {% endcall %}
+</form>
+{% endblock %}

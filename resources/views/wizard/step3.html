@@ -1,0 +1,107 @@
+{% extends "layouts.wizard" %}
+{% from "components.wizard_progress" import wizard_progress %}
+{% from "components.button" import button %}
+{% from "components.banner" import error_summary %}
+
+{% block header_left %}
+    <a href="/mulai/jam" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        Kembali
+    </a>
+{% endblock %}
+
+{% block step_number %}3{% endblock %}
+{% block progress %}{{ wizard_progress(3) }}{% endblock %}
+
+{% block heading %}Layanan dan harga{% endblock %}
+{% block description %}
+    <p class="mt-2 max-w-prose text-muted-foreground">
+        Pelanggan memilih layanan ini saat order. Kamu bisa tambah sendiri atau impor contoh layanan cuci sepatu.
+    </p>
+{% endblock %}
+
+{% block content %}
+<div class="rounded-2xl border border-border bg-muted/40 p-4">
+    <p class="type-body-sm text-muted-foreground">
+        Halaman toko kamu akan aktif di <span class="font-medium text-foreground">{{ shop_slug }}.{{ root_domain }}</span>.
+    </p>
+</div>
+
+<form method="POST" action="/mulai/layanan" class="space-y-5" data-services-form data-samples='{{ sample_rows|tojson }}' novalidate>
+    {{ csrf_field() }}
+    {{ error_summary() }}
+
+    <div class="flex flex-wrap gap-2">
+        {% call button(variant="outline", size="sm", type="button", attrs={"data-import-samples": true}) %}
+            Impor contoh layanan cuci sepatu
+        {% endcall %}
+        {% call button(variant="outline", size="sm", type="button", attrs={"data-add-service": true}) %}
+            + Tambah layanan
+        {% endcall %}
+    </div>
+
+    <div class="space-y-3" data-service-rows>
+        {% for row in rows %}
+            <div class="space-y-3 rounded-2xl border border-border bg-card p-4" data-service-row>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="type-label text-muted-foreground" data-row-label>Layanan #{{ loop.index }}</span>
+                    <button
+                        type="button"
+                        class="text-sm text-destructive underline underline-offset-4"
+                        data-remove-service
+                    >
+                        Hapus
+                    </button>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block type-label font-medium text-foreground">Nama layanan</label>
+                    <input
+                        type="text"
+                        name="services[{{ loop.index0 }}][name]"
+                        value="{{ row.name }}"
+                        placeholder="misal Deep Clean"
+                        maxlength="100"
+                        class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                        required
+                    >
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label class="block type-label font-medium text-foreground">Harga (Rp)</label>
+                        <input
+                            type="number"
+                            inputmode="numeric"
+                            name="services[{{ loop.index0 }}][price]"
+                            value="{{ row.price }}"
+                            min="0"
+                            max="10000000"
+                            placeholder="40000"
+                            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            required
+                        >
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="block type-label font-medium text-foreground">Estimasi (hari)</label>
+                        <input
+                            type="number"
+                            inputmode="numeric"
+                            name="services[{{ loop.index0 }}][est_days]"
+                            value="{{ row.est_days }}"
+                            min="0"
+                            max="60"
+                            placeholder="3"
+                            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            required
+                        >
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
+        Simpan &amp; lanjut
+    {% endcall %}
+</form>
+{% endblock %}

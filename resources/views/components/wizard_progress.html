@@ -1,0 +1,13 @@
+{% macro wizard_progress(current_step) -%}
+    {% set labels = ["Toko", "Jam buka", "Layanan", "QRIS", "Google Maps", "Kabar WA"] %}
+    <ol class="mt-2 flex gap-1.5" aria-label="Progres pengaturan toko">
+        {% for label in labels %}
+            <li
+                class="h-1.5 flex-1 rounded-full {{ 'bg-primary' if loop.index <= current_step else 'bg-muted' }}"
+                {% if loop.index == current_step %}aria-current="step"{% endif %}
+            >
+                <span class="sr-only">{{ label }}</span>
+            </li>
+        {% endfor %}
+    </ol>
+{%- endmacro %}

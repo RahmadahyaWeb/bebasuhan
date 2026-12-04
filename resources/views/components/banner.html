@@ -1,0 +1,30 @@
+{% macro flash_banner(status=none, error_msg=none) -%}
+    {%- set status_text = status if status is not none else session("status") -%}
+    {%- set error_text = error_msg if error_msg is not none else session("error") -%}
+    {%- if status_text %}
+        <div role="status" class="rounded-xl border border-border bg-muted/60 px-4 py-3 text-sm text-foreground">
+            {{ status_text }}
+        </div>
+    {%- endif %}
+    {%- if error_text %}
+        <div role="alert" class="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {{ error_text }}
+        </div>
+    {%- endif %}
+{%- endmacro %}
+
+{% macro error_summary(error_map=none) -%}
+    {%- set errs = error_map if error_map is not none else errors -%}
+    {%- if errs %}
+        <div role="alert" class="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <p class="font-medium">Periksa kembali isian berikut:</p>
+            <ul class="mt-1 list-disc space-y-0.5 pl-5">
+                {%- for field, messages in errs|items %}
+                    {%- for message in messages %}
+                        <li>{{ message }}</li>
+                    {%- endfor %}
+                {%- endfor %}
+            </ul>
+        </div>
+    {%- endif %}
+{%- endmacro %}

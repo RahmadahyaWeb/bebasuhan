@@ -1,0 +1,13 @@
+{% macro card(selected=false, attrs={}) -%}
+    <div {{ attributes(attrs).merge(
+        class=[
+            "rounded-2xl border bg-card p-4 text-card-foreground",
+            {
+                "border-border": not selected,
+                "border-transparent ring-2 ring-brand bg-muted/60": selected
+            }
+        ]
+    ) }}>
+        {{ caller() }}
+    </div>
+{%- endmacro %}

@@ -1,0 +1,54 @@
+{% macro input(name, value="", type="text", id="", invalid=false, attrs={}) -%}
+    {%- set field_id = id if id else name -%}
+    {%- set extra = {"aria-invalid": "true"} if invalid else {} -%}
+    <input {{ attributes(attrs).merge(
+        extra,
+        id=field_id,
+        name=name,
+        type=type,
+        value=value,
+        class=[
+            "h-11 w-full rounded-xl border bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground outline-none transition-[border-color,box-shadow] duration-150 ease-out focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+            {
+                "border-input": not invalid,
+                "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20": invalid
+            }
+        ]
+    ) }}>
+{%- endmacro %}
+
+{% macro textarea(name, value="", rows=3, id="", invalid=false, attrs={}) -%}
+    {%- set field_id = id if id else name -%}
+    {%- set extra = {"aria-invalid": "true"} if invalid else {} -%}
+    <textarea {{ attributes(attrs).merge(
+        extra,
+        id=field_id,
+        name=name,
+        rows=rows,
+        class=[
+            "w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground outline-none transition-[border-color,box-shadow] duration-150 ease-out focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+            {
+                "border-input": not invalid,
+                "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20": invalid
+            }
+        ]
+    ) }}>{{ value }}</textarea>
+{%- endmacro %}
+
+{% macro field(name, label, value="", type="text", id="", description="", error_msg=none, form_name=none, attrs={}) -%}
+    {%- set field_id = id if id else name -%}
+    {%- set resolved_err = error_msg if error_msg is not none else (error(name, form=form_name) if form_name else error(name)) -%}
+    {%- set resolved_val = value if value != "" else ("" if type == "password" else old(name, "")) -%}
+    <div class="space-y-1.5">
+        <label for="{{ field_id }}" class="block type-label font-medium text-foreground">
+            {{ label }}
+        </label>
+        {{ input(name=name, value=resolved_val, type=type, id=field_id, invalid=(true if resolved_err else false), attrs=attrs) }}
+        {%- if description %}
+            <p class="type-body-sm text-muted-foreground">{{ description }}</p>
+        {%- endif %}
+        {%- if resolved_err %}
+            <p id="{{ field_id }}-error" class="type-body-sm text-destructive" role="alert">{{ resolved_err }}</p>
+        {%- endif %}
+    </div>
+{%- endmacro %}
