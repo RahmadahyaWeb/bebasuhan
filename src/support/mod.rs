@@ -8,3 +8,4 @@ pub mod privacy;
 pub mod receipt;
 pub mod shop_rules;
 pub mod tenant;
+pub mod wa_templates;

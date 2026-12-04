@@ -24,7 +24,7 @@
             Link lacak publik
         </a>
         <a href="{{ order.wa_href }}" target="_blank" rel="noreferrer" class="inline-flex h-11 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">
-            Chat WA pelanggan
+            {{ "Kirim WA" if dash_shop.plan == "gratis" else "Kirim WA manual" }}
         </a>
     </div>
 </div>

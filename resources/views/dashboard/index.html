@@ -1,41 +1,146 @@
 {% extends "layouts.dashboard" %}
 {% from "components.button" import link_button %}
-{% from "components.card" import card %}
 {% from "components.badge" import status_badge %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <h1 class="type-display">{{ shop.name }}</h1>
-        <p class="type-body-sm mt-1 text-muted-foreground tabular-nums">
-            {{ shop.slug }}.{{ root_domain }} · {{ shop.timezone }}
-        </p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div class="min-w-0">
+        <p class="type-body-sm font-medium text-muted-foreground">{{ summary.today_heading }}</p>
+        <div class="mt-0.5 flex flex-wrap items-center gap-2.5">
+            <h1 class="type-display">Halo, {{ summary.first_name }}</h1>
+            {{ status_badge("Pro" if shop.plan == "pro" else "Gratis", tone="active" if shop.plan == "pro" else "muted") }}
+        </div>
     </div>
-    {{ status_badge("Pro" if shop.plan == "pro" else "Gratis", tone="active" if shop.plan == "pro" else "muted") }}
-</div>
-
-<div class="grid gap-3 sm:grid-cols-2">
-    {% for branch in branches %}
-        {% call card() %}
-            <p class="type-title">{{ branch.name }}</p>
-            {% if branch.address %}
-                <p class="type-body-sm mt-1 text-muted-foreground">{{ branch.address }}</p>
-            {% endif %}
-            {% if branch.whatsapp %}
-                <p class="type-body-sm mt-2 text-muted-foreground tabular-nums">WA: +{{ branch.whatsapp }}</p>
-            {% endif %}
+    <div class="hidden lg:block">
+        {% call link_button(href="/order/baru", variant="primary", size="touch") %}
+            + Input order
         {% endcall %}
-    {% endfor %}
+    </div>
 </div>
 
-<div class="flex flex-wrap gap-3">
-    {% call link_button(href="/order/baru", variant="primary", size="touch") %}+ Input order{% endcall %}
-    {% call link_button(href="/order", variant="outline", size="touch") %}Daftar order{% endcall %}
-    {% if dash_is_owner %}
-        {% call link_button(href="/layanan", variant="outline", size="touch") %}Kelola layanan{% endcall %}
+<section aria-labelledby="today-heading">
+    <h2 id="today-heading" class="sr-only">Ringkasan hari ini</h2>
+    <div class="rounded-2xl border border-border bg-card">
+        {% if summary.today_paid_revenue is not none %}
+            <div class="p-5">
+                <p class="type-body-sm font-medium text-muted-foreground">Omzet lunas hari ini</p>
+                <p class="mt-1 font-heading text-3xl leading-10 font-semibold tracking-tight tabular-nums sm:text-4xl">
+                    {{ summary.today_paid_revenue|rupiah }}
+                </p>
+                <p class="mt-1 type-body-sm text-muted-foreground tabular-nums">
+                    {% if summary.today_paid_count and summary.today_paid_count > 0 %}
+                        {{ summary.today_paid_count }} order sudah lunas hari ini
+                    {% else %}
+                        Belum ada pembayaran lunas hari ini
+                    {% endif %}
+                </p>
+            </div>
+        {% endif %}
+
+        <div class="grid grid-cols-3 divide-x divide-border {{ 'border-t border-border' if summary.today_paid_revenue is not none else '' }}">
+            <a href="/order" class="flex flex-col px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted">
+                <span class="text-xs font-medium text-muted-foreground">Order hari ini</span>
+                <span class="mt-1 font-heading text-xl font-semibold tabular-nums">{{ summary.today_order_count }}</span>
+            </a>
+            <a href="/order" class="flex flex-col px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted">
+                <span class="text-xs font-medium text-muted-foreground">Order aktif</span>
+                <span class="mt-1 font-heading text-xl font-semibold tabular-nums">{{ summary.active_count }}</span>
+            </a>
+            <a href="/order" class="flex flex-col px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted">
+                <span class="text-xs font-medium text-muted-foreground">Siap diambil</span>
+                <span class="mt-1 font-heading text-xl font-semibold tabular-nums">{{ summary.ready_count }}</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="action-heading" class="space-y-3">
+    <div class="flex items-baseline justify-between gap-3">
+        <h2 id="action-heading" class="type-headline">Perlu ditindak sekarang</h2>
+        {% if summary.needs_action %}
+            <span class="type-body-sm text-muted-foreground tabular-nums">{{ summary.action_total }} menunggu</span>
+        {% endif %}
+    </div>
+
+    {% if not summary.needs_action %}
+        <div class="rounded-2xl border border-border bg-muted/40 p-5">
+            <p class="font-semibold">Semua antrean sudah beres</p>
+            <p class="mt-0.5 max-w-prose type-body-sm text-muted-foreground">
+                Tidak ada order online baru atau bukti bayar yang menunggu konfirmasi.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-2">
+                {% call link_button(href="/order/baru", variant="primary", size="touch") %}
+                    + Input order baru
+                {% endcall %}
+                {% if summary.active_count > 0 %}
+                    {% call link_button(href="/order", variant="outline", size="touch") %}
+                        Lihat {{ summary.active_count }} order aktif
+                    {% endcall %}
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <div class="grid gap-3">
+            {% if summary.pending_payments_count > 0 %}
+                <a href="/pembayaran" class="flex min-h-14 items-center justify-between gap-4 rounded-2xl border border-foreground bg-card p-4 transition-[background-color,transform] duration-150 ease-out hover:bg-muted/60 active:scale-[0.99]">
+                    <div class="min-w-0">
+                        <p class="font-semibold tabular-nums">{{ summary.pending_payments_count }} bukti bayar perlu dicek</p>
+                        <p class="type-body-sm text-muted-foreground">Cocokkan mutasi lalu tandai lunas</p>
+                    </div>
+                    <span class="shrink-0 text-sm font-semibold">Periksa →</span>
+                </a>
+            {% endif %}
+
+            {% if summary.waiting_count > 0 %}
+                <div class="rounded-2xl border border-border bg-card">
+                    <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                        <p class="font-semibold tabular-nums">Order masuk ({{ summary.waiting_count }})</p>
+                        <a href="/order/masuk" class="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 hover:text-muted-foreground">
+                            Kelola semua
+                        </a>
+                    </div>
+
+                    <ul class="divide-y divide-border">
+                        {% for item in summary.waiting_preview %}
+                            <li>
+                                <a href="/order/masuk" class="flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-baseline gap-2">
+                                            <span class="font-heading text-base font-semibold tracking-wide tabular-nums">{{ item.code }}</span>
+                                            <span class="truncate type-body-sm text-muted-foreground">{{ item.customer_name }}</span>
+                                        </div>
+                                        <p class="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                            {{ item.pair_count }} pasang · {{ "Pickup" if item.delivery == "pickup" else "Antar sendiri" }} · {{ item.created_at_label }}
+                                        </p>
+                                    </div>
+                                    <span class="shrink-0 text-sm font-semibold tabular-nums">{{ item.total|rupiah }}</span>
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
     {% endif %}
-    {% if public_url %}
-        {% call link_button(href=public_url, variant="outline", size="touch") %}Buka halaman toko{% endcall %}
-    {% endif %}
-</div>
+</section>
+
+{% if dash_is_owner and summary.pending_setup|length > 0 %}
+    <section aria-labelledby="setup-heading" class="space-y-3">
+        <div class="flex items-baseline justify-between gap-3">
+            <h2 id="setup-heading" class="type-headline">Lengkapi pengaturan toko</h2>
+            <span class="type-body-sm text-muted-foreground tabular-nums">{{ summary.completed_steps }} dari {{ summary.total_steps }} selesai</span>
+        </div>
+
+        <ul class="divide-y divide-border rounded-2xl border border-border bg-card">
+            {% for step in summary.pending_setup %}
+                <li>
+                    <a href="{{ step.path }}" class="flex min-h-12 items-center justify-between gap-4 px-4 py-3 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted">
+                        <span class="font-medium">{{ step.label }}</span>
+                        <span class="text-sm text-muted-foreground">Atur →</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}
 {% endblock %}

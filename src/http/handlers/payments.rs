@@ -6,14 +6,13 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::actions::payments::{self, PaymentOutcome};
-use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::dashboard;
-use crate::models::{Shop, User};
+use crate::models::{PayStatus, User};
 use crate::services::uploads;
 use crate::support::format::{format_datetime_tz, rupiah};
-use crate::support::host::shop_origin;
 use crate::support::order_status::{label_of, load_shop_stages};
 use crate::support::tenant::ShopScope;
+use crate::support::wa_templates::{CustomerNoticeEvent, CustomerNoticeInput, build_manual_wa_link};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -65,58 +64,43 @@ fn format_phone_display(phone: &str) -> String {
     }
 }
 
-fn urlencoded(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for byte in input.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*byte as char);
-            }
-            b' ' => out.push_str("%20"),
-            other => {
-                use std::fmt::Write;
-                let _ = write!(out, "%{other:02X}");
-            }
-        }
-    }
-    out
-}
-
-fn track_base_for(request: &Request, shop: &Shop) -> String {
-    let config = laravel::config();
-    let root_domain = &config.section::<JanjiyanConfig>().root_domain;
-    shop_origin(&request.origin(), root_domain, &shop.slug)
-}
-
+#[allow(clippy::too_many_arguments)]
 fn build_paid_wa_href(
     shop_name: &str,
-    track_base: &str,
+    shop_slug: &str,
     code: &str,
     track_token: &str,
     customer_name: &str,
     customer_phone: &str,
+    items_summary: &str,
     total: i32,
+    est_ready_date: Option<laravel::time::civil::Date>,
 ) -> String {
-    let track_url = format!("{track_base}/t/{track_token}");
-    let msg = format!(
-        "Halo {}, pembayaran order {} sebesar {} di {} sudah kami terima (Lunas). Cek nota di: {}",
-        customer_name,
-        code,
-        rupiah(i64::from(total)),
-        shop_name,
-        track_url
-    );
-    format!("https://wa.me/{}?text={}", customer_phone, urlencoded(&msg))
+    build_manual_wa_link(
+        customer_phone,
+        &CustomerNoticeInput {
+            event: CustomerNoticeEvent::Lunas,
+            shop_name,
+            shop_slug,
+            customer_name,
+            order_code: code,
+            track_token,
+            items_summary,
+            total,
+            pay_status: PayStatus::Lunas,
+            est_ready_date,
+            include_stop_footer: false,
+        },
+    )
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "payments");
+    dashboard::share_chrome(&request, &user, &scope, "payments").await?;
     head::merge(Head::new().title("Konfirmasi bayar").robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;
-    let track_base = track_base_for(&request, &scope.shop);
     let raw_pending = payments::list_pending_payments(&scope, 100).await?;
     let raw_unpaid = payments::list_unpaid_orders(&scope, 100).await?;
 
@@ -125,12 +109,14 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .map(|row| {
             let wa_paid_href = build_paid_wa_href(
                 &scope.shop.name,
-                &track_base,
+                &scope.shop.slug,
                 &row.code,
                 &row.track_token,
                 &row.customer_name,
                 &row.customer_phone,
+                &row.items_summary,
                 row.total,
+                row.est_ready_date,
             );
             PendingPaymentView {
                 order_id: row.order_id,
@@ -155,12 +141,14 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .map(|row| {
             let wa_paid_href = build_paid_wa_href(
                 &scope.shop.name,
-                &track_base,
+                &scope.shop.slug,
                 &row.code,
                 &row.track_token,
                 &row.customer_name,
                 &row.customer_phone,
+                &row.items_summary,
                 row.total,
+                row.est_ready_date,
             );
             UnpaidOrderView {
                 order_id: row.order_id,

@@ -68,6 +68,38 @@
             </dl>
         </section>
 
+        {% if wa_opt_in_href %}
+            <section aria-labelledby="wa-optin-heading" class="rounded-2xl border border-border bg-card p-5">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h2 id="wa-optin-heading" class="font-heading text-lg leading-6 font-semibold">
+                            Notif status lewat WhatsApp
+                        </h2>
+                        <p class="mt-1 text-sm leading-5 text-muted-foreground">
+                            {% if is_wa_opted_in %}
+                                Kabar otomatis saat status berubah sudah aktif. Balas STOP di WhatsApp kapan saja untuk berhenti.
+                            {% else %}
+                                Dapatkan kabar otomatis saat order diterima, lunas, siap diambil, dan selesai.
+                            {% endif %}
+                        </p>
+                    </div>
+                    {% if is_wa_opted_in %}
+                        {{ status_badge("Notif WA aktif", tone="active") }}
+                    {% endif %}
+                </div>
+                {% if not is_wa_opted_in %}
+                    <a
+                        href="{{ wa_opt_in_href }}"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="mt-4 inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90"
+                    >
+                        Aktifkan notif WA
+                    </a>
+                {% endif %}
+            </section>
+        {% endif %}
+
         {% if can_pay %}
             <section aria-labelledby="qris-heading" class="space-y-4">
                 <h2 id="qris-heading" class="font-heading text-[20px] leading-[26px] font-semibold tracking-[-0.01em]">

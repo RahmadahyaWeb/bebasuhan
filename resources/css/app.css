@@ -169,6 +169,17 @@
     }
 }
 
+[data-dash-menu-dialog][open] {
+    transform: translateY(0);
+    transition: transform 240ms var(--ease-drawer);
+}
+
+@starting-style {
+    [data-dash-menu-dialog][open] {
+        transform: translateY(100%);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

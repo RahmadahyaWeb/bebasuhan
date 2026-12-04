@@ -1,4 +1,12 @@
 pub mod audit;
+pub mod dashboard;
 pub mod orders;
 pub mod payments;
+pub mod wa;
+pub mod wa_bot;
+pub mod wa_customer;
+pub mod wa_failover;
+pub mod wa_optins;
+pub mod wa_owner;
+pub mod wa_webhook;
 pub mod wizard;

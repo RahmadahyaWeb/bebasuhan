@@ -18,6 +18,7 @@ pub mod shop_photos;
 pub mod social;
 pub mod stages;
 pub mod verification;
+pub mod webhooks;
 pub mod welcome;
 pub mod wizard;
 pub mod zones;

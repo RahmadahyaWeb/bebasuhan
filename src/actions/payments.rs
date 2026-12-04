@@ -6,12 +6,13 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
-use crate::actions::audit;
-use crate::models::{Order, OrderItem, PayStatus, PaymentProof, ProofStatus};
+use crate::actions::{audit, wa_customer, wa_owner};
+use crate::models::{Customer, Order, OrderItem, PayStatus, PaymentProof, ProofStatus, Shop};
 use crate::services::uploads;
 use crate::support::order_code::is_valid_track_token;
 use crate::support::order_status::OrderStatus;
 use crate::support::tenant::ShopScope;
+use crate::support::wa_templates::CustomerNoticeEvent;
 
 #[derive(Debug)]
 pub enum PaymentOutcome {
@@ -98,6 +99,13 @@ pub async fn submit_payment_proof(
             pay_status: PayStatus::MenungguVerifikasi,
         })
         .await?;
+
+        if let Some(shop) = Shop::find(shop_id).await? {
+            let customer_name = Customer::find(order.customer_id)
+                .await?
+                .map_or_else(|| "Pelanggan".to_owned(), |c| c.name);
+            wa_owner::notify_owner_payment_proof(&shop, &order, &customer_name).await?;
+        }
 
         Ok(Ok(proof))
     })
@@ -273,6 +281,8 @@ pub async fn confirm_payment_proof(scope: &ShopScope, order_id: u64) -> laravel:
         )
         .await?;
 
+        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
+
         Ok(PaymentOutcome::Ok {
             code: order.code,
             total: order.total,
@@ -395,6 +405,8 @@ pub async fn confirm_cash_payment(scope: &ShopScope, order_id: u64) -> laravel::
             })),
         )
         .await?;
+
+        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
 
         Ok(PaymentOutcome::Ok {
             code: order.code,

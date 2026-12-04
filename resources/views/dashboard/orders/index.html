@@ -124,7 +124,7 @@
                                 {% endif %}
 
                                 <a href="{{ o.wa_href }}" target="_blank" rel="noreferrer" class="inline-flex h-9 items-center rounded-full border border-border px-3 text-sm font-medium text-foreground hover:bg-muted">
-                                    Chat WA
+                                    {{ "Kirim WA" if dash_shop.plan == "gratis" else "Kirim WA manual" }}
                                 </a>
                                 <a href="/order/{{ o.id }}/nota" class="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
                                     Nota
@@ -143,7 +143,7 @@
             method="POST"
             action="/order/status-bulk"
             data-bulk-bar
-            class="hidden sticky bottom-20 z-20 rounded-2xl border border-foreground bg-card p-3.5 shadow-lg lg:bottom-4"
+            class="hidden sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-20 rounded-2xl border border-foreground bg-card p-3.5 shadow-[0_8px_30px_rgb(0_0_0/0.12)] lg:bottom-4"
         >
             {{ csrf_field() }}
             <div data-bulk-hidden-ids></div>

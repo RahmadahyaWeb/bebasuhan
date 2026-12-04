@@ -28,6 +28,10 @@ use crate::support::order_status::{
 use crate::support::receipt::{ReceiptAudience, build_receipt_data};
 use crate::support::shop_rules::normalize_whatsapp;
 use crate::support::tenant::ShopScope;
+use crate::support::wa_templates::{
+    CustomerNoticeInput, build_manual_wa_link, manual_notice_event_for_order,
+    summarize_order_items as wa_summarize_items,
+};
 
 #[laravel::query]
 pub struct CustomerLookupQuery {
@@ -285,7 +289,7 @@ fn build_row_view(
     stages: &[ResolvedStage],
     today: laravel::time::civil::Date,
     tz: &str,
-    track_base: &str,
+    shop_slug: &str,
     shop_name: &str,
 ) -> OrderRowView {
     let is_pickup = order.delivery == DeliveryKind::Pickup;
@@ -337,12 +341,24 @@ fn build_row_view(
         .collect();
 
     let status_label = label_of(stages, order.status);
-    let track_url = format!("{track_base}/t/{}", order.track_token);
-    let wa_text = format!(
-        "Halo {}, status order {} di {} sekarang: {}. Pantau progresnya di: {}",
-        order.customer.name, order.code, shop_name, status_label, track_url
+    let wa_items_summary = wa_summarize_items(&items);
+    let notice_event = manual_notice_event_for_order(order.status, order.pay_status);
+    let wa_href = build_manual_wa_link(
+        &order.customer.phone,
+        &CustomerNoticeInput {
+            event: notice_event,
+            shop_name,
+            shop_slug,
+            customer_name: &order.customer.name,
+            order_code: &order.code,
+            track_token: &order.track_token,
+            items_summary: &wa_items_summary,
+            total: order.total,
+            pay_status: order.pay_status,
+            est_ready_date: order.est_ready_date,
+            include_stop_footer: false,
+        },
     );
-    let wa_href = format!("https://wa.me/{}?text={}", order.customer.phone, urlencoded(&wa_text));
 
     let pay_status_str = match order.pay_status {
         crate::models::PayStatus::BelumBayar => "belum_bayar",
@@ -395,23 +411,6 @@ fn track_base_for(request: &Request, shop: &Shop) -> String {
     shop_origin(&request.origin(), root_domain, &shop.slug)
 }
 
-fn urlencoded(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for byte in input.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*byte as char);
-            }
-            b' ' => out.push_str("%20"),
-            other => {
-                use std::fmt::Write;
-                let _ = write!(out, "%{other:02X}");
-            }
-        }
-    }
-    out
-}
-
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filter): Query<OrderFilterQuery>,
@@ -419,13 +418,12 @@ pub async fn index(
 ) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "orders");
+    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title("Order aktif").robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;
     let tabs = load_tab_counts(&scope).await?;
     let today = today_in(&scope.shop.timezone);
-    let track_base = track_base_for(&request, &scope.shop);
 
     let status_filter = filter
         .status
@@ -455,7 +453,16 @@ pub async fn index(
 
     let orders: Vec<OrderRowView> = raw_orders
         .iter()
-        .map(|o| build_row_view(o, &stages, today, &scope.shop.timezone, &track_base, &scope.shop.name))
+        .map(|o| {
+            build_row_view(
+                o,
+                &stages,
+                today,
+                &scope.shop.timezone,
+                &scope.shop.slug,
+                &scope.shop.name,
+            )
+        })
         .filter(|row| {
             let Some(ref q) = search_q else {
                 return true;
@@ -502,13 +509,12 @@ pub async fn index(
 pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "incoming");
+    dashboard::share_chrome(&request, &user, &scope, "incoming").await?;
     head::merge(Head::new().title("Order masuk").robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;
     let tabs = load_tab_counts(&scope).await?;
     let today = today_in(&scope.shop.timezone);
-    let track_base = track_base_for(&request, &scope.shop);
 
     let raw_orders = Order::for_shop(&scope)
         .with(Order::customer)
@@ -522,7 +528,16 @@ pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request
 
     let orders: Vec<OrderRowView> = raw_orders
         .iter()
-        .map(|o| build_row_view(o, &stages, today, &scope.shop.timezone, &track_base, &scope.shop.name))
+        .map(|o| {
+            build_row_view(
+                o,
+                &stages,
+                today,
+                &scope.shop.timezone,
+                &scope.shop.slug,
+                &scope.shop.name,
+            )
+        })
         .collect();
 
     Ok(view(
@@ -538,13 +553,12 @@ pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request
 pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "orders");
+    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title("Order selesai").robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;
     let tabs = load_tab_counts(&scope).await?;
     let today = today_in(&scope.shop.timezone);
-    let track_base = track_base_for(&request, &scope.shop);
 
     let raw_orders = Order::for_shop(&scope)
         .with(Order::customer)
@@ -558,7 +572,16 @@ pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) 
 
     let orders: Vec<OrderRowView> = raw_orders
         .iter()
-        .map(|o| build_row_view(o, &stages, today, &scope.shop.timezone, &track_base, &scope.shop.name))
+        .map(|o| {
+            build_row_view(
+                o,
+                &stages,
+                today,
+                &scope.shop.timezone,
+                &scope.shop.slug,
+                &scope.shop.name,
+            )
+        })
         .collect();
 
     Ok(view(
@@ -697,7 +720,7 @@ pub async fn bulk_status(
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "orders");
+    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title("Input order").robots(Robots::None));
 
     let services = Service::query()
@@ -910,7 +933,7 @@ pub async fn show(
         .await?;
     user.authorize(OrderPolicy::view, &order).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "orders");
+    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title(format!("Order {}", order.code)).robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;
@@ -988,7 +1011,7 @@ pub async fn show(
         &stages,
         today,
         &scope.shop.timezone,
-        &track_base,
+        &scope.shop.slug,
         &scope.shop.name,
     );
 

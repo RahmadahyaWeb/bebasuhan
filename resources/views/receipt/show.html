@@ -178,6 +178,23 @@
             <p class="mt-5 border-t border-dashed border-border pt-4 text-center text-[13px] leading-4 text-muted-foreground">
                 Terima kasih sudah mempercayakan sepatu kamu ke {{ shop_name }}.
             </p>
+
+            {% if wa_opt_in_href %}
+                <div class="mt-4 rounded-xl border border-border bg-muted/40 p-3.5 text-center">
+                    <p class="text-sm font-semibold">Notif status otomatis lewat WhatsApp</p>
+                    <p class="mt-1 text-[13px] leading-4 text-muted-foreground">
+                        Kirim <span class="font-mono font-medium text-foreground">cek {{ order.code }}</span> ke WhatsApp Janjiyan untuk aktifkan kabar otomatis.
+                    </p>
+                    <a
+                        href="{{ wa_opt_in_href }}"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="mt-3 inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90 print:hidden"
+                    >
+                        Aktifkan notif WA
+                    </a>
+                </div>
+            {% endif %}
         </article>
     </main>
 </div>

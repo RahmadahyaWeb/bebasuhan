@@ -53,7 +53,7 @@ pub struct ReorderForm {
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "services");
+    dashboard::share_chrome(&request, &user, &scope, "services").await?;
     head::merge(Head::new().title("Layanan & harga").robots(Robots::None));
 
     let services = Service::for_shop(&scope)
@@ -68,7 +68,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "services");
+    dashboard::share_chrome(&request, &user, &scope, "services").await?;
     head::merge(Head::new().title("Tambah layanan").robots(Robots::None));
 
     Ok(view(
@@ -127,7 +127,7 @@ pub async fn edit(
         .await?;
     user.authorize(ServicePolicy::manage, &service).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "services");
+    dashboard::share_chrome(&request, &user, &scope, "services").await?;
     head::merge(Head::new().title("Edit layanan").robots(Robots::None));
 
     Ok(view("dashboard.services.form", data! { service => Some(service) }))

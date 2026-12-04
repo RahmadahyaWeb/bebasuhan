@@ -51,7 +51,7 @@ pub struct UpdateGalleryForm {
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "gallery");
+    dashboard::share_chrome(&request, &user, &scope, "gallery").await?;
     head::merge(Head::new().title("Galeri before-after").robots(Robots::None));
 
     let items = GalleryPhoto::for_shop(&scope)
@@ -66,7 +66,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "gallery");
+    dashboard::share_chrome(&request, &user, &scope, "gallery").await?;
     head::merge(Head::new().title("Tambah before-after").robots(Robots::None));
 
     Ok(view(
@@ -127,7 +127,7 @@ pub async fn edit(
         .await?;
     user.authorize(GalleryPhotoPolicy::manage, &item).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "gallery");
+    dashboard::share_chrome(&request, &user, &scope, "gallery").await?;
     head::merge(Head::new().title("Edit before-after").robots(Robots::None));
 
     Ok(view("dashboard.gallery.form", data! { item => Some(item) }))

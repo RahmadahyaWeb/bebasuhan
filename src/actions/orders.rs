@@ -4,7 +4,7 @@ use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
-use crate::actions::audit;
+use crate::actions::{audit, wa_customer, wa_owner};
 use crate::models::{
     Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderSource, OrderStatusLog,
     PickupZone, Plan, Shop, Voucher, VoucherRedemption,
@@ -14,6 +14,7 @@ use crate::support::order_code::{new_order_code, new_track_token};
 use crate::support::order_rules::{PricedOrder, compute_voucher_discount, order_total};
 use crate::support::order_status::{OrderStatus, load_shop_stages};
 use crate::support::tenant::ShopScope;
+use crate::support::wa_templates::CustomerNoticeEvent;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -182,6 +183,8 @@ pub async fn create_online_order(
         })
         .await?;
 
+        wa_owner::notify_owner_new_online_order(shop, &order, &customer.name, input.priced.items.len()).await?;
+
         Ok(order)
     })
     .await;
@@ -307,6 +310,8 @@ pub async fn create_staff_order(scope: &ShopScope, input: StaffOrderInput) -> la
         })
         .await?;
 
+        wa_customer::enqueue_customer_order_notice(shop.id, order.id, CustomerNoticeEvent::Diterima).await?;
+
         Ok(order)
     })
     .await;
@@ -416,6 +421,8 @@ pub async fn accept_order(
             )
             .await?;
         }
+
+        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Diterima).await?;
 
         Ok(true)
     })
@@ -530,6 +537,10 @@ pub async fn update_order_statuses(
                     })),
                 )
                 .await?;
+            }
+
+            if let Some(event) = CustomerNoticeEvent::from_order_status(to_status) {
+                wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, event).await?;
             }
 
             count += 1;

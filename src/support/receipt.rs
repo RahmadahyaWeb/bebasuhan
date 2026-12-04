@@ -57,6 +57,7 @@ pub struct ReceiptPageData {
     pub accent_color: Option<String>,
     pub back_href: String,
     pub back_label: &'static str,
+    pub wa_opt_in_href: Option<String>,
     pub order: ReceiptOrderView,
     pub items: Vec<ReceiptItemView>,
 }
@@ -146,6 +147,7 @@ pub fn build_receipt_data(
         accent_color,
         back_href,
         back_label,
+        wa_opt_in_href: None,
         order: ReceiptOrderView {
             code: order.code.clone(),
             status_label: label_of(stages, order.status),

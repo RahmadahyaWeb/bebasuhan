@@ -31,7 +31,7 @@ pub struct StagesForm {
 pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "stages");
+    dashboard::share_chrome(&request, &user, &scope, "stages").await?;
     head::merge(Head::new().title("Tahap status").robots(Robots::None));
 
     let all_stages = load_shop_stages(scope.shop_id).await?;

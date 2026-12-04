@@ -41,7 +41,7 @@ pub struct UpdateShopPhotoForm {
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "shop_photos");
+    dashboard::share_chrome(&request, &user, &scope, "shop_photos").await?;
     head::merge(Head::new().title("Foto toko").robots(Robots::None));
 
     let photos = ShopPhoto::for_shop(&scope)
@@ -62,7 +62,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "shop_photos");
+    dashboard::share_chrome(&request, &user, &scope, "shop_photos").await?;
     head::merge(Head::new().title("Tambah foto toko").robots(Robots::None));
 
     let count = ShopPhoto::for_shop(&scope).count().await?;
@@ -140,7 +140,7 @@ pub async fn edit(
         .await?;
     user.authorize(ShopPhotoPolicy::manage, &item).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "shop_photos");
+    dashboard::share_chrome(&request, &user, &scope, "shop_photos").await?;
     head::merge(Head::new().title("Edit foto toko").robots(Robots::None));
 
     Ok(view(

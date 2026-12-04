@@ -6,4 +6,10 @@ pub struct JanjiyanConfig {
     pub root_domain: String,
     #[env("JANJIYAN_WA_NUMBER")]
     pub wa_number: Option<String>,
+    #[env("JANJIYAN_WA_NUMBER_BACKUP")]
+    pub wa_number_backup: Option<String>,
+    #[env("SUPER_ADMIN_EMAIL")]
+    pub super_admin_email: Option<String>,
+    #[env("SUPER_ADMIN_WA_PHONE")]
+    pub super_admin_wa_phone: Option<String>,
 }

@@ -31,7 +31,7 @@ pub struct ZoneForm {
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "zones");
+    dashboard::share_chrome(&request, &user, &scope, "zones").await?;
     head::merge(Head::new().title("Zona pickup").robots(Robots::None));
 
     let zones = PickupZone::for_shop(&scope)
@@ -46,7 +46,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "zones");
+    dashboard::share_chrome(&request, &user, &scope, "zones").await?;
     head::merge(Head::new().title("Tambah zona pickup").robots(Robots::None));
 
     Ok(view(
@@ -94,7 +94,7 @@ pub async fn edit(
         .await?;
     user.authorize(PickupZonePolicy::manage, &zone).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "zones");
+    dashboard::share_chrome(&request, &user, &scope, "zones").await?;
     head::merge(Head::new().title("Edit zona pickup").robots(Robots::None));
 
     Ok(view("dashboard.zones.form", data! { zone => Some(zone) }))

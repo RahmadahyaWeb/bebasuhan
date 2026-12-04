@@ -55,7 +55,7 @@ pub struct ProfileForm {
 pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "profile");
+    dashboard::share_chrome(&request, &user, &scope, "profile").await?;
     head::merge(Head::new().title("Profil & banner toko").robots(Robots::None));
 
     let primary_branch = Branch::for_shop(&scope).order_by(Branch::id.asc()).first().await?;

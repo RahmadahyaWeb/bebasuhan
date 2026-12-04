@@ -5,7 +5,7 @@ use laravel::validation::{Field, InvalidInput, RuleError, ValidationRule, invali
 
 use crate::actions::wizard::{self, CreateShopInput, ServiceDraft};
 use crate::config::janjiyan::JanjiyanConfig;
-use crate::models::{DayHours, OpeningHours, Service, Shop, User};
+use crate::models::{DayHours, OpeningHours, PlatformSetting, Service, Shop, User};
 use crate::services::{maps, qris};
 use crate::support::host::shop_origin;
 use crate::support::owner_wa;
@@ -606,14 +606,11 @@ pub async fn step6(Authenticated(user): Authenticated<User>, session: Session) -
     head::merge(Head::new().title("Kabar WA").robots(Robots::None));
 
     let code = owner_wa::ensure_owner_wa_code(&mut scope.shop).await?;
-    let config = laravel::config();
-    let wa_number = config
-        .section::<JanjiyanConfig>()
-        .wa_number
-        .as_deref()
-        .filter(|n| !n.trim().is_empty());
+    let wa_number = PlatformSetting::active_wa_number().await?;
 
-    let opt_in_url = wa_number.map(|number| owner_wa::owner_opt_in_link(number, &code));
+    let opt_in_url = wa_number
+        .as_deref()
+        .map(|number| owner_wa::owner_opt_in_link(number, &code));
     let connected_phone = scope.shop.owner_wa_phone.as_deref().map(owner_wa::mask_phone);
 
     Ok(view(

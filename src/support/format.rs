@@ -28,6 +28,64 @@ pub fn add_days(date: Date, days: i32) -> Date {
     date.plus(i64::from(days).days())
 }
 
+pub fn utc_range_for_shop_today(tz: &str) -> (Timestamp, Timestamp) {
+    let today = today_in(tz);
+    let tomorrow = add_days(today, 1);
+    let start = today
+        .at(0, 0, 0, 0)
+        .in_tz(tz)
+        .map(|z| z.timestamp())
+        .unwrap_or_else(|_| today.at(0, 0, 0, 0).in_tz("UTC").unwrap().timestamp());
+    let end = tomorrow
+        .at(0, 0, 0, 0)
+        .in_tz(tz)
+        .map(|z| z.timestamp())
+        .unwrap_or_else(|_| tomorrow.at(0, 0, 0, 0).in_tz("UTC").unwrap().timestamp());
+    (start, end)
+}
+
+pub fn weekday_id(weekday: Weekday) -> &'static str {
+    match weekday {
+        Weekday::Monday => "Senin",
+        Weekday::Tuesday => "Selasa",
+        Weekday::Wednesday => "Rabu",
+        Weekday::Thursday => "Kamis",
+        Weekday::Friday => "Jumat",
+        Weekday::Saturday => "Sabtu",
+        Weekday::Sunday => "Minggu",
+    }
+}
+
+pub fn month_long_id(month: i8) -> &'static str {
+    match month {
+        1 => "Januari",
+        2 => "Februari",
+        3 => "Maret",
+        4 => "April",
+        5 => "Mei",
+        6 => "Juni",
+        7 => "Juli",
+        8 => "Agustus",
+        9 => "September",
+        10 => "Oktober",
+        11 => "November",
+        12 => "Desember",
+        _ => "",
+    }
+}
+
+pub fn today_heading_id(tz: &str) -> String {
+    let zoned = laravel::now()
+        .in_tz(tz)
+        .unwrap_or_else(|_| laravel::now().in_tz("UTC").unwrap());
+    format!(
+        "{}, {} {}",
+        weekday_id(zoned.weekday()),
+        zoned.day(),
+        month_long_id(zoned.month())
+    )
+}
+
 pub fn month_short_id(month: i8) -> &'static str {
     match month {
         1 => "Jan",

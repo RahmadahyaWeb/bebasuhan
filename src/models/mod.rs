@@ -9,6 +9,7 @@ mod order_photo;
 mod order_status_log;
 mod payment_proof;
 mod pickup_zone;
+mod platform_setting;
 mod review;
 mod service;
 mod shop;
@@ -17,6 +18,9 @@ mod shop_photo;
 mod status_stage;
 mod user;
 mod voucher;
+mod wa_message;
+mod wa_optin;
+mod webhook_log;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use branch::{Branch, BranchFactory, BranchPolicy};
@@ -31,6 +35,10 @@ pub use order_photo::{OrderPhoto, OrderPhotoKind};
 pub use order_status_log::OrderStatusLog;
 pub use payment_proof::{PaymentProof, PaymentProofFactory, PaymentProofPolicy, ProofStatus};
 pub use pickup_zone::{PickupZone, PickupZoneFactory, PickupZonePolicy};
+pub use platform_setting::{
+    DEFAULT_DAILY_LIMIT, DEFAULT_HOURLY_LIMIT, PLATFORM_SETTINGS_ID, PlatformSetting, PlatformSettingFactory,
+    PlatformSettingPolicy, WaSlot,
+};
 pub use review::Review;
 pub use service::{Service, ServiceFactory, ServicePolicy};
 pub use shop::{DayHours, OpeningHours, Plan, ProPeriod, Shop, ShopFactory, ShopPolicy};
@@ -39,3 +47,6 @@ pub use shop_photo::{MAX_SHOP_PHOTOS, ShopPhoto, ShopPhotoFactory, ShopPhotoPoli
 pub use status_stage::{StatusStage, StatusStageFactory, StatusStagePolicy};
 pub use user::{User, UserFactory};
 pub use voucher::{Voucher, VoucherFactory, VoucherPolicy, VoucherRedemption, VoucherType};
+pub use wa_message::{WaMessage, WaMessageFactory, WaMessageKind, WaMessagePolicy, WaMessageStatus};
+pub use wa_optin::{WaOptin, WaOptinFactory, WaOptinPolicy, WaOptinStatus};
+pub use webhook_log::{WebhookLog, WebhookLogFactory, WebhookLogPolicy};

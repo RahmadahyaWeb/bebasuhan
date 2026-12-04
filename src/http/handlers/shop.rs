@@ -8,10 +8,10 @@ use laravel::validation::{ValidRequest, invalid};
 use laravel::view::View;
 use serde::Serialize;
 
-use crate::actions::payments;
+use crate::actions::{payments, wa_optins};
 use crate::models::{
     Branch, DeliveryKind, GalleryPhoto, LoyaltyMilestone, LoyaltyProgram, Order, OrderItem, OrderPhoto, OrderPhotoKind,
-    OrderStatusLog, PayStatus, Plan, ProofStatus, Review, Service, Shop, ShopPhoto,
+    OrderStatusLog, PayStatus, Plan, PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto,
 };
 use crate::services::{
     qris,
@@ -24,6 +24,7 @@ use crate::support::order_rules::{ItemServiceSnapshot, slot_label};
 use crate::support::order_status::{OrderStatus, label_of, load_shop_stages};
 use crate::support::privacy::{first_name, mask_address};
 use crate::support::receipt::{ReceiptAudience, build_receipt_data};
+use crate::support::wa_templates::customer_opt_in_link;
 
 #[derive(Serialize)]
 struct LightboxSlide {
@@ -578,6 +579,17 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         .and_then(|p| p.reject_reason);
     let is_waiting_verification = order.pay_status == PayStatus::MenungguVerifikasi;
 
+    let (wa_opt_in_href, is_wa_opted_in) =
+        if shop.plan == Plan::Pro && !matches!(order.status, OrderStatus::Ditolak | OrderStatus::Batal) {
+            let active_number = PlatformSetting::active_wa_number().await?;
+            let href = active_number.map(|num| customer_opt_in_link(&num, &order.code));
+            let min_ts = PlatformSetting::min_optin_timestamp().await?;
+            let opted = wa_optins::is_customer_opted_in(shop.id, &order.customer.phone, min_ts).await?;
+            (href, opted)
+        } else {
+            (None, false)
+        };
+
     head::merge(
         Head::new()
             .title(format!("Lacak {} · {}", order.code, shop.name))
@@ -617,6 +629,8 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
             items,
             logs,
             wa_href,
+            wa_opt_in_href,
+            is_wa_opted_in,
         },
     ))
 }
@@ -697,7 +711,12 @@ pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
         .get()
         .await?;
 
-    let receipt = build_receipt_data(&shop, &order, &items, &stages, ReceiptAudience::Public);
+    let mut receipt = build_receipt_data(&shop, &order, &items, &stages, ReceiptAudience::Public);
+    if shop.plan == Plan::Pro && !matches!(order.status, OrderStatus::Ditolak | OrderStatus::Batal) {
+        receipt.wa_opt_in_href = PlatformSetting::active_wa_number()
+            .await?
+            .map(|num| customer_opt_in_link(&num, &order.code));
+    }
 
     head::merge(
         Head::new()

@@ -190,11 +190,18 @@ function initDashboardDrawer(): void {
     if (!openBtn || !dialog) return;
 
     openBtn.addEventListener('click', () => {
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            openBtn.setAttribute('aria-expanded', 'true');
+        }
     });
 
     closeBtn?.addEventListener('click', () => {
         dialog.close();
+    });
+
+    dialog.addEventListener('close', () => {
+        openBtn.setAttribute('aria-expanded', 'false');
     });
 
     dialog.addEventListener('click', (event) => {
