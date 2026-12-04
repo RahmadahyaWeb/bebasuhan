@@ -13,6 +13,7 @@ name = "app"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 laravel-rust = { version = "0.2", default-features = false, features = ["minijinja", "database-mysql"] }
 mimalloc = "0.1"
+pdf-writer = "0.15"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rqrr = "0.11"
 serde = { version = "1", features = ["derive"] }

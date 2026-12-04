@@ -201,6 +201,9 @@ pub async fn step1(Authenticated(user): Authenticated<User>, session: Session) -
     {
         return Ok(redirect!(step2).into_response());
     }
+    if ShopScope::is_locked_staff(&user).await? {
+        return Ok(redirect!(crate::http::handlers::staff::locked).into_response());
+    }
 
     head::merge(Head::new().title("Buat Toko").robots(Robots::None));
 
@@ -224,6 +227,9 @@ pub async fn store_step1(
         .is_some()
     {
         return Ok(redirect!(step2));
+    }
+    if ShopScope::is_locked_staff(&user).await? {
+        return Err(laravel::abort(403));
     }
 
     let Some(whatsapp) = normalize_whatsapp(&form.whatsapp) else {

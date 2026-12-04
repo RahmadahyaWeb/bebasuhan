@@ -1,3 +1,5 @@
+import { initProFeatures } from './pro';
+
 document.documentElement.dataset.jsReady = '1';
 
 function slugify(name: string): string {
@@ -1018,3 +1020,4 @@ initOrderBulkBar();
 initStaffOrderForm();
 initPaymentDialogs();
 initPrintButtons();
+initProFeatures();

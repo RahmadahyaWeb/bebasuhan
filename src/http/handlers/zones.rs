@@ -1,3 +1,4 @@
+use crate::actions::audit;
 use laravel::auth::Authenticated;
 use laravel::head::{self, Head, Robots};
 use laravel::model::{create, update};
@@ -69,13 +70,21 @@ pub async fn store(
         .unwrap_or(-1)
         + 1;
 
-    create!(PickupZone {
+    let created = create!(PickupZone {
         shop: &scope.shop,
         name: form.name,
         fee: form.fee,
         active: form.active,
         sort_order: next_order,
     })
+    .await?;
+    audit::record(
+        &scope,
+        "zone.create",
+        "pickup_zone",
+        created.id,
+        Some(serde_json::json!({ "name": created.name, "fee": created.fee })),
+    )
     .await?;
 
     Ok(redirect!(index).with("status", "Zona pickup ditambahkan."))
@@ -119,6 +128,14 @@ pub async fn update_zone(
         active: form.active,
     })
     .await?;
+    audit::record(
+        &scope,
+        "zone.update",
+        "pickup_zone",
+        zone.id,
+        Some(serde_json::json!({ "name": zone.name, "fee": zone.fee })),
+    )
+    .await?;
 
     Ok(redirect!(index).with("status", "Zona pickup disimpan."))
 }
@@ -135,7 +152,16 @@ pub async fn destroy(
         .await?;
     user.authorize(PickupZonePolicy::manage, &zone).await?;
 
+    let (zone_id, name) = (zone.id, zone.name.clone());
     zone.delete().await?;
+    audit::record(
+        &scope,
+        "zone.delete",
+        "pickup_zone",
+        zone_id,
+        Some(serde_json::json!({ "name": name })),
+    )
+    .await?;
 
     Ok(redirect!(index).with("status", "Zona pickup dihapus."))
 }

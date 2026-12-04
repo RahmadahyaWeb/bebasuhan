@@ -27,6 +27,16 @@ pub async fn share_chrome(
     view::share("dash_public_url", public_url);
     view::share("dash_nav", nav.to_owned());
     view::share("dash_counts", counts.clone());
+    let branches = scope.branches().await?;
+    let active_branch_name = scope
+        .active_branch_id
+        .and_then(|id| branches.iter().find(|b| b.id == id))
+        .map(|b| b.name.clone());
+    view::share("dash_is_pro", scope.shop.is_pro());
+    view::share("dash_branches", branches);
+    view::share("dash_active_branch_id", scope.active_branch_id);
+    view::share("dash_active_branch_name", active_branch_name);
+    view::share("dash_branch_locked", !scope.is_owner() && scope.branch_id.is_some());
     view::share("dash_setup", setup.clone());
 
     Ok((counts, setup))
@@ -44,9 +54,17 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     let session = request.session()?;
     let preferred_shop_id: Option<u64> = session.get("current_shop_id");
 
+    if let Some(token) = session.get::<String>(crate::http::handlers::invitations::PENDING_INVITE_KEY) {
+        return Ok(Redirect::to(format!("/undangan/{token}")).into_response());
+    }
+
     let Some(scope) = ShopScope::resolve(&user, preferred_shop_id).await? else {
+        if ShopScope::is_locked_staff(&user).await? {
+            return Ok(redirect!(crate::http::handlers::staff::locked).into_response());
+        }
         return Ok(redirect!(wizard::step1).into_response());
     };
+    let scope = scope.with_active_branch(session).await?;
 
     head::merge(Head::new().title("Beranda").robots(Robots::None));
 

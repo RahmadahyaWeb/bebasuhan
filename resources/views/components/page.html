@@ -1,0 +1,34 @@
+{% macro page_header(title, description="", back_href="", back_label="") -%}
+    <div>
+        {%- if back_href %}
+            <a href="{{ back_href }}" class="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
+                <span aria-hidden="true">←</span> {{ back_label }}
+            </a>
+        {%- endif %}
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="min-w-0">
+                <h1 class="type-display">{{ title }}</h1>
+                {%- if description %}
+                    <p class="type-body-sm mt-1.5 max-w-prose text-muted-foreground">{{ description }}</p>
+                {%- endif %}
+            </div>
+            {%- if caller is defined %}{{ caller() }}{% endif %}
+        </div>
+    </div>
+{%- endmacro %}
+
+{% macro pro_locked(title, body) -%}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6">
+        <p class="font-semibold">{{ title }}</p>
+        <p class="mt-1 max-w-prose text-sm text-muted-foreground">{{ body }}</p>
+        <a href="/pengaturan" class="mt-4 inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-base font-medium text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]">Lihat paket Pro</a>
+    </div>
+{%- endmacro %}
+
+{% macro empty_state(title, body) -%}
+    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="font-semibold">{{ title }}</p>
+        <p class="mt-1 text-sm text-muted-foreground">{{ body }}</p>
+        {%- if caller is defined %}{{ caller() }}{% endif %}
+    </div>
+{%- endmacro %}

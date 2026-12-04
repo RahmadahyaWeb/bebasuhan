@@ -10,3 +10,12 @@ pub struct WaDisconnectAlertMail {
     pub reason: String,
     pub checked_at: String,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "Undangan staf {shop_name} di Janjiyan", view = "mail.staff-invitation")]
+pub struct StaffInvitationMail {
+    pub shop_name: String,
+    pub inviter_name: String,
+    pub invite_url: String,
+    pub branch_name: Option<String>,
+}

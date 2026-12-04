@@ -11,8 +11,12 @@ pub struct ShopScope {
     pub user_id: u64,
     pub role: ShopRole,
     pub branch_id: Option<u64>,
+    /// Branch filter for lists and counts: staff lock, or the owner's session pick (`None` = all branches).
+    pub active_branch_id: Option<u64>,
     pub shop: Shop,
 }
+
+pub const ACTIVE_BRANCH_SESSION_KEY: &str = "active_branch_id";
 
 impl ShopScope {
     /// Load and verify active membership for `user` in `shop_id`.
@@ -35,6 +39,7 @@ impl ShopScope {
             user_id: user.id,
             role: member.role,
             branch_id: member.branch_id,
+            active_branch_id: member.branch_id,
             shop,
         })
     }
@@ -77,8 +82,36 @@ impl ShopScope {
             user_id: user.id,
             role: member.role,
             branch_id: member.branch_id,
+            active_branch_id: member.branch_id,
             shop,
         })
+    }
+
+    /// True when the user's only reason to have no scope is being staff of a Gratis shop (PRD 2.4).
+    pub async fn is_locked_staff(user: &User) -> laravel::Result<bool> {
+        let memberships = ShopMember::query()
+            .filter(ShopMember::user_id.eq(user.id))
+            .with(ShopMember::shop)
+            .get()
+            .await?;
+        Ok(!memberships.is_empty()
+            && memberships
+                .iter()
+                .all(|m| m.role == ShopRole::Staf && !m.shop.is_pro() && !m.shop.is_suspended()))
+    }
+
+    /// Apply the session branch pick (validated against this shop's branches). Locked staff keep their branch.
+    pub async fn with_active_branch(mut self, session: &Session) -> laravel::Result<Self> {
+        if self.role == ShopRole::Staf && self.branch_id.is_some() {
+            self.active_branch_id = self.branch_id;
+            return Ok(self);
+        }
+        let picked: Option<u64> = session.get(ACTIVE_BRANCH_SESSION_KEY);
+        self.active_branch_id = match picked {
+            Some(id) if self.branches().await?.iter().any(|b| b.id == id) => Some(id),
+            _ => None,
+        };
+        Ok(self)
     }
 
     pub fn is_owner(&self) -> bool {
@@ -118,7 +151,7 @@ impl ShopScope {
         let Some(scope) = Self::resolve(user, preferred_shop_id).await? else {
             return Err(laravel::abort(403));
         };
-        Ok(scope)
+        scope.with_active_branch(session).await
     }
 
     pub async fn resolve_owner(user: &User, session: &Session) -> laravel::Result<Self> {

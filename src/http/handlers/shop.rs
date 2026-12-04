@@ -1,3 +1,4 @@
+use crate::config::janjiyan::JanjiyanConfig;
 use std::collections::HashMap;
 
 use laravel::head::{self, Head, Robots};
@@ -8,10 +9,10 @@ use laravel::validation::{ValidRequest, invalid};
 use laravel::view::View;
 use serde::Serialize;
 
-use crate::actions::{payments, wa_optins};
+use crate::actions::{payments, wa_optins, warranty};
 use crate::models::{
     Branch, DeliveryKind, GalleryPhoto, LoyaltyMilestone, LoyaltyProgram, Order, OrderItem, OrderPhoto, OrderPhotoKind,
-    OrderStatusLog, PayStatus, Plan, PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto,
+    OrderStatusLog, PayStatus, Plan, PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto, WarrantyClaim,
 };
 use crate::services::{
     qris,
@@ -409,11 +410,21 @@ struct TrackPhotoView {
 
 #[derive(Serialize)]
 struct TrackItemView {
+    id: u64,
     pair_no: i32,
     price: i32,
     condition_note: Option<String>,
     services: Vec<ItemServiceSnapshot>,
     photos: Vec<TrackPhotoView>,
+    /// Before + an after the shop marked shareable (PRD B3); otherwise no share button.
+    share: Option<SharePairView>,
+}
+
+#[derive(Serialize)]
+struct SharePairView {
+    before_url: String,
+    after_url: String,
+    service_label: String,
 }
 
 #[derive(Serialize)]
@@ -441,6 +452,48 @@ pub struct PaymentProofForm {
         max_kilobytes(5120).message("Ukuran gambar maksimal 5 MB.")
     )]
     pub proof: UploadedFile,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct WarrantyClaimForm {
+    pub item_id: Option<u64>,
+    #[validate(required.message("Tulis alasan klaim garansi (5 sampai 500 karakter)."))]
+    pub reason: String,
+    #[validate(
+        image.message("File harus berupa gambar (JPG, PNG, GIF, atau WebP)."),
+        max_kilobytes(5120).message("Ukuran gambar maksimal 5 MB.")
+    )]
+    pub photo: Option<UploadedFile>,
+}
+
+#[derive(Serialize)]
+struct TrackWarrantyView {
+    active: bool,
+    days: i32,
+    expires_label: Option<String>,
+    items: Vec<WarrantyItemOption>,
+    claims: Vec<WarrantyClaimSummary>,
+}
+
+#[derive(Serialize)]
+struct WarrantyItemOption {
+    id: u64,
+    pair_no: i32,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct WarrantyClaimSummary {
+    code: String,
+    track_token: String,
+    reason: String,
+    created_label: String,
+}
+
+/// Short review link (e.g. in the "order selesai" WA notice) -> review part of the track page.
+pub async fn review_link(Params(token): Params<String>) -> Redirect {
+    Redirect::to(format!("/t/{}#ulasan", urlencoded(&token)))
 }
 
 pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
@@ -485,26 +538,56 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
 
     let token_suffix = format!("?t={}", urlencoded(&order.track_token));
     let mut photos_by_item: HashMap<u64, Vec<TrackPhotoView>> = HashMap::new();
+    let mut share_before: HashMap<u64, String> = HashMap::new();
+    let mut share_after: HashMap<u64, String> = HashMap::new();
     for p in photos {
+        let url = format!("{}{}", uploads::image_url(&p.path), token_suffix);
+        match p.kind {
+            OrderPhotoKind::Before => {
+                share_before.entry(p.item_id).or_insert_with(|| url.clone());
+            }
+            OrderPhotoKind::After if p.share_allowed => {
+                share_after.entry(p.item_id).or_insert_with(|| url.clone());
+            }
+            OrderPhotoKind::After => {}
+        }
         let kind_label = if p.kind == OrderPhotoKind::Before {
             "Sebelum"
         } else {
             "Sesudah"
         };
-        photos_by_item.entry(p.item_id).or_default().push(TrackPhotoView {
-            kind_label,
-            url: format!("{}{}", uploads::image_url(&p.path), token_suffix),
-        });
+        photos_by_item
+            .entry(p.item_id)
+            .or_default()
+            .push(TrackPhotoView { kind_label, url });
     }
 
     let items: Vec<TrackItemView> = raw_items
         .into_iter()
-        .map(|it| TrackItemView {
-            pair_no: it.pair_no,
-            price: it.price,
-            condition_note: it.condition_note,
-            services: it.services.0,
-            photos: photos_by_item.remove(&it.id).unwrap_or_default(),
+        .map(|it| {
+            let share = match (share_before.remove(&it.id), share_after.remove(&it.id)) {
+                (Some(before_url), Some(after_url)) => Some(SharePairView {
+                    before_url,
+                    after_url,
+                    service_label: it
+                        .services
+                        .0
+                        .iter()
+                        .map(|s| s.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" + "),
+                }),
+                _ => None,
+            };
+            TrackItemView {
+                id: it.id,
+                pair_no: it.pair_no,
+                price: it.price,
+                condition_note: it.condition_note,
+                services: it.services.0,
+                photos: photos_by_item.remove(&it.id).unwrap_or_default(),
+                share,
+            }
         })
         .collect();
 
@@ -590,15 +673,71 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
             (None, false)
         };
 
+    let warranty = {
+        let completed = if order.status == OrderStatus::Selesai {
+            Some(warranty::completed_at_of(&order).await?)
+        } else {
+            None
+        };
+        let win = warranty::warranty_window(&shop, &order, completed, laravel::now().into());
+        let claims: Vec<WarrantyClaimSummary> = if win.enabled {
+            let mut out = Vec::new();
+            for claim in WarrantyClaim::query()
+                .filter(WarrantyClaim::shop_id.eq(shop.id) & WarrantyClaim::source_order_id.eq(order.id))
+                .order_by(WarrantyClaim::id.desc())
+                .get()
+                .await?
+            {
+                if let Some(w) = Order::find(claim.warranty_order_id).await? {
+                    out.push(WarrantyClaimSummary {
+                        code: w.code,
+                        track_token: w.track_token,
+                        reason: claim.reason,
+                        created_label: format_datetime_tz(claim.created_at, &shop.timezone),
+                    });
+                }
+            }
+            out
+        } else {
+            Vec::new()
+        };
+        (win.active || !claims.is_empty()).then(|| TrackWarrantyView {
+            active: win.active,
+            days: win.days,
+            expires_label: win.expires_at.map(|ts| format_datetime_tz(ts, &shop.timezone)),
+            items: items
+                .iter()
+                .map(|it| WarrantyItemOption {
+                    id: it.id,
+                    pair_no: it.pair_no,
+                    label: it
+                        .services
+                        .iter()
+                        .map(|s| s.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" + "),
+                })
+                .collect(),
+            claims,
+        })
+    };
+    let can_reorder = shop.is_pro() && order.parent_order_id.is_none();
+
     head::merge(
         Head::new()
             .title(format!("Lacak {} · {}", order.code, shop.name))
             .robots(Robots::None),
     );
 
+    let config = laravel::config();
+    let shop_link = format!("{}.{}", shop.slug, config.section::<JanjiyanConfig>().root_domain);
+
     Ok(view(
         "shop.track",
         data! {
+            warranty,
+            can_reorder,
+            shop_link,
             shop_accent_color => shop.accent_color,
             shop_name => shop.name,
             shop_logo => shop.logo,
@@ -725,4 +864,49 @@ pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
     );
 
     Ok(view("receipt.show", receipt))
+}
+
+pub async fn store_warranty(
+    Params(token): Params<String>,
+    input: ValidRequest<WarrantyClaimForm>,
+) -> laravel::Result<Redirect> {
+    let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
+        return Err(laravel::abort(404));
+    };
+    let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
+        return Err(laravel::abort(404));
+    };
+    if shop.is_suspended() || !is_valid_track_token(&token) {
+        return Err(laravel::abort(404));
+    }
+
+    let (form, _request) = input.into_parts();
+    // Per-link cap on top of the per-IP route throttle, like the Next.js limiter.
+    rate_limit::attempt(&format!("warranty-claim:{token}"), Limit::per_hour(6)).await??;
+
+    let photo_path = match &form.photo {
+        Some(file) => match uploads::save_uploaded_file(UploadKind::Order, file).await? {
+            Ok(key) => Some(key),
+            Err(err) => invalid!(photo => err.to_string()),
+        },
+        None => None,
+    };
+    let claim = warranty::ClaimInput {
+        item_id: form.item_id,
+        reason: form.reason,
+        photo_path: photo_path.clone(),
+    };
+    match warranty::submit_claim(&shop, &token, claim).await? {
+        Ok(created) => Ok(Redirect::to(format!("/t/{token}#garansi")).with(
+            "status",
+            format!(
+                "Klaim garansi terkirim (Rp0). Order garansi baru {} sudah dibuat dan pemilik toko sudah dikabari.",
+                created.code
+            ),
+        )),
+        Err(msg) => {
+            let _ = uploads::delete_image(photo_path.as_deref()).await;
+            invalid!(reason => msg)
+        }
+    }
 }

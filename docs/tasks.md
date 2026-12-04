@@ -54,12 +54,12 @@ Every PRD feature is in scope for MVP. Simplify implementation where appropriate
 
 ## Phase 5 — Pro Operations
 
-- [ ] **T5.01** Staff invitations via email + strict role authorization (staff can manage orders, statuses, payments, QR labels; denied access to revenue/profit reports, expenses, shop settings, and billing) + activity history feed. Check: staff requests to restricted routes return 403.
-- [ ] **T5.02** Per-item QR labels (58 mm thermal & A4 sticker PDF/print formats) + mobile camera QR scanner in dashboard linking straight to item status update. Check: PDF generation tests pass and scanner flow navigates to target item.
-- [ ] **T5.03** After photos per item (Free max 3 photos/order, Pro unlimited) with share-consent toggle + 9:16 before-after share card generator (Web Share API + download fallback). Check: 4th photo on Free shop rejected; 9:16 card renders cleanly.
-- [ ] **T5.04** Warranty period & claims (reason + optional photo → Rp0 linked warranty order + owner WA notice) + one-click "Cuci lagi" reorder prefilling online order form. Check: expired warranty claim rejected; reorder prefill verified.
-- [ ] **T5.05** Scheduled pickup reminders (max 2 notices after configurable days in `siap_diambil`) + automatic daily storage fee calculation reflected in order bill & `/t/{token}`. Check: time-travel tests (`app.travel(...)`) verify reminder count cap and storage fee math.
-- [ ] **T5.06** Multi-branch management (Pro): create/switch branches, branch-scoped orders/staff/expenses/quotas, combined & per-branch views. Check: Branch A orders do not leak into Branch B filter.
+- [x] **T5.01** Staff invitations via email + strict role authorization (staff can manage orders, statuses, payments, QR labels; denied access to revenue/profit reports, expenses, shop settings, and billing) + activity history feed. Check: staff requests to restricted routes return 403.
+- [x] **T5.02** Per-item QR labels (58 mm thermal & A4 sticker PDF/print formats) + mobile camera QR scanner in dashboard linking straight to item status update. Check: PDF generation tests pass and scanner flow navigates to target item.
+- [x] **T5.03** After photos per item (Free max 3 photos/order, Pro unlimited) with share-consent toggle + 9:16 before-after share card generator (Web Share API + download fallback). Check: 4th photo on Free shop rejected; 9:16 card renders cleanly.
+- [x] **T5.04** Warranty period & claims (reason + optional photo → Rp0 linked warranty order + owner WA notice) + one-click "Cuci lagi" reorder prefilling online order form. Check: expired warranty claim rejected; reorder prefill verified.
+- [x] **T5.05** Scheduled pickup reminders (max 2 notices after configurable days in `siap_diambil`) + automatic daily storage fee calculation reflected in order bill & `/t/{token}`. Check: time-travel tests (`app.travel(...)`) verify reminder count cap and storage fee math.
+- [x] **T5.06** Multi-branch management (Pro): create/switch branches, branch-scoped orders/staff/expenses/quotas, combined & per-branch views. Check: Branch A orders do not leak into Branch B filter.
 
 ## Phase 6 — CRM, Loyalty & Reports
 

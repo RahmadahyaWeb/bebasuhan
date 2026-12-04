@@ -108,6 +108,14 @@ impl Order {
             query
         }
     }
+
+    /// Lists and counts honour the dashboard branch switcher; id lookups use `for_shop` so deep links never 404.
+    pub fn for_list(scope: &ShopScope) -> laravel::db::Builder<Self> {
+        match scope.active_branch_id {
+            Some(branch_id) => Self::query().filter(Self::shop_id.eq(scope.shop_id) & Self::branch_id.eq(branch_id)),
+            None => Self::for_shop(scope),
+        }
+    }
 }
 
 pub struct OrderPolicy;

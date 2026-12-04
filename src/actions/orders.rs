@@ -7,7 +7,7 @@ use laravel::time::civil::Date;
 use crate::actions::{audit, wa_customer, wa_owner};
 use crate::models::{
     Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderSource, OrderStatusLog,
-    PickupZone, Plan, Shop, Voucher, VoucherRedemption,
+    PickupZone, Plan, Service, Shop, Voucher, VoucherRedemption,
 };
 use crate::support::format::{add_days, rupiah, today_in};
 use crate::support::order_code::{new_order_code, new_track_token};
@@ -553,28 +553,28 @@ pub async fn update_order_statuses(
     Ok(Ok(updated))
 }
 
-struct NewOrderParams {
-    source: OrderSource,
-    status: OrderStatus,
-    delivery: DeliveryKind,
-    pickup_address: Option<String>,
-    pickup_zone_id: Option<u64>,
-    pickup_zone_name: Option<String>,
-    pickup_date: Option<Date>,
-    pickup_slot: Option<String>,
-    customer_note: Option<String>,
-    subtotal: i32,
-    pickup_fee: i32,
-    discount: i32,
-    total: i32,
-    est_days: i32,
-    est_ready_date: Option<Date>,
-    voucher_id: Option<u64>,
-    voucher_code: Option<String>,
-    created_by: Option<u64>,
+pub(crate) struct NewOrderParams {
+    pub(crate) source: OrderSource,
+    pub(crate) status: OrderStatus,
+    pub(crate) delivery: DeliveryKind,
+    pub(crate) pickup_address: Option<String>,
+    pub(crate) pickup_zone_id: Option<u64>,
+    pub(crate) pickup_zone_name: Option<String>,
+    pub(crate) pickup_date: Option<Date>,
+    pub(crate) pickup_slot: Option<String>,
+    pub(crate) customer_note: Option<String>,
+    pub(crate) subtotal: i32,
+    pub(crate) pickup_fee: i32,
+    pub(crate) discount: i32,
+    pub(crate) total: i32,
+    pub(crate) est_days: i32,
+    pub(crate) est_ready_date: Option<Date>,
+    pub(crate) voucher_id: Option<u64>,
+    pub(crate) voucher_code: Option<String>,
+    pub(crate) created_by: Option<u64>,
 }
 
-async fn insert_order_with_unique_codes(
+pub(crate) async fn insert_order_with_unique_codes(
     shop: &Shop,
     branch: &Branch,
     customer: &Customer,
@@ -737,4 +737,68 @@ async fn check_voucher(
     }
 
     Ok(Ok((voucher, discount)))
+}
+
+pub struct ReorderPrefill {
+    pub source_code: String,
+    pub quantities: std::collections::HashMap<String, i32>,
+    pub delivery: DeliveryKind,
+    pub zone_id: Option<u64>,
+    pub customer_first_name: String,
+    pub skipped_services: usize,
+}
+
+/// "Cuci lagi" (PRD B4, Pro): rebuild the order form from a past order; services no longer sold are skipped.
+pub async fn reorder_prefill(shop: &Shop, track_token: &str) -> laravel::Result<Option<ReorderPrefill>> {
+    if !shop.is_pro() || !crate::support::order_code::is_valid_track_token(track_token) {
+        return Ok(None);
+    }
+    let Some(order) = Order::query()
+        .with(Order::customer)
+        .filter(Order::shop_id.eq(shop.id) & Order::track_token.eq(track_token))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let items = OrderItem::query()
+        .filter(OrderItem::shop_id.eq(shop.id) & OrderItem::order_id.eq(order.id))
+        .get()
+        .await?;
+    let active: std::collections::HashSet<u64> = Service::query()
+        .filter(Service::shop_id.eq(shop.id) & Service::active.eq(true))
+        .get()
+        .await?
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    let zones = PickupZone::active_for_shop(shop.id).get().await?;
+
+    let mut quantities = std::collections::HashMap::new();
+    let mut skipped_services = 0;
+    for svc in items.iter().flat_map(|i| i.services.0.iter()) {
+        if active.contains(&svc.service_id) {
+            let qty = quantities.entry(svc.service_id.to_string()).or_insert(0);
+            *qty = (*qty + 1).min(20);
+        } else {
+            skipped_services += 1;
+        }
+    }
+    let pickup = order.delivery == DeliveryKind::Pickup && !zones.is_empty();
+    let zone_id = order
+        .pickup_zone_id
+        .filter(|id| pickup && zones.iter().any(|z| z.id == *id));
+
+    Ok(Some(ReorderPrefill {
+        source_code: order.code.clone(),
+        quantities,
+        delivery: if pickup {
+            DeliveryKind::Pickup
+        } else {
+            DeliveryKind::AntarSendiri
+        },
+        zone_id,
+        customer_first_name: crate::support::privacy::first_name(&order.customer.name),
+        skipped_services,
+    }))
 }

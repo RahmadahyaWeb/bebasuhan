@@ -20,6 +20,14 @@
         <a href="/order/{{ order.id }}/nota" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
             Nota
         </a>
+        <a href="/order/{{ order.id }}/foto" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+            Foto sesudah
+        </a>
+        {% if dash_is_pro %}
+            <a href="/order/{{ order.id }}/label" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
+                Label QR
+            </a>
+        {% endif %}
         <a href="{{ track_url }}" target="_blank" rel="noreferrer" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
             Link lacak publik
         </a>
@@ -193,6 +201,12 @@
                     <div class="flex justify-between gap-2">
                         <dt class="text-muted-foreground">Ongkir pickup</dt>
                         <dd class="font-medium tabular-nums">{{ order.pickup_fee|rupiah }}</dd>
+                    </div>
+                {% endif %}
+                {% if order.storage_fee > 0 %}
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-muted-foreground">Biaya simpan</dt>
+                        <dd class="font-medium tabular-nums">{{ order.storage_fee|rupiah }}</dd>
                     </div>
                 {% endif %}
                 <div class="flex justify-between gap-2 border-t border-border pt-2 font-semibold">

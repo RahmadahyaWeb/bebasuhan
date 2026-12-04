@@ -10,6 +10,7 @@ use laravel::validation::invalid;
 use laravel::view::View;
 use serde::Serialize;
 
+use crate::actions::order_photos;
 use crate::actions::orders::{self, PriceAdjustment, StaffOrderInput};
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::dashboard;
@@ -25,11 +26,12 @@ use crate::support::order_status::{
     ACTIVE_STATUSES, CLOSED_STATUSES, OrderStatus, ResolvedStage, bulk_status_options, label_of, load_shop_stages,
     next_stage_for, status_options,
 };
+use crate::support::qr_label::{build_item_qr_code, parse_item_qr_payload};
 use crate::support::receipt::{ReceiptAudience, build_receipt_data};
 use crate::support::shop_rules::normalize_whatsapp;
 use crate::support::tenant::ShopScope;
 use crate::support::wa_templates::{
-    CustomerNoticeInput, build_manual_wa_link, manual_notice_event_for_order,
+    CustomerNoticeInput, ManualTemplates, build_manual_wa_link, manual_notice_event_for_order,
     summarize_order_items as wa_summarize_items,
 };
 
@@ -65,6 +67,7 @@ pub struct SingleStatusForm {
     #[validate(required.message("Pilih status tujuan."))]
     pub status: String,
     pub from: Option<String>,
+    pub code: Option<String>,
 }
 
 #[laravel::input]
@@ -134,6 +137,9 @@ pub struct OrderPhotoForm {
         max_kilobytes(5120).message("Ukuran gambar maksimal 5 MB.")
     )]
     pub photo: UploadedFile,
+    #[serde(default)]
+    pub share_allowed: bool,
+    pub from: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -165,6 +171,7 @@ struct OrderRowView {
     items_summary: String,
     subtotal: i32,
     pickup_fee: i32,
+    storage_fee: i32,
     discount: i32,
     total: i32,
     price_note: Option<String>,
@@ -216,15 +223,15 @@ struct DetailLogView {
 }
 
 async fn load_tab_counts(scope: &ShopScope) -> laravel::Result<TabCountsView> {
-    let active = Order::for_shop(scope)
+    let active = Order::for_list(scope)
         .filter(Order::status.is_in(ACTIVE_STATUSES.to_vec()))
         .count()
         .await?;
-    let waiting = Order::for_shop(scope)
+    let waiting = Order::for_list(scope)
         .filter(Order::status.eq(OrderStatus::MenungguKonfirmasi))
         .count()
         .await?;
-    let closed = Order::for_shop(scope)
+    let closed = Order::for_list(scope)
         .filter(Order::status.is_in(CLOSED_STATUSES.to_vec()))
         .count()
         .await?;
@@ -291,6 +298,7 @@ fn build_row_view(
     tz: &str,
     shop_slug: &str,
     shop_name: &str,
+    wa_templates: &ManualTemplates,
 ) -> OrderRowView {
     let is_pickup = order.delivery == DeliveryKind::Pickup;
     let (pickup_tag_label, pickup_urgent) = if !is_pickup {
@@ -358,6 +366,7 @@ fn build_row_view(
             est_ready_date: order.est_ready_date,
             include_stop_footer: false,
         },
+        wa_templates,
     );
 
     let pay_status_str = match order.pay_status {
@@ -388,6 +397,7 @@ fn build_row_view(
         items_summary: summarize_items(&items),
         subtotal: order.subtotal,
         pickup_fee: order.pickup_fee,
+        storage_fee: order.storage_fee,
         discount: order.discount,
         total: order.total,
         price_note: order.price_note.clone(),
@@ -418,6 +428,7 @@ pub async fn index(
 ) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title("Order aktif").robots(Robots::None));
 
@@ -431,7 +442,7 @@ pub async fn index(
         .and_then(OrderStatus::parse)
         .filter(|s| ACTIVE_STATUSES.contains(s));
 
-    let mut query = Order::for_shop(&scope)
+    let mut query = Order::for_list(&scope)
         .with(Order::customer)
         .with(Order::items)
         .filter(Order::status.is_in(ACTIVE_STATUSES.to_vec()))
@@ -461,6 +472,7 @@ pub async fn index(
                 &scope.shop.timezone,
                 &scope.shop.slug,
                 &scope.shop.name,
+                &wa_templates,
             )
         })
         .filter(|row| {
@@ -509,6 +521,7 @@ pub async fn index(
 pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     dashboard::share_chrome(&request, &user, &scope, "incoming").await?;
     head::merge(Head::new().title("Order masuk").robots(Robots::None));
 
@@ -516,7 +529,7 @@ pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request
     let tabs = load_tab_counts(&scope).await?;
     let today = today_in(&scope.shop.timezone);
 
-    let raw_orders = Order::for_shop(&scope)
+    let raw_orders = Order::for_list(&scope)
         .with(Order::customer)
         .with(Order::items)
         .filter(Order::status.eq(OrderStatus::MenungguKonfirmasi))
@@ -536,6 +549,7 @@ pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request
                 &scope.shop.timezone,
                 &scope.shop.slug,
                 &scope.shop.name,
+                &wa_templates,
             )
         })
         .collect();
@@ -553,6 +567,7 @@ pub async fn incoming(Authenticated(user): Authenticated<User>, request: Request
 pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     dashboard::share_chrome(&request, &user, &scope, "orders").await?;
     head::merge(Head::new().title("Order selesai").robots(Robots::None));
 
@@ -560,7 +575,7 @@ pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) 
     let tabs = load_tab_counts(&scope).await?;
     let today = today_in(&scope.shop.timezone);
 
-    let raw_orders = Order::for_shop(&scope)
+    let raw_orders = Order::for_list(&scope)
         .with(Order::customer)
         .with(Order::items)
         .filter(Order::status.is_in(CLOSED_STATUSES.to_vec()))
@@ -580,6 +595,7 @@ pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) 
                 &scope.shop.timezone,
                 &scope.shop.slug,
                 &scope.shop.name,
+                &wa_templates,
             )
         })
         .collect();
@@ -666,6 +682,32 @@ pub async fn update_status(
         invalid!(status => "Status tujuan tidak valid.");
     };
 
+    // Scan returns only to its own canonical code, never to an arbitrary path.
+    if form.from.as_deref() == Some("scan") {
+        let code = form
+            .code
+            .as_deref()
+            .and_then(parse_item_qr_payload)
+            .map(|p| {
+                p.pair_no
+                    .map_or(p.order_code.clone(), |n| build_item_qr_code(&p.order_code, n))
+            })
+            .unwrap_or_else(|| order.code.clone());
+        let back = Redirect::to(format!("/scan?code={code}"));
+        return match orders::update_order_statuses(&scope, &[order.id], to_status).await? {
+            Ok(0) => Ok(back.with("status", "Status order tidak berubah.")),
+            Ok(_) => Ok(back.with(
+                "status",
+                format!(
+                    "Status {} dipindahkan ke {}.",
+                    order.code,
+                    label_of(&load_shop_stages(scope.shop_id).await?, to_status)
+                ),
+            )),
+            Err(msg) => Ok(back.with("error", msg)),
+        };
+    }
+
     match orders::update_order_statuses(&scope, &[order.id], to_status).await? {
         Ok(0) => {
             if form.from.as_deref() == Some("detail") {
@@ -748,7 +790,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let scope = ShopScope::resolve_active(&user, &session).await?;
 
-    let branch = if let Some(bid) = scope.effective_branch_id(None) {
+    let branch = if let Some(bid) = scope.active_branch_id {
         scope.find_branch_or_fail(bid).await?
     } else {
         let Some(first) = Branch::for_shop(&scope).order_by(Branch::id.asc()).first().await? else {
@@ -924,6 +966,7 @@ pub async fn show(
 ) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     let order = Order::for_shop(&scope)
         .with(Order::customer)
         .with(Order::branch)
@@ -1013,6 +1056,7 @@ pub async fn show(
         &scope.shop.timezone,
         &scope.shop.slug,
         &scope.shop.name,
+        &wa_templates,
     );
 
     Ok(view(
@@ -1060,6 +1104,22 @@ pub async fn store_photo(
         Err(err) => invalid!(photo => err.to_string()),
     };
 
+    if kind == OrderPhotoKind::After {
+        let back = if form.from.as_deref() == Some("foto") {
+            Redirect::to(format!("/order/{}/foto", order.id))
+        } else {
+            redirect!(show, id = order.id)
+        };
+        return match order_photos::add_after_photo(&scope, order.id, item.id, key.clone(), form.share_allowed).await? {
+            Ok(_) => Ok(back.with("status", "Foto sesudah diunggah.")),
+            Err(msg) => {
+                let _ = uploads::delete_image(Some(&key)).await;
+                invalid!(photo => msg)
+            }
+        };
+    }
+
+    // Before photos stay one per pair: a new upload replaces the old one.
     if let Some(mut existing) = OrderPhoto::query()
         .filter(
             OrderPhoto::shop_id.eq(scope.shop_id)

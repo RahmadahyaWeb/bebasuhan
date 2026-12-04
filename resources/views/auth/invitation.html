@@ -1,0 +1,61 @@
+{% extends "layouts.auth" %}
+{% from "components.button" import button, link_button %}
+
+{% block heading %}
+{%- if state == "not_found" -%}Undangan tidak ditemukan
+{%- elif state == "accepted" -%}Undangan sudah digunakan
+{%- elif state == "expired" -%}Undangan kedaluwarsa
+{%- else -%}Bergabung ke {{ shop_name }}
+{%- endif -%}
+{% endblock %}
+
+{% block subheading %}
+<p class="type-body text-muted-foreground">
+    {%- if state == "not_found" -%}Link undangan mungkin salah atau sudah dibatalkan oleh owner toko.
+    {%- elif state == "accepted" -%}Kamu sudah bergabung di {{ shop_name }}.
+    {%- elif state == "expired" -%}Undangan untuk {{ email }} sudah melewati batas 7 hari. Minta owner {{ shop_name }} mengirim undangan baru.
+    {%- elif inviter_name -%}{{ inviter_name }} mengundang kamu sebagai staf{% if branch_name %} cabang {{ branch_name }}{% endif %}.
+    {%- else -%}Kamu diundang sebagai staf{% if branch_name %} cabang {{ branch_name }}{% endif %}.
+    {%- endif -%}
+</p>
+{% endblock %}
+
+{% block content %}
+{% if state == "not_found" %}
+    {% call link_button(href="/masuk", size="touch", attrs={"class": "w-full"}) %}Ke halaman masuk{% endcall %}
+{% elif state == "accepted" %}
+    {% call link_button(href="/", size="touch", attrs={"class": "w-full"}) %}Buka dashboard{% endcall %}
+{% elif state == "expired" %}
+    {% call link_button(href="/masuk", variant="outline", size="touch", attrs={"class": "w-full"}) %}Kembali ke halaman masuk{% endcall %}
+{% else %}
+<div class="grid gap-4">
+    <div class="rounded-2xl border border-border bg-muted/40 p-4 text-sm">
+        <p class="text-muted-foreground">Email undangan</p>
+        <p class="mt-0.5 font-semibold break-all select-text">{{ email }}</p>
+        <p class="mt-2 text-muted-foreground">Peran: <span class="font-medium text-foreground">Staf</span>{% if branch_name %} · Cabang {{ branch_name }}{% endif %}</p>
+    </div>
+
+    {% if not signed_in %}
+        <div class="grid gap-3">
+            {% call link_button(href="/daftar", size="touch", attrs={"class": "w-full"}) %}Daftar akun baru{% endcall %}
+            {% call link_button(href="/masuk", variant="outline", size="touch", attrs={"class": "w-full"}) %}Sudah punya akun? Masuk{% endcall %}
+        </div>
+    {% elif not email_matches %}
+        <div class="grid gap-3">
+            <p class="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                Kamu sedang masuk sebagai <strong class="break-all">{{ current_email }}</strong>, sedangkan undangan ini khusus untuk <strong class="break-all">{{ email }}</strong>. Keluar dulu lalu masuk dengan email yang diundang.
+            </p>
+            <form method="POST" action="/keluar">
+                {{ csrf_field() }}
+                {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full"}) %}Keluar dari akun ini{% endcall %}
+            </form>
+        </div>
+    {% else %}
+        <form method="POST" action="/undangan/{{ token }}">
+            {{ csrf_field() }}
+            {% call button(size="touch", type="submit", attrs={"class": "w-full"}) %}Terima undangan sebagai staf{% endcall %}
+        </form>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -12,7 +12,7 @@ use crate::services::uploads;
 use crate::support::format::{format_datetime_tz, rupiah};
 use crate::support::order_status::{label_of, load_shop_stages};
 use crate::support::tenant::ShopScope;
-use crate::support::wa_templates::{CustomerNoticeEvent, CustomerNoticeInput, build_manual_wa_link};
+use crate::support::wa_templates::{CustomerNoticeEvent, CustomerNoticeInput, ManualTemplates, build_manual_wa_link};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -75,6 +75,7 @@ fn build_paid_wa_href(
     items_summary: &str,
     total: i32,
     est_ready_date: Option<laravel::time::civil::Date>,
+    wa_templates: &ManualTemplates,
 ) -> String {
     build_manual_wa_link(
         customer_phone,
@@ -91,12 +92,14 @@ fn build_paid_wa_href(
             est_ready_date,
             include_stop_footer: false,
         },
+        wa_templates,
     )
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     dashboard::share_chrome(&request, &user, &scope, "payments").await?;
     head::merge(Head::new().title("Konfirmasi bayar").robots(Robots::None));
 
@@ -117,6 +120,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 &row.items_summary,
                 row.total,
                 row.est_ready_date,
+                &wa_templates,
             );
             PendingPaymentView {
                 order_id: row.order_id,
@@ -149,6 +153,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 &row.items_summary,
                 row.total,
                 row.est_ready_date,
+                &wa_templates,
             );
             UnpaidOrderView {
                 order_id: row.order_id,

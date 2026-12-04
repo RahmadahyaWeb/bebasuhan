@@ -20,6 +20,7 @@ use crate::support::shop_rules::normalize_whatsapp;
 #[laravel::query]
 pub struct OrderPageQuery {
     pub layanan: Option<u64>,
+    pub ulang: Option<String>,
 }
 
 #[laravel::input]
@@ -130,6 +131,26 @@ pub async fn create_form(Query(query): Query<OrderPageQuery>) -> laravel::Result
         )
     });
 
+    let prefill = match query.ulang.as_deref() {
+        Some(token) => crate::actions::orders::reorder_prefill(&shop, token).await?,
+        None => None,
+    };
+    let reorder_banner = prefill.as_ref().map(|p| {
+        let mut text = format!(
+            "Diisi dari order {}. Periksa pilihan layanan lalu lengkapi nomor WA{} sebelum kirim.",
+            p.source_code,
+            if p.delivery == DeliveryKind::Pickup {
+                " dan alamat penjemputan"
+            } else {
+                ""
+            }
+        );
+        if p.skipped_services > 0 {
+            text.push_str(&format!(" ({} layanan lama sudah tidak tersedia.)", p.skipped_services));
+        }
+        text
+    });
+
     head::merge(Head::new().title(format!("Pesan · {}", shop.name)));
 
     Ok(view(
@@ -146,6 +167,11 @@ pub async fn create_form(Query(query): Query<OrderPageQuery>) -> laravel::Result
             min_date,
             max_date,
             initial_service_id,
+            reorder_banner,
+            prefill_qty => prefill.as_ref().map(|p| p.quantities.clone()).unwrap_or_default(),
+            prefill_delivery => prefill.as_ref().map_or("antar_sendiri", |p| if p.delivery == DeliveryKind::Pickup { "pickup" } else { "antar_sendiri" }),
+            prefill_zone => prefill.as_ref().and_then(|p| p.zone_id).map(|id| id.to_string()).unwrap_or_default(),
+            prefill_name => prefill.as_ref().map(|p| p.customer_first_name.clone()).unwrap_or_default(),
             slots,
             max_qty => MAX_QTY_PER_SERVICE,
         },

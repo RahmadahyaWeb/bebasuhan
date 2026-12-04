@@ -1,0 +1,87 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+{% from "components.badge" import status_badge %}
+
+{% block content %}
+{% call page_header("Foto " ~ code, customer_name ~ " · " ~ (items|length) ~ " pasang. Unggah foto sesudah dan atur izin bagikan ke link lacak pelanggan.", "/order/" ~ order_id, "Kembali ke order") %}
+    {{ status_badge(status_label, status_tone) }}
+{% endcall %}
+
+<ul class="grid gap-4">
+    {% for item in items %}
+    <li id="pasang-{{ item.pair_no }}" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="min-w-0 font-heading text-lg font-semibold">Pasang {{ item.pair_no }}: {{ item.services_text }}</h2>
+            <span class="text-sm text-muted-foreground tabular-nums">{{ item.before|length }} sebelum · {{ item.after|length }} sesudah</span>
+        </div>
+        {% if item.condition_note %}<p class="mt-1 text-sm text-muted-foreground">Kondisi: {{ item.condition_note }}</p>{% endif %}
+
+        {% if item.before %}
+            <div class="mt-3">
+                <p class="text-xs font-medium text-muted-foreground">Foto sebelum</p>
+                <div class="mt-1.5 flex flex-wrap gap-2">
+                    {% for p in item.before %}
+                        <img src="{{ p.url }}" alt="Foto sebelum pasang {{ item.pair_no }}" width="80" height="80" loading="lazy" class="size-20 rounded-lg border border-border bg-muted object-cover">
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="mt-4 border-t border-border pt-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-sm font-semibold">Foto sesudah (Pasang {{ item.pair_no }})</h3>
+                {% if not is_pro %}<span class="text-xs text-muted-foreground tabular-nums">{{ after_count }} dari {{ free_limit }} foto di order ini (Gratis)</span>{% endif %}
+            </div>
+
+            {% if item.after %}
+                <ul class="mt-3 grid gap-3">
+                    {% for photo in item.after %}
+                    <li class="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:flex-row sm:items-center">
+                        <img src="{{ photo.url }}" alt="Foto sesudah pasang {{ item.pair_no }}" width="80" height="80" loading="lazy" class="size-20 shrink-0 rounded-lg border border-border bg-muted object-cover">
+                        <form method="POST" action="/order/{{ order_id }}/foto/{{ photo.id }}/bagikan" class="min-w-0 flex-1">
+                            {{ csrf_field() }}
+                            <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                                <input type="checkbox" name="share_allowed" value="on" data-autosubmit-check {{ 'checked' if photo.share_allowed }} class="size-5 accent-primary">
+                                <span class="font-medium">Izinkan pelanggan bagikan hasil</span>
+                            </label>
+                            <p class="text-xs text-muted-foreground">
+                                {{ "Tombol bagikan before-after aktif di link lacak pelanggan." if photo.share_allowed else "Foto tetap tampil di link lacak, tapi tidak bisa dibagikan sebagai kartu 9:16." }}
+                            </p>
+                            <noscript><button type="submit" class="mt-2 h-10 rounded-full border border-border px-4 text-sm">Simpan izin</button></noscript>
+                        </form>
+                        <form method="POST" action="/order/{{ order_id }}/foto/{{ photo.id }}/hapus" data-confirm="Hapus foto sesudah? Foto ini akan dihapus permanen dari order dan link lacak pelanggan." class="shrink-0">
+                            {{ csrf_field() }}
+                            <button type="submit" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium text-destructive hover:bg-muted">Hapus</button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="mt-1.5 text-sm text-muted-foreground">Belum ada foto sesudah. Unggah foto hasil cuci agar pelanggan bisa melihatnya di link lacak.</p>
+            {% endif %}
+
+            {% if reached_cap %}
+                <p class="mt-3 rounded-xl bg-muted px-3.5 py-2.5 text-sm text-muted-foreground">Batas paket Gratis ({{ free_limit }} foto sesudah per order) sudah tercapai. Hapus salah satu foto atau upgrade ke Pro untuk foto tanpa batas.</p>
+            {% else %}
+                <form method="POST" action="/order/{{ order_id }}/foto" enctype="multipart/form-data" class="mt-3 grid gap-3 rounded-xl border border-dashed border-border p-3.5">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <input type="hidden" name="kind" value="after">
+                    <input type="hidden" name="from" value="foto">
+                    <label for="after-photo-{{ item.id }}" class="text-sm font-medium">Pilih / ambil foto</label>
+                    <input id="after-photo-{{ item.id }}" type="file" name="photo" accept="image/*" capture="environment" required class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                    <p class="text-xs text-muted-foreground">JPG, PNG, atau WebP, maks 5 MB</p>
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                        <input type="checkbox" name="share_allowed" value="on" class="size-5 accent-primary">
+                        <span class="font-medium">Izinkan pelanggan bagikan foto before-after ini</span>
+                    </label>
+                    <div>
+                        <button type="submit" class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">Unggah foto sesudah</button>
+                    </div>
+                </form>
+            {% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% endblock %}

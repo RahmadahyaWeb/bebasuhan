@@ -282,10 +282,43 @@
                                 {% endfor %}
                             </div>
                         {% endif %}
+                        {% if item.share %}
+                            <button
+                                type="button"
+                                data-share-card
+                                data-before="{{ item.share.before_url }}"
+                                data-after="{{ item.share.after_url }}"
+                                data-service="{{ item.share.service_label }}"
+                                data-filename="hasil-{{ order_code|lower }}-pasang-{{ item.pair_no }}.png"
+                                class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.97]"
+                            >
+                                Bagikan hasil
+                            </button>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>
         </section>
+
+        <dialog data-share-dialog data-shop-name="{{ shop_name }}" data-shop-link="{{ shop_link }}" data-accent="{{ shop_accent_color }}" aria-labelledby="share-title" class="m-auto w-[min(24rem,calc(100vw-2rem))] max-h-[90dvh] rounded-3xl border border-border bg-background p-5 text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.14)] backdrop:bg-foreground/35">
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 id="share-title" class="font-heading text-lg font-semibold">Bagikan before-after (9:16)</h2>
+                    <p class="text-[13px] leading-4 text-muted-foreground">Ukuran 1080×1920 untuk IG Story &amp; WA</p>
+                </div>
+                <button type="button" data-share-close aria-label="Tutup pratinjau bagikan" class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted">✕</button>
+            </div>
+            <div class="mt-4">
+                <p data-share-loading class="mx-auto flex aspect-[9/16] max-h-[52dvh] items-center justify-center rounded-2xl border border-border bg-muted text-sm text-muted-foreground">Menyusun gambar 9:16...</p>
+                <p data-share-error role="alert" hidden class="rounded-xl bg-destructive/10 px-3.5 py-3 text-sm text-destructive"></p>
+                <img data-share-preview hidden alt="Kartu before-after {{ shop_name }}" class="mx-auto aspect-[9/16] max-h-[52dvh] w-auto rounded-2xl border border-border object-contain">
+                <p data-share-notice role="status" hidden class="mt-3 rounded-xl bg-muted px-3.5 py-2.5 text-center text-sm"></p>
+            </div>
+            <div class="mt-4 grid gap-2">
+                <button type="button" data-share-now disabled class="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-brand-foreground disabled:opacity-50">Bagikan sekarang</button>
+                <button type="button" data-share-download hidden class="inline-flex h-11 w-full items-center justify-center rounded-full border border-border px-5 text-sm font-medium hover:bg-muted">Unduh PNG (1080×1920)</button>
+            </div>
+        </dialog>
 
         <section aria-labelledby="nota-heading">
             <div class="flex items-center justify-between gap-3">
@@ -338,6 +371,72 @@
                 </div>
             </dl>
         </section>
+
+        {% if warranty %}
+            <section id="garansi" aria-labelledby="warranty-heading" class="rounded-2xl border border-border bg-card p-5">
+                <h2 id="warranty-heading" class="font-heading text-lg leading-6 font-semibold">Garansi cuci ({{ warranty.days }} hari)</h2>
+                <p class="mt-0.5 text-sm leading-5 text-muted-foreground">
+                    {%- if warranty.active and warranty.expires_label %}Berlaku sampai {{ warranty.expires_label }}. Jika ada bagian yang belum bersih, ajukan klaim garansi Rp0.{% else %}Riwayat klaim garansi untuk order ini.{% endif -%}
+                </p>
+
+                {% if warranty.claims %}
+                    <ul class="mt-4 grid gap-2">
+                        {% for claim in warranty.claims %}
+                            <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-3 text-sm">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-semibold tabular-nums">Order garansi {{ claim.code }}</p>
+                                    <p class="mt-0.5 break-words text-muted-foreground">{{ claim.reason }}</p>
+                                    <p class="mt-0.5 text-xs text-muted-foreground tabular-nums">{{ claim.created_label }}</p>
+                                </div>
+                                <a href="/t/{{ claim.track_token }}" class="inline-flex h-11 shrink-0 items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted">Lacak</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if warranty.active %}
+                    <details class="group mt-4" {{ 'open' if error('reason') or error('photo') }}>
+                        <summary class="inline-flex h-11 w-full cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background px-5 text-sm font-medium hover:bg-muted group-open:hidden">Klaim garansi</summary>
+                        <form method="POST" action="/t/{{ track_token }}/garansi" enctype="multipart/form-data" class="grid gap-4 border-t border-border pt-4">
+                            {{ csrf_field() }}
+                            {% if warranty.items|length > 1 %}
+                                <div class="grid gap-1.5">
+                                    <label for="warranty-item" class="text-sm font-medium">Sepatu yang diklaim</label>
+                                    <select id="warranty-item" name="item_id" class="h-11 w-full rounded-xl border border-input bg-background px-3 text-base">
+                                        <option value="">Semua pasang di order ini</option>
+                                        {% for it in warranty.items %}<option value="{{ it.id }}">Pasang {{ it.pair_no }}: {{ it.label }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                            {% elif warranty.items|length == 1 %}
+                                <input type="hidden" name="item_id" value="{{ warranty.items[0].id }}">
+                            {% endif %}
+                            <div class="grid gap-1.5">
+                                <label for="warranty-reason" class="text-sm font-medium">Alasan klaim garansi</label>
+                                <textarea id="warranty-reason" name="reason" required minlength="5" maxlength="500" placeholder="Jelaskan bagian sepatu yang masih kurang bersih atau perlu diperbaiki" {% if error('reason') %}aria-invalid="true" aria-describedby="warranty-reason-error"{% endif %} class="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base">{{ old('reason', '') }}</textarea>
+                                <p class="text-xs text-muted-foreground">Minimal 5 karakter.</p>
+                                {% if error('reason') %}<p id="warranty-reason-error" class="text-sm font-medium text-destructive">{{ error('reason') }}</p>{% endif %}
+                            </div>
+                            <div class="grid gap-1.5">
+                                <label for="warranty-photo" class="text-sm font-medium">Foto kondisi (opsional)</label>
+                                <input id="warranty-photo" type="file" name="photo" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                                {% if error('photo') %}<p class="text-sm font-medium text-destructive">{{ error('photo') }}</p>{% endif %}
+                            </div>
+                            <button type="submit" class="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-brand-foreground hover:bg-brand/90">Kirim klaim garansi</button>
+                        </form>
+                    </details>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if can_reorder %}
+            <section aria-labelledby="reorder-heading" class="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                    <h2 id="reorder-heading" class="font-heading text-lg leading-6 font-semibold">Mau cuci sepatu lagi?</h2>
+                    <p class="mt-0.5 text-sm leading-5 text-muted-foreground">Layanan dan cara kirim dari order {{ order_code }} langsung terisi di form order.</p>
+                </div>
+                <a href="/pesan?ulang={{ track_token }}" class="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-brand-foreground transition-transform duration-150 ease-out hover:bg-brand/90 active:scale-[0.97]">Cuci lagi</a>
+            </section>
+        {% endif %}
 
         {% if shop_is_free %}
             <footer class="pt-4 text-center">

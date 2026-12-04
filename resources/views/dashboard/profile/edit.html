@@ -80,6 +80,21 @@
         </div>
     </div>
 
+    {% if dash_is_pro %}
+        <div class="space-y-4 border-t border-border pt-4">
+            <div>
+                <h2 class="font-heading text-lg font-semibold">Garansi, pengingat ambil &amp; biaya simpan</h2>
+                <p class="type-body-sm text-muted-foreground">Fitur Pro. Kosongkan untuk menonaktifkan.</p>
+            </div>
+            {{ field(name="warranty_days", label="Masa garansi (hari)", type="number", value=(shop.warranty_days|string), description="0 = nonaktif. Maksimal 90 hari setelah order selesai.", attrs={"min": "0", "max": "90", "inputmode": "numeric"}) }}
+            <div class="grid gap-4 sm:grid-cols-3">
+                {{ field(name="pickup_reminder_days", label="Pengingat ambil setiap (hari)", type="number", value=(shop.pickup_reminder_days|string if shop.pickup_reminder_days else ""), description="WA otomatis, maksimal 2 kali.", attrs={"min": "1", "max": "60", "inputmode": "numeric"}) }}
+                {{ field(name="storage_fee_start_days", label="Mulai biaya simpan (hari ke-)", type="number", value=(shop.storage_fee_start_days|string if shop.storage_fee_start_days else ""), attrs={"min": "1", "max": "90", "inputmode": "numeric"}) }}
+                {{ field(name="storage_fee_per_day", label="Biaya simpan per hari (Rp)", type="number", value=(shop.storage_fee_per_day|string), attrs={"min": "0", "max": "500000", "inputmode": "numeric"}) }}
+            </div>
+        </div>
+    {% endif %}
+
     <div class="pt-2">
         {% call button(variant="primary", size="touch", type="submit") %}Simpan profil{% endcall %}
     </div>

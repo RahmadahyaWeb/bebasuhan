@@ -1,0 +1,69 @@
+{% extends "layouts.app" %}
+
+{% block theme_color %}#ffffff{% endblock %}
+
+{% block body %}
+<div data-label-view data-format="thermal58" class="min-h-svh bg-background px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] print:min-h-0 print:p-0">
+    <header class="mx-auto max-w-4xl pb-5 print:hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="/order/{{ order_id }}" class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors duration-150 hover:text-foreground">
+                ← Kembali ke order
+            </a>
+            <div class="flex flex-wrap gap-2">
+                <a data-label-pdf href="/order/{{ order_id }}/label.pdf?format=thermal58" target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-medium hover:bg-muted">
+                    Unduh PDF
+                </a>
+                <button type="button" data-print-receipt class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                    Cetak label ({{ labels|length }})
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h1 class="font-heading text-2xl leading-8 font-semibold tracking-tight">Label QR {{ order_code }}</h1>
+                <p class="mt-1 text-sm text-muted-foreground">Pilih ukuran kertas sebelum mencetak. Tempel satu label di tiap pasang sepatu.</p>
+            </div>
+            <div role="tablist" aria-label="Format kertas label" class="inline-flex self-start rounded-full border border-border bg-muted p-1">
+                <button type="button" role="tab" aria-selected="true" data-label-format="thermal58" class="min-h-11 rounded-full px-4 text-sm font-medium select-none aria-selected:bg-foreground aria-selected:text-background">Thermal 58 mm</button>
+                <button type="button" role="tab" aria-selected="false" data-label-format="a4" class="min-h-11 rounded-full px-4 text-sm font-medium text-muted-foreground select-none aria-selected:bg-foreground aria-selected:text-background">Stiker A4</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-4xl print:max-w-none">
+        <div data-label-pane="thermal58" class="mx-auto flex max-w-[240px] flex-col gap-4 print:mx-0 print:max-w-none print:gap-0">
+            {% for label in labels %}
+                <article class="break-inside-avoid rounded-2xl border border-dashed border-border bg-card p-3.5 text-center print:break-after-page print:rounded-none print:border-0 print:p-1">
+                    <div class="flex items-baseline justify-between gap-2 border-b border-dashed border-border pb-1.5 text-left">
+                        <span class="font-heading text-base leading-5 font-semibold tracking-wide tabular-nums">{{ label.order_code }}</span>
+                        <span class="rounded-full bg-foreground px-2 py-0.5 text-xs font-semibold text-background tabular-nums print:border print:border-black print:bg-white print:text-black">{{ label.pair_no }}/{{ label.total_pairs }}</span>
+                    </div>
+                    <div class="mt-2.5 flex justify-center [&_svg]:size-[136px]" role="img" aria-label="QR {{ label.item_code }}">{{ qr_svgs[loop.index0]|safe }}</div>
+                    <p class="mt-2 text-sm leading-5 font-semibold">{{ label.customer_first_name }}</p>
+                    <p class="mt-0.5 text-xs leading-4 text-muted-foreground">{{ label.services_text }}</p>
+                    {% if label.condition_note %}<p class="mt-0.5 truncate text-[11px] text-muted-foreground">{{ label.condition_note }}</p>{% endif %}
+                    <p class="mt-1.5 border-t border-dashed border-border pt-1 text-[11px] font-medium text-muted-foreground tabular-nums">{{ label.item_code }} · {{ shop_name }}</p>
+                </article>
+            {% endfor %}
+        </div>
+
+        <div data-label-pane="a4" hidden class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:gap-2">
+            {% for label in labels %}
+                <article class="flex break-inside-avoid items-center gap-3 rounded-2xl border border-dashed border-border bg-card p-3.5 print:rounded-lg print:border-solid print:border-black/40 print:p-2.5">
+                    <div class="shrink-0 [&_svg]:size-[92px]" role="img" aria-label="QR {{ label.item_code }}">{{ qr_svgs[loop.index0]|safe }}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="truncate font-heading text-base leading-5 font-semibold tracking-wide tabular-nums">{{ label.order_code }}</p>
+                            <span class="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-xs font-semibold text-background tabular-nums print:border print:border-black print:bg-white print:text-black">{{ label.pair_no }}/{{ label.total_pairs }}</span>
+                        </div>
+                        <p class="mt-1 truncate text-sm font-semibold">{{ label.customer_first_name }}</p>
+                        <p class="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground">{{ label.services_text }}</p>
+                        <p class="mt-1.5 truncate text-[11px] text-muted-foreground tabular-nums">{{ label.item_code }} · {{ shop_name }}</p>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </main>
+</div>
+{% endblock %}

@@ -461,6 +461,7 @@ async fn free_shop_dashboard_uses_manual_wa_me_buttons_without_stop_footer(app: 
             est_ready_date: order.est_ready_date,
             include_stop_footer: true,
         },
+        &Default::default(),
     );
     assert!(link.starts_with("https://wa.me/6281234567333?text="));
     assert!(!link.contains("STOP"));

@@ -1,7 +1,12 @@
+pub mod activity;
 pub mod audit;
+pub mod branches;
 pub mod dashboard;
+pub mod order_photos;
 pub mod orders;
 pub mod payments;
+pub mod pickup_reminders;
+pub mod staff;
 pub mod wa;
 pub mod wa_bot;
 pub mod wa_customer;
@@ -9,4 +14,5 @@ pub mod wa_failover;
 pub mod wa_optins;
 pub mod wa_owner;
 pub mod wa_webhook;
+pub mod warranty;
 pub mod wizard;

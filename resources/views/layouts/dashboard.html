@@ -3,6 +3,27 @@
 {% from "components.banner" import flash_banner, error_summary %}
 
 {% block body %}
+{% macro branch_switcher(id) %}
+    {% if dash_branch_locked %}
+        <p class="flex min-h-10 items-center gap-2 rounded-full border border-border px-3.5 text-sm">
+            <span class="text-muted-foreground">Cabang</span>
+            <span class="truncate font-medium">{{ dash_active_branch_name }}</span>
+        </p>
+    {% elif dash_branches|length > 1 %}
+        <form method="POST" action="/cabang/aktif">
+            {{ csrf_field() }}
+            <label for="{{ id }}" class="sr-only">Cabang aktif</label>
+            <select id="{{ id }}" name="branch_id" data-autosubmit class="h-11 w-full rounded-full border border-border bg-background px-3.5 text-sm font-medium">
+                <option value="">Semua cabang ({{ dash_branches|length }})</option>
+                {% for b in dash_branches %}
+                    <option value="{{ b.id }}" {{ 'selected' if dash_active_branch_id == b.id }}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit" class="mt-2 h-10 rounded-full border border-border px-4 text-sm">Ganti cabang</button></noscript>
+        </form>
+    {% endif %}
+{% endmacro %}
+
 <div class="min-h-dvh bg-background lg:flex">
     <aside class="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-border lg:bg-background lg:p-4">
         <div class="space-y-5 overflow-y-auto overscroll-contain pr-0.5">
@@ -27,6 +48,8 @@
                     + Input order
                 {% endcall %}
             </div>
+
+            {{ branch_switcher("branch-switcher-side") }}
 
             <nav aria-label="Navigasi dashboard" class="space-y-5">
                 <div class="space-y-1">
@@ -58,6 +81,14 @@
                             </span>
                         {% endif %}
                     </a>
+                    {% if dash_is_pro %}
+                    <a href="/garansi" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'warranty' else 'text-foreground hover:bg-muted' }}">
+                        <span>Garansi</span>
+                    </a>
+                    <a href="/scan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'scan' else 'text-foreground hover:bg-muted' }}">
+                        <span>Scan label</span>
+                    </a>
+                    {% endif %}
                 </div>
 
                 {% if dash_is_owner %}
@@ -81,10 +112,27 @@
                         <a href="/tahap" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'stages' else 'text-foreground hover:bg-muted' }}">
                             Tahap status
                         </a>
+                        <a href="/cabang" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'branches' else 'text-foreground hover:bg-muted' }}">
+                            <span>Cabang</span>
+                        </a>
+                        <a href="/staf" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'staff' else 'text-foreground hover:bg-muted' }}">
+                            <span>Staf</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
+                        <a href="/template-wa" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'wa_templates' else 'text-foreground hover:bg-muted' }}">
+                            <span>Template WA</span>
+                        </a>
+                        <a href="/riwayat" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'activity' else 'text-foreground hover:bg-muted' }}">
+                            <span>Riwayat</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
                     </div>
 
                     <div class="space-y-1">
                         <p class="px-3 type-label text-muted-foreground">Pengaturan</p>
+                        <a href="/pengaturan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'settings' else 'text-foreground hover:bg-muted' }}">
+                            <span>Semua pengaturan</span>
+                        </a>
                         <a href="/mulai/jam" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted">
                             <span>Jam buka</span>
                             <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.hours else 'font-medium text-foreground' }}">
@@ -202,6 +250,8 @@
             </button>
         </div>
 
+        {{ branch_switcher("branch-switcher-sheet") }}
+
         <div class="space-y-2">
             <p class="type-label text-muted-foreground">Operasional</p>
             <div class="grid grid-cols-2 gap-2">
@@ -217,6 +267,10 @@
                         <span class="rounded-full bg-foreground px-2 py-0.5 text-[12px] font-semibold text-background tabular-nums">{{ dash_counts.pending_payments }}</span>
                     {% endif %}
                 </a>
+                {% if dash_is_pro %}
+                    <a href="/garansi" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Garansi</a>
+                    <a href="/scan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Scan label</a>
+                {% endif %}
             </div>
         </div>
 
@@ -230,12 +284,17 @@
                     <a href="/foto-toko" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Foto toko</a>
                     <a href="/zona" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Zona pickup</a>
                     <a href="/tahap" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Tahap status</a>
+                    <a href="/cabang" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Cabang</a>
+                    <a href="/staf" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Staf</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+                    <a href="/template-wa" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Template WA</a>
+                    <a href="/riwayat" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Riwayat</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
                 </div>
             </div>
 
             <div class="space-y-2">
                 <p class="type-label text-muted-foreground">Pengaturan</p>
                 <div class="grid grid-cols-2 gap-2">
+                    <a href="/pengaturan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted col-span-2">Semua pengaturan</a>
                     <a href="/mulai/jam" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
                         <span>Jam buka</span>
                         <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.hours else 'font-semibold text-foreground' }}">{{ "Sudah" if dash_setup.hours else "Belum" }}</span>

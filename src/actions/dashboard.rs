@@ -62,11 +62,11 @@ pub struct DashboardSummary {
 }
 
 pub async fn load_chrome_data(scope: &ShopScope) -> laravel::Result<(DashQueueCounts, DashSetupStatus)> {
-    let active = Order::for_shop(scope)
+    let active = Order::for_list(scope)
         .filter(Order::status.is_in(ACTIVE_STATUSES.to_vec()))
         .count()
         .await?;
-    let waiting = Order::for_shop(scope)
+    let waiting = Order::for_list(scope)
         .filter(Order::status.eq(OrderStatus::MenungguKonfirmasi))
         .count()
         .await?;
@@ -115,7 +115,7 @@ pub async fn load_home_summary(
     let (start, end) = utc_range_for_shop_today(tz);
 
     let (today_paid_revenue, today_paid_count) = if scope.is_owner() {
-        let paid_orders = Order::for_shop(scope)
+        let paid_orders = Order::for_list(scope)
             .filter(
                 Order::pay_status.eq(PayStatus::Lunas)
                     & Order::paid_at.ge(start)
@@ -130,7 +130,7 @@ pub async fn load_home_summary(
         (None, None)
     };
 
-    let today_order_count = Order::for_shop(scope)
+    let today_order_count = Order::for_list(scope)
         .filter(
             Order::created_at.ge(start)
                 & Order::created_at.lt(end)
@@ -139,13 +139,13 @@ pub async fn load_home_summary(
         .count()
         .await?;
 
-    let ready_count = Order::for_shop(scope)
+    let ready_count = Order::for_list(scope)
         .filter(Order::status.is_in(vec![OrderStatus::SiapDiambil, OrderStatus::Diantar]))
         .count()
         .await?;
 
     let waiting_orders = if counts.waiting > 0 {
-        Order::for_shop(scope)
+        Order::for_list(scope)
             .with(Order::customer)
             .with(Order::items)
             .filter(Order::status.eq(OrderStatus::MenungguKonfirmasi))

@@ -5,6 +5,7 @@ pub mod order_rules;
 pub mod order_status;
 pub mod owner_wa;
 pub mod privacy;
+pub mod qr_label;
 pub mod receipt;
 pub mod shop_rules;
 pub mod tenant;

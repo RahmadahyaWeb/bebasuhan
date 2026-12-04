@@ -68,6 +68,10 @@
             <main class="mx-auto max-w-2xl space-y-6 px-4 pt-5">
                 {{ error_summary() }}
 
+                {% if reorder_banner %}
+                    <p role="status" class="rounded-xl bg-muted px-4 py-3 text-sm text-foreground">{{ reorder_banner }}</p>
+                {% endif %}
+
                 {% if error("picks") %}
                     <p role="alert" class="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                         {{ error("picks") }}
@@ -83,7 +87,7 @@
 
                     <ul class="grid gap-3">
                         {% for s in services %}
-                            {% set default_qty = old("quantities." ~ s.id, 1 if initial_service_id == s.id else 0)|int %}
+                            {% set default_qty = old("quantities." ~ s.id, prefill_qty[s.id|string]|default(1 if initial_service_id == s.id else 0))|int %}
                             <li
                                 data-service-card
                                 data-service-id="{{ s.id }}"
@@ -141,7 +145,7 @@
                         <p class="type-body-sm mt-1 text-muted-foreground">Pilih cara sepatu kamu masuk ke toko.</p>
                     </div>
 
-                    {% set selected_delivery = old("delivery", "antar_sendiri") %}
+                    {% set selected_delivery = old("delivery", prefill_delivery) %}
                     <div class="grid gap-3">
                         <label class="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 has-[:checked]:border-transparent has-[:checked]:bg-muted/60 has-[:checked]:ring-2 has-[:checked]:ring-brand">
                             <div>
@@ -174,7 +178,7 @@
 
                             <div class="space-y-2">
                                 <p class="type-label font-medium">Zona penjemputan</p>
-                                {% set old_zone = old("pickup_zone_id", "") %}
+                                {% set old_zone = old("pickup_zone_id", prefill_zone) %}
                                 <div class="grid gap-2.5">
                                     {% for z in zones %}
                                         <label
@@ -232,7 +236,7 @@
                         </div>
                     </div>
 
-                    {{ field(name="name", label="Nama kamu", attrs={"placeholder": "Nama panggilan atau lengkap", "autocomplete": "name", "required": true}) }}
+                    {{ field(name="name", label="Nama kamu", value=old("name", prefill_name), attrs={"placeholder": "Nama panggilan atau lengkap", "autocomplete": "name", "required": true}) }}
                     {{ field(name="phone", label="Nomor WhatsApp", type="tel", description="Dipakai toko untuk mengabari progres sepatu kamu.", attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0812 3456 7890", "required": true}) }}
 
                     <div class="space-y-1.5">

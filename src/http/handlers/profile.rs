@@ -8,7 +8,7 @@ use laravel::view::View;
 
 use crate::actions::audit;
 use crate::http::handlers::dashboard;
-use crate::models::{Branch, User};
+use crate::models::{Branch, MAX_WARRANTY_DAYS, User};
 use crate::services::uploads::{self, UploadKind};
 use crate::support::shop_rules::{accent_error, clean_social_handle, is_valid_order_prefix, normalize_whatsapp};
 use crate::support::tenant::ShopScope;
@@ -50,6 +50,64 @@ pub struct ProfileForm {
     pub remove_logo: bool,
     #[serde(default)]
     pub remove_banner: bool,
+    pub warranty_days: Option<String>,
+    pub pickup_reminder_days: Option<String>,
+    pub storage_fee_start_days: Option<String>,
+    pub storage_fee_per_day: Option<String>,
+}
+
+struct ProSettings {
+    warranty_days: i32,
+    pickup_reminder_days: Option<i32>,
+    storage_fee_start_days: Option<i32>,
+    storage_fee_per_day: i32,
+}
+
+fn parse_day_count(raw: Option<&str>, max: i32) -> Result<Option<i32>, ()> {
+    match raw.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) => match v.parse::<i32>() {
+            Ok(n) if (1..=max).contains(&n) => Ok(Some(n)),
+            _ => Err(()),
+        },
+    }
+}
+
+fn parse_pro_settings(form: &ProfileForm) -> laravel::Result<ProSettings> {
+    let warranty_days = match form.warranty_days.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => 0,
+        Some(v) => match v.parse::<i32>() {
+            Ok(n) if (0..=MAX_WARRANTY_DAYS).contains(&n) => n,
+            _ => invalid!(warranty_days => "Isi angka 0 sampai 90 hari (0 = nonaktif)."),
+        },
+    };
+    let Ok(pickup_reminder_days) = parse_day_count(form.pickup_reminder_days.as_deref(), 60) else {
+        invalid!(pickup_reminder_days => "Isi angka 1 sampai 60 hari, atau kosongkan untuk nonaktif.");
+    };
+    let Ok(storage_fee_start_days) = parse_day_count(form.storage_fee_start_days.as_deref(), 90) else {
+        invalid!(storage_fee_start_days => "Isi angka 1 sampai 90 hari, atau kosongkan untuk nonaktif.");
+    };
+    let storage_fee_per_day = match form
+        .storage_fee_per_day
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        None => 0,
+        Some(v) => match v.parse::<i32>() {
+            Ok(n) if (0..=500_000).contains(&n) => n,
+            _ => invalid!(storage_fee_per_day => "Isi nominal 0 sampai Rp500.000 per hari."),
+        },
+    };
+    if storage_fee_per_day > 0 && storage_fee_start_days.is_none() {
+        invalid!(storage_fee_start_days => "Isi mulai hari ke berapa biaya simpan berlaku.");
+    }
+    Ok(ProSettings {
+        warranty_days,
+        pickup_reminder_days,
+        storage_fee_start_days,
+        storage_fee_per_day,
+    })
 }
 
 pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
@@ -102,6 +160,12 @@ pub async fn update_profile(
             None => invalid!(tiktok => "Tulis nama akun TikTok saja, misal soklenn.store."),
         },
         _ => None,
+    };
+
+    let pro = if scope.shop.is_pro() {
+        Some(parse_pro_settings(&form)?)
+    } else {
+        None
     };
 
     let new_logo = if let Some(ref file) = form.logo {
@@ -169,6 +233,25 @@ pub async fn update_profile(
     if new_banner.is_some() {
         changed_fields.push("banner");
     }
+    // Non-Pro shops keep their stored values untouched (PRD Free vs Pro).
+    let pro = pro.unwrap_or(ProSettings {
+        warranty_days: shop.warranty_days,
+        pickup_reminder_days: shop.pickup_reminder_days,
+        storage_fee_start_days: shop.storage_fee_start_days,
+        storage_fee_per_day: shop.storage_fee_per_day,
+    });
+    if shop.warranty_days != pro.warranty_days {
+        changed_fields.push("warranty_days");
+    }
+    if shop.pickup_reminder_days != pro.pickup_reminder_days {
+        changed_fields.push("pickup_reminder_days");
+    }
+    if shop.storage_fee_start_days != pro.storage_fee_start_days {
+        changed_fields.push("storage_fee_start_days");
+    }
+    if shop.storage_fee_per_day != pro.storage_fee_per_day {
+        changed_fields.push("storage_fee_per_day");
+    }
 
     update!(shop {
         name: form.name,
@@ -179,6 +262,10 @@ pub async fn update_profile(
         tiktok,
         logo: target_logo,
         banner: target_banner,
+        warranty_days: pro.warranty_days,
+        pickup_reminder_days: pro.pickup_reminder_days,
+        storage_fee_start_days: pro.storage_fee_start_days,
+        storage_fee_per_day: pro.storage_fee_per_day,
     })
     .await?;
 

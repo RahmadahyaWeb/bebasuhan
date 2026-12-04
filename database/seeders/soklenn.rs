@@ -55,6 +55,10 @@ pub async fn soklenn() -> laravel::Result<()> {
             timezone: "Asia/Makassar",
             order_prefix: "SKL",
             plan: Plan::Pro,
+            warranty_days: 7,
+            pickup_reminder_days: Some(3),
+            storage_fee_start_days: Some(7),
+            storage_fee_per_day: 5_000,
             ..
         }),
     )
@@ -85,6 +89,16 @@ pub async fn soklenn() -> laravel::Result<()> {
         .await?;
     }
 
+    if shop.warranty_days == 0 && shop.pickup_reminder_days.is_none() && shop.storage_fee_start_days.is_none() {
+        update!(shop {
+            warranty_days: 7,
+            pickup_reminder_days: Some(3),
+            storage_fee_start_days: Some(7),
+            storage_fee_per_day: 5_000,
+        })
+        .await?;
+    }
+
     let existing_branch = Branch::first_where(Branch::shop_id.eq(shop.id)).await?;
     if existing_branch.is_none() {
         create!(Branch {
@@ -111,6 +125,40 @@ pub async fn soklenn() -> laravel::Result<()> {
         ShopMember::shop_id.eq(shop.id) & ShopMember::user_id.eq(owner.id),
         create!(ShopMember {
             role: ShopRole::Owner,
+            ..
+        }),
+    )
+    .await?;
+
+    // Phase 5 local checks: a second outlet plus a staffer locked to the main one.
+    let main_branch = Branch::query()
+        .filter(Branch::shop_id.eq(shop.id))
+        .order_by(Branch::id.asc())
+        .first_or_fail()
+        .await?;
+    Branch::first_or_create(
+        Branch::shop_id.eq(shop.id) & Branch::name.eq("Soklenn Martapura"),
+        create!(Branch {
+            whatsapp: Some("6281234567891".to_owned()),
+            ..
+        }),
+    )
+    .await?;
+    let staff = User::first_or_create(
+        User::email.eq("staf@soklenn.test"),
+        create!(User {
+            name: "Staf Soklenn",
+            email_verified_at: laravel::now(),
+            password: "password",
+            ..
+        }),
+    )
+    .await?;
+    ShopMember::first_or_create(
+        ShopMember::shop_id.eq(shop.id) & ShopMember::user_id.eq(staff.id),
+        create!(ShopMember {
+            role: ShopRole::Staf,
+            branch_id: Some(main_branch.id),
             ..
         }),
     )

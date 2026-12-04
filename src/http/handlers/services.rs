@@ -1,3 +1,4 @@
+use crate::actions::audit;
 use laravel::auth::Authenticated;
 use laravel::head::{self, Head, Robots};
 use laravel::http::UploadedFile;
@@ -100,7 +101,7 @@ pub async fn store(
         .unwrap_or(-1)
         + 1;
 
-    create!(Service {
+    let created = create!(Service {
         shop: &scope.shop,
         name: form.name,
         price: form.price,
@@ -109,6 +110,14 @@ pub async fn store(
         active: form.active,
         sort_order: next_order,
     })
+    .await?;
+    audit::record(
+        &scope,
+        "service.create",
+        "service",
+        created.id,
+        Some(serde_json::json!({ "name": created.name, "price": created.price })),
+    )
     .await?;
 
     Ok(redirect!(index).with("status", "Layanan berhasil ditambahkan."))
@@ -175,6 +184,14 @@ pub async fn update_service(
     if new_photo.is_some() {
         uploads::delete_image(old_photo.as_deref()).await?;
     }
+    audit::record(
+        &scope,
+        "service.update",
+        "service",
+        service.id,
+        Some(serde_json::json!({ "name": service.name, "price": service.price })),
+    )
+    .await?;
 
     Ok(redirect!(index).with("status", "Layanan berhasil disimpan."))
 }
@@ -192,7 +209,16 @@ pub async fn destroy(
     user.authorize(ServicePolicy::manage, &service).await?;
 
     let photo = service.photo.clone();
+    let (service_id, name) = (service.id, service.name.clone());
     service.delete().await?;
+    audit::record(
+        &scope,
+        "service.delete",
+        "service",
+        service_id,
+        Some(serde_json::json!({ "name": name })),
+    )
+    .await?;
     uploads::delete_image(photo.as_deref()).await?;
 
     Ok(redirect!(index).with("status", "Layanan dihapus."))

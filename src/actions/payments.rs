@@ -122,7 +122,7 @@ pub async fn latest_proof_for_order(shop_id: u64, order_id: u64) -> laravel::Res
 }
 
 pub async fn count_pending_payments(scope: &ShopScope) -> laravel::Result<u64> {
-    Order::for_shop(scope)
+    Order::for_list(scope)
         .filter(
             Order::pay_status.eq(PayStatus::MenungguVerifikasi)
                 & Order::status.is_not_in(vec![OrderStatus::Ditolak, OrderStatus::Batal]),
@@ -146,7 +146,7 @@ pub async fn list_pending_payments(scope: &ShopScope, limit: u64) -> laravel::Re
     }
 
     let order_ids: Vec<u64> = proofs.iter().map(|p| p.order_id).collect();
-    let orders = Order::for_shop(scope)
+    let orders = Order::for_list(scope)
         .with(Order::customer)
         .with(Order::items)
         .filter(
@@ -190,7 +190,7 @@ pub async fn list_pending_payments(scope: &ShopScope, limit: u64) -> laravel::Re
 
 /// Active/non-cancelled unpaid orders available for direct cash settlement.
 pub async fn list_unpaid_orders(scope: &ShopScope, limit: u64) -> laravel::Result<Vec<UnpaidOrderRow>> {
-    let orders = Order::for_shop(scope)
+    let orders = Order::for_list(scope)
         .with(Order::customer)
         .with(Order::items)
         .filter(

@@ -1,0 +1,14 @@
+{% extends "layouts.auth" %}
+{% from "components.button" import button %}
+
+{% block heading %}Akun staf sedang terkunci{% endblock %}
+{% block subheading %}
+<p class="type-body text-muted-foreground">Toko ini sedang memakai paket Gratis, jadi hanya owner yang bisa masuk. Akun kamu aktif lagi begitu owner upgrade ke Pro.</p>
+{% endblock %}
+
+{% block content %}
+<form method="POST" action="/keluar">
+    {{ csrf_field() }}
+    {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full"}) %}Keluar{% endcall %}
+</form>
+{% endblock %}

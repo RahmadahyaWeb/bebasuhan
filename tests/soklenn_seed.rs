@@ -20,15 +20,18 @@ async fn soklenn_seeder_is_idempotent(app: Application) -> laravel::Result<()> {
     assert!(shops[0].logo.is_some());
 
     let branches = Branch::query().filter(Branch::shop_id.eq(shops[0].id)).get().await?;
-    assert_eq!(branches.len(), 1);
+    assert_eq!(branches.len(), 2);
     assert_eq!(branches[0].name, "Soklenn Banjarbaru");
+    assert_eq!(branches[1].name, "Soklenn Martapura");
 
     let members = ShopMember::query()
         .filter(ShopMember::shop_id.eq(shops[0].id))
         .get()
         .await?;
-    assert_eq!(members.len(), 1);
+    assert_eq!(members.len(), 2);
     assert_eq!(members[0].role, ShopRole::Owner);
+    assert_eq!(members[1].role, ShopRole::Staf);
+    assert_eq!(members[1].branch_id, Some(branches[0].id));
 
     assert_eq!(
         Service::query()

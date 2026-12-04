@@ -20,7 +20,72 @@ pub enum CustomerNoticeEvent {
     Selesai,
 }
 
+pub const CUSTOMER_NOTICE_EVENTS: [CustomerNoticeEvent; 5] = [
+    CustomerNoticeEvent::Diterima,
+    CustomerNoticeEvent::Lunas,
+    CustomerNoticeEvent::SiapDiambil,
+    CustomerNoticeEvent::Diantar,
+    CustomerNoticeEvent::Selesai,
+];
+
+pub const WA_TEMPLATE_MIN_LEN: usize = 10;
+pub const WA_TEMPLATE_MAX_LEN: usize = 1000;
+
 impl CustomerNoticeEvent {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Diterima => "diterima",
+            Self::Lunas => "lunas",
+            Self::SiapDiambil => "siap_diambil",
+            Self::Diantar => "diantar",
+            Self::Selesai => "selesai",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        CUSTOMER_NOTICE_EVENTS.into_iter().find(|e| e.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Diterima => "Order diterima",
+            Self::Lunas => "Pembayaran lunas",
+            Self::SiapDiambil => "Siap diambil",
+            Self::Diantar => "Sedang diantar",
+            Self::Selesai => "Order selesai",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Diterima => "Saat order baru masuk atau pesanan online diterima.",
+            Self::Lunas => "Saat pembayaran tunai dicatat atau bukti QRIS disetujui.",
+            Self::SiapDiambil => "Saat sepatu selesai dikerjakan dan siap diambil pelanggan.",
+            Self::Diantar => "Saat sepatu sedang dikirim kurir ke alamat pelanggan.",
+            Self::Selesai => "Saat order selesai dan mengajak pelanggan mengisi ulasan.",
+        }
+    }
+
+    pub fn default_manual_template(self) -> &'static str {
+        match self {
+            Self::Diterima => {
+                "Halo {nama},\nOrder kamu di {toko} sudah diterima.\nKode: {kode}\nLayanan: {layanan}\nTotal: {total} ({status_bayar})\nEstimasi selesai: {estimasi}\nCek progres & QRIS di sini: {link_lacak}"
+            }
+            Self::Lunas => {
+                "Halo {nama},\nPembayaran untuk order {kode} di {toko} sudah lunas.\nLayanan: {layanan}\nTotal dibayar: {total}\nLihat nota dan progres sepatu di sini: {link_lacak}"
+            }
+            Self::SiapDiambil => {
+                "Halo {nama},\nSepatu kamu untuk order {kode} di {toko} sudah siap diambil.\nLayanan: {layanan}\nTotal: {total} ({status_bayar})\nDetail order dan nota: {link_lacak}"
+            }
+            Self::Diantar => {
+                "Halo {nama},\nSepatu kamu untuk order {kode} dari {toko} sedang diantar.\nLayanan: {layanan}\nTotal: {total} ({status_bayar})\nDetail order: {link_lacak}"
+            }
+            Self::Selesai => {
+                "Halo {nama},\nOrder {kode} di {toko} sudah selesai. Terima kasih sudah mencuci sepatu di sini.\nLayanan: {layanan}\nTotal: {total}\nLihat nota atau tulis ulasan di sini: {link_lacak}"
+            }
+        }
+    }
+
     pub fn from_order_status(status: OrderStatus) -> Option<Self> {
         match status {
             OrderStatus::Diterima => Some(Self::Diterima),
@@ -203,10 +268,146 @@ pub fn manual_notice_event_for_order(status: OrderStatus, pay_status: PayStatus)
     }
 }
 
-pub fn build_manual_wa_link(customer_phone: &str, input: &CustomerNoticeInput<'_>) -> String {
-    let body = build_customer_notice_message(&CustomerNoticeInput {
+pub fn build_manual_wa_link(
+    customer_phone: &str,
+    input: &CustomerNoticeInput<'_>,
+    templates: &ManualTemplates,
+) -> String {
+    let input = CustomerNoticeInput {
         include_stop_footer: false,
         ..*input
-    });
+    };
+    let body = match templates.get(input.event) {
+        Some(custom) => render_custom_notice(custom, &input, &templates.timezone),
+        None => build_customer_notice_message(&input),
+    };
     wa_me_link(customer_phone, Some(&body))
+}
+
+/// Shop overrides for manual `wa.me` notices (PRD C5). Never used on the automated Janjiyan number.
+#[derive(Clone, Debug, Default)]
+pub struct ManualTemplates {
+    pub templates: std::collections::HashMap<&'static str, String>,
+    pub timezone: String,
+}
+
+impl ManualTemplates {
+    pub async fn load(shop: &crate::models::Shop) -> laravel::Result<Self> {
+        let rows = crate::models::ShopWaTemplate::query()
+            .filter(crate::models::ShopWaTemplate::shop_id.eq(shop.id))
+            .get()
+            .await?;
+        let templates = rows
+            .into_iter()
+            .filter_map(|r| {
+                let event = CustomerNoticeEvent::parse(&r.event)?;
+                let tpl = r.template.filter(|t| !t.trim().is_empty())?;
+                Some((event.key(), tpl))
+            })
+            .collect();
+        Ok(Self {
+            templates,
+            timezone: shop.timezone.clone(),
+        })
+    }
+
+    pub fn get(&self, event: CustomerNoticeEvent) -> Option<&str> {
+        self.templates.get(event.key()).map(String::as_str)
+    }
+}
+
+pub fn time_greeting_period(timezone: &str) -> &'static str {
+    let hour = laravel::now().in_tz(timezone).map_or(10, |z| z.hour());
+    match hour {
+        4..=10 => "pagi",
+        11..=14 => "siang",
+        15..=17 => "sore",
+        _ => "malam",
+    }
+}
+
+pub fn strip_stop_footer(raw: &str) -> String {
+    raw.replace("\r\n", "\n")
+        .split('\n')
+        .filter(|line| !line.trim().eq_ignore_ascii_case(STOP_FOOTER))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
+fn collapse_blank_lines(text: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let mut blanks = 0;
+    for line in text.split('\n') {
+        let line = line.trim_end();
+        if line.is_empty() {
+            blanks += 1;
+            if blanks > 1 {
+                continue;
+            }
+        } else {
+            blanks = 0;
+        }
+        out.push(line);
+    }
+    out.join("\n").trim().to_owned()
+}
+
+pub fn render_custom_notice(template: &str, input: &CustomerNoticeInput<'_>, timezone: &str) -> String {
+    let short_name = first_name(input.customer_name);
+    let full_name = if input.customer_name.trim().is_empty() {
+        short_name.clone()
+    } else {
+        input.customer_name.trim().to_owned()
+    };
+    let vars = [
+        ("{nama_lengkap}", full_name),
+        ("{nama}", short_name),
+        ("{salam_waktu}", time_greeting_period(timezone).to_owned()),
+        ("{toko}", input.shop_name.to_owned()),
+        ("{kode}", input.order_code.to_owned()),
+        ("{layanan}", input.items_summary.to_owned()),
+        ("{total}", rupiah(i64::from(input.total))),
+        (
+            "{status_bayar}",
+            if input.pay_status == PayStatus::Lunas {
+                "Lunas"
+            } else {
+                "Belum bayar"
+            }
+            .to_owned(),
+        ),
+        (
+            "{estimasi}",
+            input.est_ready_date.map_or_else(|| "-".to_owned(), format_date_id),
+        ),
+        ("{link_lacak}", shop_track_url(input.shop_slug, input.track_token)),
+    ];
+    let mut out = strip_stop_footer(template);
+    for (key, val) in vars {
+        out = out.replace(key, &val);
+    }
+    collapse_blank_lines(&out)
+}
+
+/// Normalize editor input: empty or identical to the default means "use default" (`None`).
+pub fn normalize_shop_template_input(event: CustomerNoticeEvent, raw: &str) -> Option<String> {
+    let trimmed = raw.replace("\r\n", "\n").trim().to_owned();
+    if trimmed.is_empty() || trimmed == event.default_manual_template().trim() {
+        None
+    } else {
+        Some(trimmed)
+    }
+}
+
+pub fn validate_manual_template(template: Option<&str>) -> Option<String> {
+    let t = template?;
+    let len = t.chars().count();
+    if !(WA_TEMPLATE_MIN_LEN..=WA_TEMPLATE_MAX_LEN).contains(&len) {
+        return Some(format!(
+            "Template harus {WA_TEMPLATE_MIN_LEN} sampai {WA_TEMPLATE_MAX_LEN} karakter."
+        ));
+    }
+    None
 }

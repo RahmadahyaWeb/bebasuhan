@@ -1,0 +1,61 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+
+{% macro section(title, items) -%}
+<section aria-labelledby="sec-{{ title|lower|replace(' ', '-')|replace('&', '') }}">
+    <h2 id="sec-{{ title|lower|replace(' ', '-')|replace('&', '') }}" class="font-heading text-[20px] leading-[26px] font-semibold">{{ title }}</h2>
+    <ul class="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        {% for item in items %}
+            <li>
+                <a href="{{ item.href }}" class="flex min-h-16 items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none">
+                    <div class="flex min-w-0 items-start gap-3">
+                        <span class="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-semibold" aria-hidden="true">{{ item.icon }}</span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-medium">{{ item.label }}</span>
+                                {% if item.badge %}
+                                    <span class="inline-flex h-5 items-center rounded-full px-2 text-[11px] leading-4 font-semibold {{ 'bg-foreground text-background' if item.solid else 'border border-border bg-muted text-muted-foreground' }}">{{ item.badge }}</span>
+                                {% endif %}
+                            </div>
+                            <p class="mt-0.5 text-sm leading-5 text-muted-foreground">{{ item.description }}</p>
+                        </div>
+                    </div>
+                    <span class="shrink-0 text-muted-foreground" aria-hidden="true">›</span>
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+</section>
+{%- endmacro %}
+
+{% block content %}
+{{ page_header("Pengaturan", description="Kelola profil toko, layanan, alur kerja, pesan WhatsApp, dan tim dalam satu tempat.") }}
+
+<div class="space-y-8">
+    {{ section("Kelengkapan toko", [
+        {"href": "/mulai/jam", "icon": "⏱", "label": "Jam buka", "description": "Atur hari dan jam operasional toko.", "badge": "Sudah" if setup.hours else "Belum", "solid": not setup.hours},
+        {"href": "/mulai/qris", "icon": "▦", "label": "QRIS pembayaran", "description": "QRIS statis untuk pembayaran pelanggan lewat link lacak.", "badge": "Sudah" if setup.qris else "Belum", "solid": not setup.qris},
+        {"href": "/mulai/maps", "icon": "⌖", "label": "Google Maps", "description": "Peta lokasi toko dan tautan ulasan Google.", "badge": "Sudah" if setup.maps else "Belum", "solid": not setup.maps},
+        {"href": "/mulai/wa", "icon": "✉", "label": "Kabar WA owner", "description": "Terima notifikasi ke WA pemilik saat ada order atau bukti bayar.", "badge": "Sudah" if setup.wa else "Belum", "solid": not setup.wa},
+    ]) }}
+
+    {{ section("Toko & katalog", [
+        {"href": "/profil", "icon": "⌂", "label": "Profil toko", "description": "Logo, banner, deskripsi, sosmed, nomor WA, awalan kode order, garansi & pengingat."},
+        {"href": "/cabang", "icon": "⊞", "label": "Cabang", "description": "Alamat dan nomor WA tiap outlet.", "badge": none if is_pro else "Multi-cabang Pro"},
+        {"href": "/layanan", "icon": "✂", "label": "Layanan & harga", "description": "Daftar layanan cuci sepatu, harga, estimasi hari, dan urutan."},
+        {"href": "/zona", "icon": "⇄", "label": "Zona pickup", "description": "Area penjemputan/pengantaran dan tarif ongkir."},
+        {"href": "/galeri", "icon": "◧", "label": "Galeri hasil", "description": "Foto sebelum dan sesudah yang tampil di halaman toko."},
+        {"href": "/foto-toko", "icon": "◉", "label": "Foto toko", "description": "Foto suasana toko atau workshop untuk pelanggan."},
+    ]) }}
+
+    {{ section("Alur order & WhatsApp", [
+        {"href": "/tahap", "icon": "☰", "label": "Tahap status", "description": "Ganti nama atau matikan tahap proses tengah (Dicuci, Dikeringkan, QC)."},
+        {"href": "/template-wa", "icon": "✎", "label": "Template WA", "description": "Ubah isi pesan saat staf menekan tombol Kirim WA manual."},
+    ]) }}
+
+    {{ section("Tim & catatan", [
+        {"href": "/staf", "icon": "☺", "label": "Staf", "description": "Undang karyawan lewat email dan atur akses cabang.", "badge": none if is_pro else "Pro"},
+        {"href": "/riwayat", "icon": "↺", "label": "Riwayat perubahan", "description": "Catatan aktivitas penting di dalam toko.", "badge": none if is_pro else "Pro"},
+    ]) }}
+</div>
+{% endblock %}
