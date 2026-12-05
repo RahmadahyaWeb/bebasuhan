@@ -1,10 +1,11 @@
 use std::io::Cursor;
 
 use image::{ImageFormat, Rgb, RgbImage};
-use laravel::db::seeder;
+use laravel::db::{self, Json, seeder};
 use laravel::model::{create, update};
 
 use crate::actions::campaigns::{self, ManualCampaignInput};
+use crate::actions::loyalty;
 use crate::models::{
     Branch, GalleryPhoto, LoyaltyMilestone, LoyaltyMode, LoyaltyProgram, LoyaltyRewardType, OpeningHours, PickupZone,
     Plan, Service, Shop, ShopMember, ShopPhoto, ShopRole, User,
@@ -19,7 +20,6 @@ use crate::support::format::{add_days, today_in};
 use crate::support::order_rules::ItemServiceSnapshot;
 use crate::support::order_status::OrderStatus;
 use crate::support::tenant::ShopScope;
-use laravel::db::Json;
 use laravel::time::Timestamp;
 
 const SOKLENN_ADDRESS: &str = "Jl. Ambulung, Kemuning, Kec. Banjarbaru Selatan, Kota Banjar Baru, Kalimantan Selatan";
@@ -341,13 +341,31 @@ type DemoCustomer = (
 /// Phase 6 demo data: customers across segments, vouchers, a campaign queue, a review and expenses.
 /// Guarded by the HEMAT10 voucher so re-running changes nothing.
 async fn seed_phase6(shop: &Shop, owner: &User) -> laravel::Result<()> {
-    if Voucher::query()
+    let seeded = Voucher::query()
         .filter(Voucher::shop_id.eq(shop.id) & Voucher::code.eq("HEMAT10"))
         .exists()
-        .await?
-    {
-        return Ok(());
+        .await?;
+    if !seeded {
+        // all or nothing, so a failed run can be re-run without clashing order codes
+        db::transaction(async |_| seed_phase6_rows(shop, owner).await).await?;
     }
+    award_demo_stamps(shop).await
+}
+
+/// Stamps for finished, paid demo orders, oldest first. Safe to repeat: an order is stamped once.
+async fn award_demo_stamps(shop: &Shop) -> laravel::Result<()> {
+    let orders = Order::query()
+        .filter(Order::shop_id.eq(shop.id) & Order::code.like("SKL-DEMO%"))
+        .order_by(Order::created_at.asc())
+        .get()
+        .await?;
+    for order in orders {
+        loyalty::award_stamps_for_order(shop.id, order.id).await?;
+    }
+    Ok(())
+}
+
+async fn seed_phase6_rows(shop: &Shop, owner: &User) -> laravel::Result<()> {
     let branches = Branch::query()
         .filter(Branch::shop_id.eq(shop.id))
         .order_by(Branch::id.asc())
@@ -355,6 +373,8 @@ async fn seed_phase6(shop: &Shop, owner: &User) -> laravel::Result<()> {
         .await?;
     let now: Timestamp = laravel::now().into();
     let days_ago = |d: i64| Timestamp::from_second(now.as_second() - d * 86_400).unwrap_or(now);
+    // Recent orders (≤ 30 days) land inside this month so the report has numbers on any day.
+    let days_into_month = i64::from(today_in(&shop.timezone).day()) - 1;
 
     let people: [DemoCustomer; 5] = [
         (
@@ -417,7 +437,7 @@ async fn seed_phase6(shop: &Shop, owner: &User) -> laravel::Result<()> {
         }
         for (n, ago) in orders.iter().enumerate() {
             seq += 1;
-            let at = days_ago(*ago);
+            let at = days_ago(if *ago <= 30 { (*ago).min(days_into_month) } else { *ago });
             let open = *ago < 3 && n == 0;
             let total = 40_000 * pairs;
             let order = create!(Order {
