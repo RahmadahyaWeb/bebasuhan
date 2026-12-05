@@ -1,0 +1,116 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header, pro_locked %}
+{% from "components.button" import button %}
+{% from "components.input" import input %}
+
+{% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
+
+{% macro fields(prefix, e, use_old) %}
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}category" class="block type-label font-medium">Kategori</label>
+            {% set cat = old("category", "") if use_old else e.category %}
+            <select id="{{ prefix }}category" name="category" class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base">
+                {% for c in categories %}<option value="{{ c.key }}" {{ 'selected' if cat == c.key }}>{{ c.label }}</option>{% endfor %}
+            </select>
+            {% if use_old %}{{ err("category") }}{% endif %}
+        </div>
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}amount" class="block type-label font-medium">Nominal (Rp)</label>
+            {{ input("amount", value=(old("amount", "") if use_old else e.amount|string), invalid=(true if use_old and error("amount") else false), id=prefix ~ "amount", attrs={"inputmode": "numeric", "placeholder": "150000"}) }}
+            {% if use_old %}{{ err("amount") }}{% endif %}
+        </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}expense_date" class="block type-label font-medium">Tanggal</label>
+            {{ input("expense_date", value=(old("expense_date", today) if use_old else e.date), type="date", invalid=(true if use_old and error("expense_date") else false), id=prefix ~ "expense_date", attrs={"max": today}) }}
+            {% if use_old %}{{ err("expense_date") }}{% endif %}
+        </div>
+        {% if branches|length > 1 %}
+            <div class="space-y-1.5">
+                <label for="{{ prefix }}branch_id" class="block type-label font-medium">Cabang</label>
+                {% set bid = (old("branch_id", default_branch_id|string) if use_old else e.branch_id|string) %}
+                <select id="{{ prefix }}branch_id" name="branch_id" class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base">
+                    {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if bid == b.id|string }}>{{ b.name }}</option>{% endfor %}
+                </select>
+                {% if use_old %}{{ err("branch_id") }}{% endif %}
+            </div>
+        {% elif branches|length == 1 %}
+            <input type="hidden" name="branch_id" value="{{ branches[0].id }}">
+        {% endif %}
+    </div>
+    <div class="space-y-1.5">
+        <label for="{{ prefix }}note" class="block type-label font-medium">Catatan <span class="text-muted-foreground">(opsional)</span></label>
+        {{ input("note", value=(old("note", "") if use_old else e.note), invalid=(true if use_old and error("note") else false), id=prefix ~ "note", attrs={"maxlength": "255", "placeholder": "Contoh: sabun 5 liter"}) }}
+        {% if use_old %}{{ err("note") }}{% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+{% if not pro %}
+    {{ page_header("Pengeluaran") }}
+    {{ pro_locked("Pengeluaran & laba bersih tersedia di paket Pro", "Catat sabun dan bahan, gaji, sewa, listrik, dan lainnya per cabang. Laporan menghitung laba bersih dari omzet dikurangi pengeluaran.") }}
+{% else %}
+    {{ page_header("Pengeluaran", "Biaya operasional per cabang. Dipakai untuk menghitung laba bersih di laporan.") }}
+
+    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <h2 class="font-heading text-xl font-semibold tracking-tight">Catat pengeluaran</h2>
+        <form method="POST" action="/pengeluaran" class="mt-4 space-y-4" novalidate>
+            {{ csrf_field() }}
+            {{ fields("", none, true) }}
+            {% call button(variant="primary", size="touch", type="submit") %}Simpan pengeluaran{% endcall %}
+        </form>
+    </section>
+
+    <section>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="font-heading text-xl font-semibold tracking-tight">{{ heading }}</h2>
+                {% if branch_caption %}<p class="text-sm text-muted-foreground">{{ branch_caption }}</p>{% endif %}
+            </div>
+            <form method="GET" action="/pengeluaran" class="flex items-end gap-2">
+                <label for="bulan" class="sr-only">Bulan</label>
+                {{ input("bulan", value=month, type="month", attrs={"max": today[:7]}) }}
+                {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
+            </form>
+        </div>
+
+        <div class="mt-3 rounded-2xl border border-border bg-card p-4">
+            <p class="text-sm text-muted-foreground">Total pengeluaran bulan ini</p>
+            <p class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ total|rupiah }}</p>
+        </div>
+
+        {% if rows|length == 0 %}
+            <p class="mt-3 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada pengeluaran di bulan ini.</p>
+        {% else %}
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for e in rows %}
+                    <li class="p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold">{{ e.category_label }}</p>
+                                <p class="mt-0.5 text-sm text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}</p>
+                                {% if e.note %}<p class="mt-0.5 text-sm break-words">{{ e.note }}</p>{% endif %}
+                            </div>
+                            <p class="shrink-0 font-semibold tabular-nums">{{ e.amount|rupiah }}</p>
+                        </div>
+                        <details class="mt-2">
+                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">Ubah</summary>
+                            <form method="POST" action="/pengeluaran/{{ e.id }}" class="mt-3 space-y-4" novalidate>
+                                {{ csrf_field() }}
+                                {{ fields("e" ~ e.id ~ "-", e, false) }}
+                                {% call button(variant="primary", size="touch", type="submit") %}Simpan perubahan{% endcall %}
+                            </form>
+                            <form method="POST" action="/pengeluaran/{{ e.id }}/hapus" class="mt-2" data-confirm="{{ e.confirm }}">
+                                {{ csrf_field() }}
+                                {% call button(variant="ghost", size="touch", type="submit") %}Hapus{% endcall %}
+                            </form>
+                        </details>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

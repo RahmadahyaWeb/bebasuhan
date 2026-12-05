@@ -3,7 +3,7 @@ mod seed_soklenn;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::{CheckWaDeviceHealthJob, PickupRemindersJob, ProcessWaQueueJob};
+use crate::jobs::{AutoCampaignsJob, CheckWaDeviceHealthJob, PickupRemindersJob, ProcessWaQueueJob};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -22,5 +22,11 @@ fn schedule(schedule: &mut Schedule) {
         .job(PickupRemindersJob)
         .name("pickup-reminders")
         .every_minute()
+        .without_overlapping();
+    // Daily rules per shop timezone; hourly runs are idempotent (queue dedupe keys) and catch every zone's "today".
+    schedule
+        .job(AutoCampaignsJob)
+        .name("auto-campaigns")
+        .hourly()
         .without_overlapping();
 }

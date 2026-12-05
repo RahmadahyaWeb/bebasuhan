@@ -13,9 +13,12 @@ name = "app"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 laravel-rust = { version = "0.2", default-features = false, features = ["minijinja", "database-mysql"] }
 mimalloc = "0.1"
+miniz_oxide = "0.8"
 pdf-writer = "0.15"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+resvg = { version = "0.50.0", default-features = false, features = ["text"] }
 rqrr = "0.11"
+rust_xlsxwriter = { version = "0.105", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

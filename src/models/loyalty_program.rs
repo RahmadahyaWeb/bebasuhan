@@ -109,3 +109,30 @@ pub struct LoyaltyMilestone {
     #[belongs_to(foreign_key = "reward_service_id")]
     pub reward_service: BelongsTo<Option<Service>>,
 }
+
+#[model]
+pub struct LoyaltyStamp {
+    pub id: u64,
+    pub shop_id: u64,
+    pub customer_id: u64,
+    pub order_id: Option<u64>,
+    pub stamps_delta: i32,
+    pub reward_voucher_id: Option<u64>,
+    pub created_at: Timestamp,
+
+    #[belongs_to]
+    pub shop: BelongsTo<Shop>,
+}
+
+#[model]
+pub struct LoyaltyStampReward {
+    pub id: u64,
+    pub shop_id: u64,
+    pub stamp_id: u64,
+    pub stamp_number: i32,
+    pub voucher_id: u64,
+    pub created_at: Timestamp,
+
+    #[belongs_to]
+    pub shop: BelongsTo<Shop>,
+}

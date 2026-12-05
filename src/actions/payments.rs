@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
-use crate::actions::{audit, wa_customer, wa_owner};
+use crate::actions::{audit, loyalty, wa_customer, wa_owner};
 use crate::models::{Customer, Order, OrderItem, PayStatus, PaymentProof, ProofStatus, Shop};
 use crate::services::uploads;
 use crate::support::order_code::is_valid_track_token;
@@ -282,6 +282,7 @@ pub async fn confirm_payment_proof(scope: &ShopScope, order_id: u64) -> laravel:
         .await?;
 
         wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
+        loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
 
         Ok(PaymentOutcome::Ok {
             code: order.code,
@@ -407,6 +408,7 @@ pub async fn confirm_cash_payment(scope: &ShopScope, order_id: u64) -> laravel::
         .await?;
 
         wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
+        loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
 
         Ok(PaymentOutcome::Ok {
             code: order.code,

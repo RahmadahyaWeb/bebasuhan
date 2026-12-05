@@ -1,0 +1,41 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button %}
+
+{% block content %}
+{{ page_header(campaign.name, entries|length ~ ' pesan menunggu. "Kirim via WA" membuka WhatsApp toko dengan pesan terisi; tekan kirim di sana.', back_href="/kampanye", back_label="Kampanye") }}
+
+{% if entries|length == 0 %}
+    <p class="rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Antrean kosong. Semua pesan sudah dikirim atau dilewati.</p>
+{% else %}
+    <ul class="grid gap-3">
+        {% for e in entries %}
+            <li class="rounded-2xl border border-border bg-card p-4" data-queue-entry>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p class="font-semibold">{{ e.name }}</p>
+                    <p class="text-sm text-muted-foreground tabular-nums">{{ e.phone|phone }}</p>
+                </div>
+                <p class="mt-2 text-sm whitespace-pre-line text-foreground/85">{{ e.message }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    {# New tab: the server records the tap, then redirects that tab to wa.me #}
+                    <form method="POST" action="/kampanye/antrian/{{ e.id }}" target="_blank" data-queue-send>
+                        {{ csrf_field() }}
+                        <input type="hidden" name="action" value="kirim">
+                        {% call button(variant="primary", size="touch", type="submit") %}Kirim via WA{% endcall %}
+                    </form>
+                    <form method="POST" action="/kampanye/antrian/{{ e.id }}">
+                        {{ csrf_field() }}
+                        <input type="hidden" name="action" value="lewati">
+                        {% call button(variant="outline", size="touch", type="submit") %}Lewati{% endcall %}
+                    </form>
+                    <form method="POST" action="/kampanye/antrian/{{ e.id }}">
+                        {{ csrf_field() }}
+                        <input type="hidden" name="action" value="stop-promo">
+                        {% call button(variant="ghost", size="touch", type="submit") %}Jangan dikirimi promo{% endcall %}
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

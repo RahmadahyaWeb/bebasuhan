@@ -4,12 +4,23 @@ use image::{ImageFormat, Rgb, RgbImage};
 use laravel::db::seeder;
 use laravel::model::{create, update};
 
+use crate::actions::campaigns::{self, ManualCampaignInput};
 use crate::models::{
     Branch, GalleryPhoto, LoyaltyMilestone, LoyaltyMode, LoyaltyProgram, LoyaltyRewardType, OpeningHours, PickupZone,
     Plan, Service, Shop, ShopMember, ShopPhoto, ShopRole, User,
 };
+use crate::models::{
+    Customer, CustomerTag, DeliveryKind, Expense, ExpenseCategory, Order, OrderItem, OrderSource, PayStatus, Review,
+    Voucher, VoucherType,
+};
 use crate::services::qris;
 use crate::services::uploads::{self, UploadKind};
+use crate::support::format::{add_days, today_in};
+use crate::support::order_rules::ItemServiceSnapshot;
+use crate::support::order_status::OrderStatus;
+use crate::support::tenant::ShopScope;
+use laravel::db::Json;
+use laravel::time::Timestamp;
 
 const SOKLENN_ADDRESS: &str = "Jl. Ambulung, Kemuning, Kec. Banjarbaru Selatan, Kota Banjar Baru, Kalimantan Selatan";
 const SOKLENN_DESCRIPTION: &str = "Cuci sepatu di Banjarbaru. Regular Clean sampai Deep Clean, dikerjakan tangan satu per satu. Bisa antar sendiri atau dijemput.";
@@ -304,5 +315,225 @@ pub async fn soklenn() -> laravel::Result<()> {
         .await?;
     }
 
+    if !shop.google_place_id.as_deref().is_some_and(|p| !p.is_empty()) {
+        update!(shop {
+            google_place_id: Some("ChIJN1t_tDeuEmsRUsoyG83frY4".to_owned())
+        })
+        .await?;
+    }
+    seed_phase6(&shop, &owner).await?;
+
+    Ok(())
+}
+
+/// (name, phone, orders as days-ago, pairs per order, branch index, tags, note, opt-out)
+type DemoCustomer = (
+    &'static str,
+    &'static str,
+    &'static [i64],
+    i32,
+    usize,
+    &'static [&'static str],
+    Option<&'static str>,
+    bool,
+);
+
+/// Phase 6 demo data: customers across segments, vouchers, a campaign queue, a review and expenses.
+/// Guarded by the HEMAT10 voucher so re-running changes nothing.
+async fn seed_phase6(shop: &Shop, owner: &User) -> laravel::Result<()> {
+    if Voucher::query()
+        .filter(Voucher::shop_id.eq(shop.id) & Voucher::code.eq("HEMAT10"))
+        .exists()
+        .await?
+    {
+        return Ok(());
+    }
+    let branches = Branch::query()
+        .filter(Branch::shop_id.eq(shop.id))
+        .order_by(Branch::id.asc())
+        .get()
+        .await?;
+    let now: Timestamp = laravel::now().into();
+    let days_ago = |d: i64| Timestamp::from_second(now.as_second() - d * 86_400).unwrap_or(now);
+
+    let people: [DemoCustomer; 5] = [
+        (
+            "Andi Pratama",
+            "6281350000001",
+            &[2, 20, 40, 75],
+            2,
+            0,
+            &["vip", "sneakers putih"],
+            Some("Suka hasil wangi lemon."),
+            false,
+        ),
+        ("Siti Rahma", "6281350000002", &[1], 1, 0, &[], None, false),
+        (
+            "Budi Santoso",
+            "6281350000003",
+            &[80, 95],
+            1,
+            1,
+            &["kantor"],
+            None,
+            false,
+        ),
+        (
+            "Dewi Lestari",
+            "6281350000004",
+            &[5, 30, 60],
+            3,
+            1,
+            &["langganan"],
+            Some("Antar jemput di kantor."),
+            false,
+        ),
+        ("Rizky Maulana", "6281350000005", &[10], 1, 0, &[], None, true),
+    ];
+    let mut seq = 0;
+    let mut first_done: Option<Order> = None;
+    for (name, phone, orders, pairs, branch_idx, tags, note, opt_out) in people {
+        let mut customer = Customer::first_or_create(
+            Customer::shop_id.eq(shop.id) & Customer::phone.eq(phone),
+            create!(Customer { name, .. }),
+        )
+        .await?;
+        update!(customer {
+            note: note.map(str::to_owned),
+            promo_opt_out: opt_out,
+            birth_date: (name == "Siti Rahma")
+                .then(|| add_days(today_in(&shop.timezone), 1))
+                .map(|d| format!("1998-{:02}-{:02}", d.month(), d.day())
+                    .parse::<laravel::time::civil::Date>()
+                    .unwrap()),
+        })
+        .await?;
+        for tag in tags {
+            CustomerTag::first_or_create(
+                CustomerTag::customer_id.eq(customer.id) & CustomerTag::tag.eq(*tag),
+                create!(CustomerTag { shop_id: shop.id, .. }),
+            )
+            .await?;
+        }
+        for (n, ago) in orders.iter().enumerate() {
+            seq += 1;
+            let at = days_ago(*ago);
+            let open = *ago < 3 && n == 0;
+            let total = 40_000 * pairs;
+            let order = create!(Order {
+                shop,
+                branch: &branches[branch_idx.min(branches.len() - 1)],
+                customer: &customer,
+                code: format!("SKL-DEMO{seq:02}"),
+                track_token: format!("sokdemo{seq:02}{}", "x".repeat(13)),
+                source: OrderSource::Toko,
+                status: if open {
+                    OrderStatus::Dicuci
+                } else {
+                    OrderStatus::Selesai
+                },
+                pay_status: if open { PayStatus::BelumBayar } else { PayStatus::Lunas },
+                delivery: DeliveryKind::AntarSendiri,
+                subtotal: total,
+                pickup_fee: 0,
+                total,
+                est_days: 4,
+                paid_at: (!open).then_some(at),
+                completed_at: (!open).then_some(at),
+                created_at: at,
+            })
+            .await?;
+            for pair_no in 1..=pairs {
+                create!(OrderItem {
+                    shop,
+                    order: &order,
+                    pair_no,
+                    services: Json(vec![ItemServiceSnapshot {
+                        service_id: 0,
+                        name: "Deep Clean".to_owned(),
+                        price: 40_000,
+                        est_days: 4
+                    }]),
+                    price: 40_000,
+                })
+                .await?;
+            }
+            if !open && first_done.is_none() {
+                first_done = Some(order);
+            }
+        }
+    }
+
+    if let Some(order) = &first_done {
+        create!(Review {
+            shop,
+            order,
+            customer_id: order.customer_id,
+            rating: 5,
+            comment: Some("Sepatu putih bersih lagi, cepat dan rapi.".to_owned()),
+        })
+        .await?;
+    }
+
+    let tz = shop.timezone.as_str();
+    create!([
+        Voucher {
+            shop,
+            code: "HEMAT10",
+            kind: VoucherType::Persen,
+            value: 10,
+            min_spend: 50_000,
+            max_uses_per_customer: 1,
+            active: true
+        },
+        Voucher {
+            shop,
+            code: "BARU15",
+            kind: VoucherType::Nominal,
+            value: 15_000,
+            min_spend: 0,
+            max_uses_per_customer: 1,
+            segment: Some("baru".to_owned()),
+            active: true
+        },
+    ])
+    .await?;
+
+    let today = today_in(tz);
+    for (idx, (cat, amount, ago, note)) in [
+        (ExpenseCategory::SabunBahan, 185_000, 1, "Sabun & sikat"),
+        (ExpenseCategory::Listrik, 320_000, 3, "Token listrik"),
+        (ExpenseCategory::Gaji, 1_500_000, 4, "Gaji mingguan"),
+        (ExpenseCategory::Sewa, 750_000, 6, "Sewa ruko"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // stays inside this month so the report shows it
+        let date = add_days(today, -ago).max(today.first_of_month());
+        create!(Expense {
+            shop,
+            branch: &branches[idx % branches.len()],
+            category: cat,
+            amount,
+            expense_date: date,
+            note: Some(note.to_owned()),
+            created_by: Some(owner.id),
+        })
+        .await?;
+    }
+
+    let scope = ShopScope::for_user(owner, shop.id).await?;
+    let _ = campaigns::create_manual(
+        &scope,
+        ManualCampaignInput {
+            name: "Promo akhir tahun".to_owned(),
+            segment: None,
+            tag: None,
+            template: "Halo {nama}, sepatu sudah waktunya dicuci lagi? Pesan di {link_toko}".to_owned(),
+            voucher_id: None,
+        },
+    )
+    .await?;
     Ok(())
 }

@@ -526,7 +526,172 @@ function initShareCards(): void {
     });
 }
 
+// "Kirim via WA" posts into a new tab (server records the tap, then redirects that tab to wa.me); drop the card here.
+function initCampaignQueue(): void {
+    document.querySelectorAll<HTMLFormElement>('form[data-queue-send]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            window.setTimeout(() => form.closest<HTMLElement>('[data-queue-entry]')?.remove(), 300);
+        });
+    });
+}
+
+// /loyalti: server renders the preview from the unsaved form (one stamp-card template for every page).
+function initLoyaltyForm(): void {
+    const form = document.querySelector<HTMLFormElement>('form[data-loyalty-form]');
+    if (!form) return;
+    const preview = form.querySelector<HTMLElement>('[data-loyalty-preview]');
+    const list = form.querySelector<HTMLElement>('[data-milestone-list]');
+    const template = form.querySelector<HTMLTemplateElement>('template[data-milestone-template]');
+    const empty = form.querySelector<HTMLElement>('[data-milestone-empty]');
+    let timer = 0;
+    let seq = 0;
+
+    const refresh = (): void => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(async () => {
+            if (!preview || !form.dataset.previewUrl) return;
+            const mine = ++seq;
+            const res = await fetch(form.dataset.previewUrl, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { Accept: 'text/html' },
+            });
+            if (res.ok && mine === seq) preview.innerHTML = await res.text();
+        }, 250);
+    };
+    const field = (name: string): HTMLInputElement | null => form.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    const setValue = (name: string, value: string): void => {
+        const el = field(name);
+        if (el) el.value = value;
+        const picker = form.querySelector<HTMLInputElement>(`[data-color-for="${name}"]`);
+        if (picker && /^#[0-9a-f]{6}$/i.test(value)) picker.value = value;
+    };
+    const reindex = (): void => {
+        list?.querySelectorAll<HTMLElement>('[data-milestone]').forEach((row, i) => {
+            row.querySelectorAll<HTMLInputElement>('[data-field]').forEach((el) => {
+                el.name = `milestones[${i}][${el.dataset.field}]`;
+            });
+            const title = row.querySelector('[data-milestone-title]');
+            if (title) title.textContent = `Hadiah #${i + 1}`;
+            row.querySelector('[data-milestone-remove]')?.setAttribute('aria-label', `Hapus hadiah #${i + 1}`);
+        });
+        if (empty) empty.hidden = (list?.children.length ?? 0) > 0;
+    };
+    const addRow = (values: Record<string, string>): void => {
+        if (!list || !template) return;
+        const row = template.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+        if (!row) return;
+        row.querySelectorAll<HTMLInputElement>('[data-field]').forEach((el) => {
+            const v = values[el.dataset.field ?? ''];
+            if (v !== undefined) el.value = v;
+        });
+        list.append(row);
+        reindex();
+    };
+    const target = (): number => Math.min(30, Math.max(2, Number(field('target_stamps')?.value) || 10));
+    const nextFreeSlot = (): string => {
+        const used = new Set(
+            [...form.querySelectorAll<HTMLInputElement>('[data-field="stamp_number"]')].map((el) => Number(el.value)),
+        );
+        for (let n = target(); n >= 1; n--) if (!used.has(n)) return String(n);
+        return String(target());
+    };
+
+    form.addEventListener('input', (ev) => {
+        const el = ev.target as HTMLInputElement;
+        if (el.dataset.colorFor) setValue(el.dataset.colorFor, el.value);
+        else if (el.name === 'card_bg_color' || el.name === 'card_accent_color') setValue(el.name, el.value);
+        if (el.type !== 'range') refresh();
+    });
+    form.addEventListener('change', (ev) => {
+        const el = ev.target as HTMLSelectElement;
+        if (el.dataset.field === 'reward_service_id' && el.value) {
+            const opt = el.selectedOptions[0];
+            const row = el.closest<HTMLElement>('[data-milestone]');
+            const set = (f: string, v: string): void => {
+                const input = row?.querySelector<HTMLInputElement>(`[data-field="${f}"]`);
+                if (input) input.value = v;
+            };
+            set('reward_type', 'gratis_layanan');
+            set('reward_value', opt.dataset.price ?? '');
+            set('reward_label', `Gratis 1x ${opt.textContent?.replace(/\s*\(.*\)\s*$/, '') ?? ''}`);
+        }
+        refresh();
+    });
+    form.addEventListener('click', (ev) => {
+        const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+        if (!btn) return;
+        if (btn.matches('[data-milestone-remove]')) {
+            btn.closest('[data-milestone]')?.remove();
+            reindex();
+            refresh();
+        } else if (btn.matches('[data-milestone-add]')) {
+            addRow({ stamp_number: nextFreeSlot() });
+            refresh();
+        } else if (btn.matches('[data-loyalty-theme]')) {
+            if (btn.dataset.bg) setValue('card_bg_color', btn.dataset.bg);
+            if (btn.dataset.accent) setValue('card_accent_color', btn.dataset.accent);
+            refresh();
+        } else if (btn.matches('[data-loyalty-sample]')) {
+            setValue('target_stamps', '18');
+            setValue('card_title', 'Kartu Andalan');
+            setValue('card_bg_color', '#173558');
+            setValue('card_accent_color', '#ea580c');
+            setValue('stamp_icon', 'check');
+            const six = form.querySelector<HTMLInputElement>('input[name="card_columns"][value="6"]');
+            if (six) six.checked = true;
+            const svc = template?.content.querySelector<HTMLOptionElement>(
+                '[data-field="reward_service_id"] option[data-price]',
+            );
+            const name = svc?.textContent?.replace(/\s*\(.*\)\s*$/, '') ?? '';
+            const free = (badge: string, fallback: string, value: string, label: string): Record<string, string> =>
+                svc
+                    ? {
+                          badge_text: badge,
+                          reward_type: 'gratis_layanan',
+                          reward_value: svc.dataset.price ?? '',
+                          reward_service_id: svc.value,
+                          reward_label: label,
+                      }
+                    : {
+                          badge_text: badge,
+                          reward_type: 'nominal',
+                          reward_value: value,
+                          reward_service_id: '',
+                          reward_label: fallback,
+                      };
+            if (list) list.innerHTML = '';
+            addRow({
+                stamp_number: '4',
+                badge_text: '15%',
+                reward_type: 'persen',
+                reward_value: '15',
+                reward_service_id: '',
+                reward_label: 'Diskon 15%',
+            });
+            addRow({ stamp_number: '9', ...free('FREE 1', 'Gratis 1x cuci', '30000', `Gratis 1x ${name}`) });
+            addRow({
+                stamp_number: '13',
+                badge_text: '50%',
+                reward_type: 'persen',
+                reward_value: '50',
+                reward_service_id: '',
+                reward_label: 'Diskon 50%',
+            });
+            addRow({ stamp_number: '18', ...free('FREE 2', 'Gratis cuci spesial', '50000', `Gratis ${name}`) });
+            const range = form.querySelector<HTMLInputElement>('input[name="preview_stamps"]');
+            if (range) {
+                range.max = '18';
+                range.value = '6';
+            }
+            refresh();
+        }
+    });
+}
+
 export function initProFeatures(): void {
+    initLoyaltyForm();
+    initCampaignQueue();
     initShareCards();
     initLabelView();
     initQrScanner();

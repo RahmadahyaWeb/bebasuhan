@@ -1,0 +1,117 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header, pro_locked %}
+{% from "components.button" import button %}
+{% from "components.input" import input %}
+
+{% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
+
+{% block content %}
+{% if not pro %}
+    {{ page_header("Voucher") }}
+    {{ pro_locked("Voucher tersedia di paket Pro", "Buat potongan persen atau nominal dengan minimum belanja, kuota, masa berlaku, dan syarat segmen. Pelanggan memakai kodenya di form order online, staf bisa memakainya saat input order di toko.") }}
+{% else %}
+    {{ page_header("Voucher", "Kode potongan untuk order online dan order di toko. Potongan selalu dihitung ulang di server.") }}
+
+    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <h2 class="font-heading text-xl font-semibold tracking-tight">Buat voucher</h2>
+        <form method="POST" action="/voucher" class="mt-4 space-y-4" novalidate>
+            {{ csrf_field() }}
+            <div class="space-y-1.5">
+                <label for="code" class="block type-label font-medium">Kode</label>
+                {{ input("code", value=old("code", ""), invalid=(true if error("code") else false), attrs={"placeholder": "HEMAT10", "autocomplete": "off", "autocapitalize": "characters", "maxlength": "30", "class": "uppercase"}) }}
+                {{ err("code") }}
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                    <label for="kind" class="block type-label font-medium">Jenis potongan</label>
+                    <select id="kind" name="kind" class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base">
+                        <option value="nominal" {{ 'selected' if old("kind", "nominal") == "nominal" }}>Nominal (Rp)</option>
+                        <option value="persen" {{ 'selected' if old("kind", "") == "persen" }}>Persen (%)</option>
+                    </select>
+                </div>
+                <div class="space-y-1.5">
+                    <label for="value" class="block type-label font-medium">Potongan (Rp atau %)</label>
+                    {{ input("value", value=old("value", ""), invalid=(true if error("value") else false), attrs={"inputmode": "numeric", "placeholder": "10000"}) }}
+                    {{ err("value") }}
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <label for="min_spend" class="block type-label font-medium">Minimum belanja (Rp)</label>
+                {{ input("min_spend", value=old("min_spend", ""), invalid=(true if error("min_spend") else false), attrs={"inputmode": "numeric", "placeholder": "0"}) }}
+                <p class="type-body-sm text-muted-foreground">Dihitung dari harga layanan, tanpa ongkir.</p>
+                {{ err("min_spend") }}
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                    <label for="max_uses" class="block type-label font-medium">Kuota total</label>
+                    {{ input("max_uses", value=old("max_uses", ""), invalid=(true if error("max_uses") else false), attrs={"inputmode": "numeric", "placeholder": "Tanpa batas"}) }}
+                    {{ err("max_uses") }}
+                </div>
+                <div class="space-y-1.5">
+                    <label for="max_uses_per_customer" class="block type-label font-medium">Maks per pelanggan</label>
+                    {{ input("max_uses_per_customer", value=old("max_uses_per_customer", "1"), invalid=(true if error("max_uses_per_customer") else false), attrs={"inputmode": "numeric"}) }}
+                    {{ err("max_uses_per_customer") }}
+                </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                    <label for="starts_at" class="block type-label font-medium">Mulai</label>
+                    {{ input("starts_at", value=old("starts_at", ""), type="date", invalid=(true if error("starts_at") else false)) }}
+                    {{ err("starts_at") }}
+                </div>
+                <div class="space-y-1.5">
+                    <label for="expires_at" class="block type-label font-medium">Berakhir</label>
+                    {{ input("expires_at", value=old("expires_at", ""), type="date", invalid=(true if error("expires_at") else false)) }}
+                    <p class="type-body-sm text-muted-foreground">Berlaku sampai akhir hari itu.</p>
+                    {{ err("expires_at") }}
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <label for="segment" class="block type-label font-medium">Khusus segmen</label>
+                <select id="segment" name="segment" class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base">
+                    <option value="">Semua pelanggan</option>
+                    {% for s in segments %}<option value="{{ s.key }}" {{ 'selected' if old("segment", "") == s.key }}>{{ s.label }}</option>{% endfor %}
+                </select>
+            </div>
+            {% call button(variant="primary", size="touch", type="submit") %}Buat voucher{% endcall %}
+        </form>
+    </section>
+
+    <section>
+        <h2 class="font-heading text-xl font-semibold tracking-tight">Daftar voucher</h2>
+        {% if rows|length == 0 %}
+            <p class="mt-3 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada voucher.</p>
+        {% else %}
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for v in rows %}
+                    <li class="p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold tabular-nums">{{ v.code }}</p>
+                                <p class="mt-0.5 text-sm text-muted-foreground">{{ v.summary }}</p>
+                                <p class="mt-0.5 text-sm tabular-nums">
+                                    <span class="{{ 'font-medium' if v.status == 'Aktif' else 'text-muted-foreground' }}">{{ v.status }}</span>
+                                    <span class="text-muted-foreground"> · {{ v.usage }}</span>
+                                </p>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-2">
+                                <form method="POST" action="/voucher/{{ v.id }}/aktif">
+                                    {{ csrf_field() }}
+                                    {% if not v.active %}<input type="hidden" name="active" value="on">{% endif %}
+                                    {% call button(variant="outline", size="touch", type="submit") %}{{ "Matikan" if v.active else "Aktifkan" }}{% endcall %}
+                                </form>
+                                {% if v.deletable %}
+                                    <form method="POST" action="/voucher/{{ v.id }}/hapus" data-confirm="Hapus voucher {{ v.code }}? Voucher ini belum pernah dipakai dan akan dihapus.">
+                                        {{ csrf_field() }}
+                                        {% call button(variant="ghost", size="touch", type="submit") %}Hapus{% endcall %}
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

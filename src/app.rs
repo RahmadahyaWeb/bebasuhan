@@ -39,6 +39,7 @@ pub fn configure() -> ApplicationBuilder {
             views.minijinja(|env| {
                 env.add_function("image_url", |key: String| crate::services::uploads::image_url(&key));
                 env.add_filter("rupiah", |amount: i64| crate::support::format::rupiah(amount));
+                env.add_filter("phone", |phone: String| crate::support::format::phone_display(&phone));
             });
         })
         .with_routing(|routing, _| {

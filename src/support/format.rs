@@ -17,6 +17,19 @@ pub fn rupiah(amount: i64) -> String {
     format!("{sign}Rp{grouped}")
 }
 
+/// "6281234567890" → "0812-3456-7890", like the Next.js `formatPhone`.
+pub fn phone_display(phone: &str) -> String {
+    let Some(rest) = phone.strip_prefix("62") else {
+        return phone.to_owned();
+    };
+    let local = format!("0{rest}");
+    if local.len() > 8 && local.bytes().all(|b| b.is_ascii_digit()) {
+        format!("{}-{}-{}", &local[..4], &local[4..8], &local[8..])
+    } else {
+        local
+    }
+}
+
 pub fn today_in(tz: &str) -> Date {
     laravel::now()
         .in_tz(tz)
@@ -26,6 +39,22 @@ pub fn today_in(tz: &str) -> Date {
 
 pub fn add_days(date: Date, days: i32) -> Date {
     date.plus(i64::from(days).days())
+}
+
+/// Midnight of a shop-local date as an instant.
+pub fn shop_day_start(date: Date, tz: &str) -> Timestamp {
+    date.at(0, 0, 0, 0)
+        .in_tz(tz)
+        .or_else(|_| date.at(0, 0, 0, 0).in_tz("UTC"))
+        .map(|z| z.timestamp())
+        .unwrap_or(Timestamp::UNIX_EPOCH)
+}
+
+/// Shop-local date of an instant.
+pub fn local_date(ts: Timestamp, tz: &str) -> Date {
+    ts.in_tz(tz)
+        .map(|z| z.date())
+        .unwrap_or_else(|_| ts.in_tz("UTC").unwrap().date())
 }
 
 pub fn utc_range_for_shop_today(tz: &str) -> (Timestamp, Timestamp) {

@@ -1,0 +1,6 @@
+{% from "components.stamp_card" import stamp_card %}
+{{ stamp_card(preview.card, preview.shop_name, logo_url=preview.logo_url, customer_name="Budi Santoso", variant="preview") }}
+<div class="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+    <label for="preview-stamps" class="text-xs font-medium text-muted-foreground">Simulasi stempel ({{ preview.preview_stamps }}/{{ preview.card.target }})</label>
+    <input id="preview-stamps" name="preview_stamps" form="loyalty-form" type="range" min="0" max="{{ preview.card.target }}" value="{{ preview.preview_stamps }}" class="w-36 accent-foreground">
+</div>

@@ -1,0 +1,62 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header, empty_state %}
+
+{% block content %}
+{{ page_header("Pelanggan", "Semua pelanggan toko, total order, dan belanja yang sudah lunas.") }}
+
+<div>
+    <form role="search" action="/pelanggan" class="relative">
+        <label for="customer-search" class="sr-only">Cari nama atau nomor WA</label>
+        <input id="customer-search" type="search" name="q" value="{{ q }}" placeholder="Cari nama atau nomor WA" enterkeyhint="search"
+            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+        {% if segment %}<input type="hidden" name="segmen" value="{{ segment }}">{% endif %}
+        {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    </form>
+
+    {% if pro %}
+        <nav aria-label="Filter segmen dan tag" class="-mx-4 mt-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            <ul class="flex w-max items-center gap-2">
+                {% for p in pills %}
+                    <li>
+                        <a href="{{ p.href }}" {% if p.on %}aria-current="page"{% endif %}
+                            class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-out {{ 'bg-foreground text-background' if p.on else 'border border-border bg-background text-foreground hover:bg-muted' }}">{{ p.label }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </nav>
+    {% else %}
+        <p class="mt-3 text-sm text-muted-foreground">Segmen otomatis (baru, langganan, VIP, tidur), tag, dan catatan pelanggan tersedia di paket Pro.</p>
+    {% endif %}
+
+    {% if rows|length == 0 %}
+        <div class="mt-4">
+            {% if filtered %}
+                {{ empty_state("Tidak ada pelanggan yang cocok", "Coba kata kunci atau filter lain.") }}
+            {% else %}
+                {{ empty_state("Belum ada pelanggan", "Pelanggan tercatat otomatis dari order online dan order yang diinput di toko.") }}
+            {% endif %}
+        </div>
+    {% else %}
+        <p class="mt-4 text-sm text-muted-foreground tabular-nums">{{ "200 pelanggan teratas" if rows|length == 200 else rows|length ~ " pelanggan" }}</p>
+        <ul class="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
+            {% for c in rows %}
+                <li>
+                    <a href="/pelanggan/{{ c.id }}" class="flex min-h-16 items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
+                        <div class="min-w-0">
+                            <p class="truncate font-semibold">{{ c.name }}</p>
+                            <p class="mt-0.5 truncate text-sm text-muted-foreground tabular-nums">
+                                {{ "Nomor dihapus" if c.anonymized else c.phone|phone }}{% if c.opt_in %} · Notif WA aktif{% endif %}{% if c.stamps > 0 %} · {{ c.stamps }} stempel{% endif %}
+                            </p>
+                            {% if c.segments %}<p class="mt-0.5 truncate text-sm font-medium text-foreground">{{ c.segments }}</p>{% endif %}
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <p class="font-semibold tabular-nums">{{ c.paid_total|rupiah }}</p>
+                            <p class="mt-0.5 text-sm text-muted-foreground tabular-nums">{{ c.order_count }} order{% if c.last_order %} · {{ c.last_order }}{% endif %}</p>
+                        </div>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>
+{% endblock %}

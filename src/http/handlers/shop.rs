@@ -9,10 +9,10 @@ use laravel::validation::{ValidRequest, invalid};
 use laravel::view::View;
 use serde::Serialize;
 
-use crate::actions::{payments, wa_optins, warranty};
+use crate::actions::{payments, reviews, wa_optins, warranty};
 use crate::models::{
-    Branch, DeliveryKind, GalleryPhoto, LoyaltyMilestone, LoyaltyProgram, Order, OrderItem, OrderPhoto, OrderPhotoKind,
-    OrderStatusLog, PayStatus, Plan, PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto, WarrantyClaim,
+    Branch, DeliveryKind, GalleryPhoto, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderStatusLog, PayStatus, Plan,
+    PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto, WarrantyClaim,
 };
 use crate::services::{
     qris,
@@ -55,23 +55,6 @@ struct ReviewsSummary {
     items: Vec<PublicReviewItem>,
 }
 
-#[derive(Serialize)]
-struct LoyaltySlotView {
-    number: i32,
-    badge_text: Option<String>,
-}
-
-#[derive(Serialize)]
-struct LoyaltyPreviewView {
-    card_title: String,
-    card_bg_color: String,
-    card_accent_color: String,
-    card_columns: i32,
-    card_note: Option<String>,
-    mode_label: &'static str,
-    slots: Vec<LoyaltySlotView>,
-}
-
 pub async fn show(slug: String) -> laravel::Result<View> {
     let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
         return Err(laravel::abort(404));
@@ -108,46 +91,7 @@ pub async fn show(slug: String) -> laravel::Result<View> {
         .get()
         .await?;
 
-    let loyalty_preview = if shop.plan == Plan::Pro {
-        if let Some(program) =
-            LoyaltyProgram::first_where(LoyaltyProgram::shop_id.eq(shop.id) & LoyaltyProgram::active.eq(true)).await?
-        {
-            let milestones = LoyaltyMilestone::query()
-                .filter(LoyaltyMilestone::shop_id.eq(shop.id))
-                .order_by(LoyaltyMilestone::stamp_number.asc())
-                .get()
-                .await?;
-
-            let slots = (1..=program.target_stamps.clamp(2, 30))
-                .map(|number| {
-                    let badge_text = milestones
-                        .iter()
-                        .find(|m| m.stamp_number == number)
-                        .map(|m| m.badge_text.clone());
-                    LoyaltySlotView { number, badge_text }
-                })
-                .collect();
-
-            let mode_label = match program.mode {
-                crate::models::LoyaltyMode::PerPasang => "1 stempel per pasang selesai & lunas",
-                crate::models::LoyaltyMode::PerOrder => "1 stempel per order selesai & lunas",
-            };
-
-            Some(LoyaltyPreviewView {
-                card_title: program.card_title,
-                card_bg_color: program.card_bg_color,
-                card_accent_color: program.card_accent_color,
-                card_columns: program.card_columns.clamp(3, 6),
-                card_note: program.card_note,
-                mode_label,
-                slots,
-            })
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    let loyalty_preview = crate::actions::loyalty::public_preview(&shop).await?;
 
     let visible_reviews = Review::query()
         .with(Review::customer)
@@ -456,6 +400,43 @@ pub struct PaymentProofForm {
 
 #[laravel::input]
 #[validate(anyone)]
+pub struct ReviewForm {
+    pub rating: Option<i32>,
+    #[validate(max_length(600))]
+    pub comment: Option<String>,
+}
+
+/// Public review on the track link (PRD B2): 10 per minute per IP and 3 per 10 minutes per link.
+pub async fn store_review(Params(token): Params<String>, input: ValidRequest<ReviewForm>) -> laravel::Result<Redirect> {
+    let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
+        return Err(laravel::abort(404));
+    };
+    let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
+        return Err(laravel::abort(404));
+    };
+    if shop.is_suspended() {
+        return Err(laravel::abort(404));
+    }
+    let (form, request) = input.into_parts();
+    let ip = request.ip();
+    let limited = rate_limit::attempt(&format!("review-ip:{ip}"), Limit::per_minute(10))
+        .await?
+        .is_err()
+        || rate_limit::attempt(&format!("review-token:{token}"), Limit::per(3, 10.minutes()))
+            .await?
+            .is_err();
+    if limited {
+        invalid!(rating => "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.");
+    }
+    let comment: String = form.comment.unwrap_or_default().chars().take(600).collect();
+    match reviews::submit_review(&shop, &token, form.rating.unwrap_or(0), &comment).await? {
+        Ok(()) => Ok(Redirect::to(format!("/t/{token}#ulasan")).with("status", "Terima kasih atas ulasanmu.")),
+        Err(msg) => invalid!(rating => msg),
+    }
+}
+
+#[laravel::input]
+#[validate(anyone)]
 pub struct WarrantyClaimForm {
     pub item_id: Option<u64>,
     #[validate(required.message("Tulis alasan klaim garansi (5 sampai 500 karakter)."))]
@@ -722,6 +703,20 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         })
     };
     let can_reorder = shop.is_pro() && order.parent_order_id.is_none();
+    let review_open = order.status == OrderStatus::Selesai;
+    let review = if review_open {
+        Review::first_where(Review::shop_id.eq(shop.id) & Review::order_id.eq(order.id))
+            .await?
+            .map(|r| data! { rating => r.rating, comment => r.comment })
+    } else {
+        None
+    };
+    let google_review_url = shop
+        .google_place_id
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .map(crate::services::maps::google_review_url);
+    let stamp = crate::actions::loyalty::customer_card(&shop, order.customer_id).await?;
 
     head::merge(
         Head::new()
@@ -737,6 +732,10 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         data! {
             warranty,
             can_reorder,
+            review_open,
+            review,
+            google_review_url,
+            stamp,
             shop_link,
             shop_accent_color => shop.accent_color,
             shop_name => shop.name,

@@ -1,0 +1,187 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header, pro_locked %}
+{% from "components.button" import button %}
+
+{% set select_cls = "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" %}
+{% set input_cls = "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive" %}
+{% macro ferr(name) %}{% if form_errors[name] %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ form_errors[name] }}</p>{% endif %}{% endmacro %}
+
+{% macro milestone_row(m, idx, services) %}
+<li class="rounded-xl border border-border bg-muted/30 p-3.5" data-milestone>
+    <div class="flex items-center justify-between gap-2">
+        <p class="text-sm font-semibold" data-milestone-title>Hadiah #{{ idx + 1 }}</p>
+        <button type="button" data-milestone-remove aria-label="Hapus hadiah #{{ idx + 1 }}" class="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+        </button>
+    </div>
+    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Di stempel ke-</span>
+            <input name="milestones[{{ idx }}][stamp_number]" data-field="stamp_number" type="number" min="1" max="30" inputmode="numeric" value="{{ m.stamp_number }}" class="{{ input_cls }}"></label>
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Teks di lingkaran (maks 12)</span>
+            <input name="milestones[{{ idx }}][badge_text]" data-field="badge_text" maxlength="12" placeholder="15% / FREE 1" value="{{ m.badge_text }}" class="{{ input_cls }}"></label>
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Jenis hadiah</span>
+            <select name="milestones[{{ idx }}][reward_type]" data-field="reward_type" class="{{ select_cls }}">
+                <option value="persen" {{ 'selected' if m.reward_type == 'persen' }}>Diskon (%)</option>
+                <option value="nominal" {{ 'selected' if m.reward_type == 'nominal' }}>Potongan harga (Rp)</option>
+                <option value="gratis_layanan" {{ 'selected' if m.reward_type == 'gratis_layanan' }}>Gratis layanan</option>
+            </select></label>
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Pilih layanan gratis</span>
+            <select name="milestones[{{ idx }}][reward_service_id]" data-field="reward_service_id" class="{{ select_cls }}">
+                <option value="">Nominal khusus (tanpa pilih layanan)</option>
+                {% for s in services %}<option value="{{ s.id }}" data-price="{{ s.price }}" {{ 'selected' if m.reward_service_id == s.id|string }}>{{ s.name }} ({{ s.price|rupiah }})</option>{% endfor %}
+            </select></label>
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Nilai hadiah (% atau Rp)</span>
+            <input name="milestones[{{ idx }}][reward_value]" data-field="reward_value" type="number" min="0" inputmode="numeric" value="{{ m.reward_value }}" class="{{ input_cls }}"></label>
+        <label class="grid gap-1.5"><span class="text-sm font-medium">Keterangan hadiah</span>
+            <input name="milestones[{{ idx }}][reward_label]" data-field="reward_label" maxlength="80" placeholder="Contoh: Gratis 1x Regular Clean" value="{{ m.reward_label }}" class="{{ input_cls }}"></label>
+    </div>
+</li>
+{% endmacro %}
+
+{% block content %}
+{% if not pro %}
+    {{ page_header("Kartu stempel") }}
+    {{ pro_locked("Kartu stempel tersedia di paket Pro", "Pelanggan mengumpulkan stempel tiap order selesai dan lunas. Atur desain kartu, banyak milestone hadiah, dan voucher otomatis.") }}
+{% else %}
+    {{ page_header("Kartu stempel", "Desain kartu loyalti toko, tentukan jumlah slot, dan pasang hadiah di nomor stempel mana pun.") }}
+
+    <form id="loyalty-form" method="POST" action="/loyalti" data-loyalty-form data-preview-url="/loyalti/pratinjau" novalidate class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        {{ csrf_field() }}
+        <aside aria-label="Pratinjau kartu stempel" class="lg:order-2 lg:sticky lg:top-6">
+            <div class="rounded-2xl border border-border bg-card p-4">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="font-heading text-base font-semibold">Pratinjau kartu</p>
+                        <p class="text-xs text-muted-foreground">Tampilan di halaman toko &amp; link lacak</p>
+                    </div>
+                    <button type="button" data-loyalty-sample class="inline-flex min-h-10 items-center rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">Contoh 18 slot</button>
+                </div>
+                <div data-loyalty-preview aria-live="polite">{% include "dashboard.loyalty.preview" %}</div>
+            </div>
+        </aside>
+
+        <div class="min-w-0 space-y-5 lg:order-1">
+            <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                <label class="flex min-h-11 items-start justify-between gap-3">
+                    <span>
+                        <span class="block font-semibold">Kartu stempel aktif</span>
+                        <span class="block text-sm text-muted-foreground">Stempel diberikan otomatis saat order selesai dan sudah lunas.</span>
+                    </span>
+                    <input type="checkbox" name="active" value="on" {% if state.active %}checked{% endif %} class="mt-1 size-5 shrink-0 accent-foreground">
+                </label>
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <label class="grid gap-1.5"><span class="text-sm font-medium">Hitungan stempel</span>
+                        <select name="mode" class="{{ select_cls }}">
+                            <option value="per_pasang" {{ 'selected' if state.mode == 'per_pasang' }}>1 stempel per pasang</option>
+                            <option value="per_order" {{ 'selected' if state.mode == 'per_order' }}>1 stempel per order</option>
+                        </select></label>
+                    <div class="grid gap-1.5">
+                        <label for="target_stamps" class="text-sm font-medium">Jumlah slot kartu (2–30)</label>
+                        <input id="target_stamps" name="target_stamps" type="number" min="2" max="30" inputmode="numeric" value="{{ state.target_stamps }}" {% if form_errors.target_stamps %}aria-invalid="true"{% endif %} class="{{ input_cls }}">
+                        {{ ferr("target_stamps") }}
+                    </div>
+                    <label class="grid gap-1.5"><span class="text-sm font-medium">Saat kartu sudah penuh</span>
+                        <select name="after_full_mode" class="{{ select_cls }}">
+                            <option value="auto_reset_carry" {{ 'selected' if state.after_full_mode == 'auto_reset_carry' }}>Reset otomatis, sisa stempel lanjut ke kartu baru</option>
+                            <option value="auto_reset" {{ 'selected' if state.after_full_mode == 'auto_reset' }}>Reset otomatis ke 0 tanpa bawa sisa stempel</option>
+                            <option value="stop" {{ 'selected' if state.after_full_mode == 'stop' }}>Berhenti setelah kartu penuh sampai direset manual</option>
+                        </select></label>
+                    <div class="grid gap-1.5">
+                        <label for="valid_days" class="text-sm font-medium">Masa berlaku voucher (hari)</label>
+                        <input id="valid_days" name="valid_days" type="number" min="1" max="365" inputmode="numeric" value="{{ state.valid_days }}" {% if form_errors.valid_days %}aria-invalid="true"{% endif %} class="{{ input_cls }}">
+                        {{ ferr("valid_days") }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                <h2 class="font-heading text-lg font-semibold">Tampilan kartu</h2>
+                <div class="mt-4 space-y-4">
+                    <div class="grid gap-1.5">
+                        <label for="card_title" class="text-sm font-medium">Judul kartu</label>
+                        <input id="card_title" name="card_title" maxlength="60" placeholder="Kartu Andalan" value="{{ state.card_title }}" {% if form_errors.card_title %}aria-invalid="true"{% endif %} class="{{ input_cls }}">
+                        {{ ferr("card_title") }}
+                    </div>
+                    <div>
+                        <p class="mb-2 text-sm font-medium">Tema warna cepat</p>
+                        <div class="flex flex-wrap gap-2">
+                            {% for p in presets %}
+                                <button type="button" data-loyalty-theme data-bg="{{ p.bg }}" data-accent="{{ p.accent }}" class="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-muted/60">
+                                    <span class="flex items-center -space-x-1" aria-hidden="true">
+                                        <span class="size-4 rounded-full border border-black/15" style="background-color: {{ p.bg }};"></span>
+                                        <span class="size-4 rounded-full border border-black/15" style="background-color: {{ p.accent }};"></span>
+                                    </span>
+                                    <span>{{ p.name }}</span>
+                                </button>
+                            {% endfor %}
+                            <button type="button" data-loyalty-theme data-bg="{{ shop_accent }}" class="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-muted/60">
+                                <span class="size-4 rounded-full border border-black/15" style="background-color: {{ shop_accent }};" aria-hidden="true"></span>
+                                <span>Pakai warna toko</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        {% for f in [("card_bg_color", "Warna latar kartu"), ("card_accent_color", "Warna stempel & hadiah")] %}
+                            <div class="grid gap-1.5">
+                                <label for="{{ f[0] }}" class="text-sm font-medium">{{ f[1] }}</label>
+                                <div class="flex gap-2">
+                                    <input type="color" data-color-for="{{ f[0] }}" value="{{ state[f[0]] if state[f[0]]|length == 7 else '#000000' }}" aria-label="Pilih {{ f[1]|lower }}" class="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-input bg-background p-1">
+                                    <input id="{{ f[0] }}" name="{{ f[0] }}" maxlength="7" value="{{ state[f[0]] }}" {% if form_errors[f[0]] %}aria-invalid="true"{% endif %} class="{{ input_cls }} font-mono uppercase">
+                                </div>
+                                {{ ferr(f[0]) }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <fieldset class="grid gap-1.5">
+                            <legend class="mb-1.5 text-sm font-medium">Kolom per baris</legend>
+                            <div class="grid grid-cols-4 gap-2">
+                                {% for c in ["3", "4", "5", "6"] %}
+                                    <label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-input text-sm font-semibold has-checked:border-foreground has-checked:bg-foreground has-checked:text-background">
+                                        <input type="radio" name="card_columns" value="{{ c }}" class="sr-only" {{ 'checked' if state.card_columns == c }}>{{ c }}
+                                    </label>
+                                {% endfor %}
+                            </div>
+                            {{ ferr("card_columns") }}
+                        </fieldset>
+                        <label class="grid gap-1.5"><span class="text-sm font-medium">Ikon stempel terisi</span>
+                            <select name="stamp_icon" class="{{ select_cls }}">
+                                {% for ic in [("check", "Centang"), ("star", "Bintang"), ("sparkle", "Kilap"), ("logo", "Logo toko")] %}
+                                    <option value="{{ ic[0] }}" {{ 'selected' if state.stamp_icon == ic[0] }} {{ 'disabled' if ic[0] == 'logo' and not has_logo }}>{{ ic[1] }}</option>
+                                {% endfor %}
+                            </select></label>
+                    </div>
+                    <div class="grid gap-1.5">
+                        <label for="card_note" class="text-sm font-medium">Catatan atau syarat singkat (opsional)</label>
+                        <textarea id="card_note" name="card_note" maxlength="240" rows="2" placeholder="Contoh: Berlaku untuk semua layanan cuci sepatu." class="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-base">{{ state.card_note }}</textarea>
+                        <p class="type-body-sm text-muted-foreground">Tampil di bagian bawah kartu stempel.</p>
+                        {{ ferr("card_note") }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-heading text-lg font-semibold">Hadiah di slot tertentu</h2>
+                        <p class="mt-0.5 text-sm text-muted-foreground">Pasang satu atau beberapa hadiah di nomor stempel mana pun (misal slot 4, 9, 13, 18).</p>
+                    </div>
+                    <button type="button" data-milestone-add class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border px-3.5 text-sm font-medium hover:bg-muted">+ Tambah hadiah</button>
+                </div>
+                {% if form_errors.milestones %}<p id="milestones-error" class="mt-3 type-body-sm text-destructive" role="alert">{{ form_errors.milestones }}</p>{% endif %}
+                <p data-milestone-empty class="mt-4 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground" {% if state.milestones %}hidden{% endif %}>Belum ada hadiah. Tekan "Tambah hadiah" untuk memasang hadiah di salah satu slot stempel.</p>
+                <ul data-milestone-list class="mt-4 space-y-3">
+                    {% for m in state.milestones %}{{ milestone_row(m, loop.index0, services) }}{% endfor %}
+                </ul>
+                <template data-milestone-template>{{ milestone_row({"stamp_number": "", "badge_text": "15%", "reward_type": "persen", "reward_value": "15", "reward_service_id": "", "reward_label": "Diskon 15%"}, 0, services) }}</template>
+                <noscript>
+                    <p class="mt-3 text-sm text-muted-foreground">Tambah hadiah baru: isi baris kosong di bawah. Kosongkan semua kolom satu hadiah untuk menghapusnya.</p>
+                    <ul class="mt-3">{{ milestone_row({"stamp_number": "", "badge_text": "", "reward_type": "persen", "reward_value": "", "reward_service_id": "", "reward_label": ""}, state.milestones|length, services) }}</ul>
+                </noscript>
+            </section>
+
+            {% call button(variant="primary", size="touch", type="submit") %}Simpan{% endcall %}
+        </div>
+    </form>
+{% endif %}
+{% endblock %}

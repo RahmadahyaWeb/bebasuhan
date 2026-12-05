@@ -1,0 +1,141 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button %}
+{% from "components.input" import input %}
+
+{% block content %}
+{% if not pro %}
+    {{ page_header("Laporan", "Ringkasan hari ini, " ~ date_label ~ ".") }}
+    <dl class="grid grid-cols-2 divide-x divide-border rounded-2xl border border-border bg-card">
+        <div class="p-4">
+            <dt class="text-sm text-muted-foreground">Omzet lunas hari ini</dt>
+            <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ revenue|rupiah }}</dd>
+        </div>
+        <div class="p-4">
+            <dt class="text-sm text-muted-foreground">Order masuk hari ini</dt>
+            <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ orders }}</dd>
+        </div>
+    </dl>
+    <p class="max-w-prose text-sm text-muted-foreground">Paket Gratis hanya menampilkan ringkasan hari ini. Laporan per bulan atau rentang tanggal, layanan terlaris, daftar belum lunas, perbandingan cabang, pengeluaran dan laba bersih, serta ekspor Excel tersedia di paket Pro.</p>
+    <div><a href="/langganan" class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-base font-medium text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]">Lihat paket Pro</a></div>
+{% else %}
+    {{ page_header("Laporan", description) }}
+
+    <div>
+        <form method="GET" action="/laporan" class="flex flex-wrap items-end gap-2">
+            <div class="grid w-44 gap-1">
+                <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Bulan</label>
+                {{ input("bulan", value=month, type="month") }}
+            </div>
+            {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
+        </form>
+        <details class="mt-2">
+            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Rentang tanggal</summary>
+            <form method="GET" action="/laporan" class="mt-2 flex flex-wrap items-end gap-2">
+                <div class="grid w-44 gap-1">
+                    <label for="dari" class="text-[13px] leading-4 font-medium text-muted-foreground">Dari</label>
+                    {{ input("dari", value=from, type="date") }}
+                </div>
+                <div class="grid w-44 gap-1">
+                    <label for="sampai" class="text-[13px] leading-4 font-medium text-muted-foreground">Sampai</label>
+                    {{ input("sampai", value=last, type="date") }}
+                </div>
+                {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
+            </form>
+        </details>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="text-sm font-medium">Unduh Excel:</span>
+        {% for e in exports %}
+            <a href="{{ e.href }}" download class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+                {{ e.label }}
+            </a>
+        {% endfor %}
+    </div>
+
+    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <p class="text-sm text-muted-foreground">Omzet lunas (menurut tanggal lunas)</p>
+        <p class="mt-1 font-heading text-[32px] leading-10 font-semibold tabular-nums">{{ revenue|rupiah }}</p>
+        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-4 sm:grid-cols-4">
+            <div><dt class="text-[13px] leading-4 text-muted-foreground">Pengeluaran</dt><dd class="font-semibold tabular-nums">{{ expenses|rupiah }}</dd></div>
+            <div><dt class="text-[13px] leading-4 text-muted-foreground">Laba bersih</dt><dd class="font-semibold tabular-nums {{ 'text-destructive' if net_profit < 0 }}">{{ net_profit|rupiah }}</dd></div>
+            <div><dt class="text-[13px] leading-4 text-muted-foreground">Order masuk</dt><dd class="font-semibold tabular-nums">{{ orders }} order</dd></div>
+            <div><dt class="text-[13px] leading-4 text-muted-foreground">Sepatu</dt><dd class="font-semibold tabular-nums">{{ pairs }} pasang</dd></div>
+        </dl>
+    </section>
+
+    <section>
+        <h2 class="font-heading text-xl font-semibold tracking-tight">Omzet harian</h2>
+        {% if days|length == 0 %}
+            <p class="mt-3 text-sm text-muted-foreground">Belum ada order lunas di periode ini.</p>
+        {% else %}
+            <ul class="mt-3 grid gap-1.5">
+                {% for d in days %}
+                    <li class="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3 text-sm tabular-nums">
+                        <span class="text-muted-foreground">{{ d.label }}</span>
+                        <span class="h-2.5 rounded-full bg-muted"><span class="block h-full rounded-full bg-foreground" style="width: {{ d.width }}%"></span></span>
+                        <span class="font-medium">{{ d.revenue|rupiah }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        {% if monthly|length > 1 %}
+            <ul class="mt-4 grid gap-1 text-sm tabular-nums">
+                {% for m in monthly %}<li class="flex justify-between"><span>{{ m.label }}</span><span class="font-medium">{{ m.revenue|rupiah }}</span></li>{% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2 class="font-heading text-xl font-semibold tracking-tight">Layanan terlaris</h2>
+        {% if services|length == 0 %}
+            <p class="mt-3 text-sm text-muted-foreground">Belum ada order di periode ini.</p>
+        {% else %}
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for s in services %}
+                    <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm tabular-nums">
+                        <span class="min-w-0 font-medium break-words">{{ s.name }}</span>
+                        <span class="shrink-0 text-right">{{ s.pairs }} pasang · <span class="font-medium">{{ s.value|rupiah }}</span></span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    {% if per_branch|length > 1 %}
+        <section>
+            <h2 class="font-heading text-xl font-semibold tracking-tight">Per cabang</h2>
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for b in per_branch %}
+                    <li class="px-4 py-3 text-sm tabular-nums">
+                        <div class="flex justify-between gap-3"><span class="font-semibold">{{ b.name }}</span><span class="font-semibold">{{ b.revenue|rupiah }}</span></div>
+                        <p class="mt-0.5 text-muted-foreground">{{ b.orders }} order · pengeluaran {{ b.expenses|rupiah }} · laba <span class="{{ 'text-destructive' if b.profit < 0 else 'text-foreground' }}">{{ b.profit|rupiah }}</span></p>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    <section>
+        <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 class="font-heading text-xl font-semibold tracking-tight">Belum lunas</h2>
+            <p class="text-sm tabular-nums">{{ unpaid_count }} order · <span class="font-semibold">{{ unpaid_total|rupiah }}</span></p>
+        </div>
+        <p class="mt-1 text-sm text-muted-foreground">Semua order aktif yang belum lunas, tidak tergantung periode.</p>
+        {% if unpaid|length > 0 %}
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for o in unpaid %}
+                    <li>
+                        <a href="/order/{{ o.id }}/nota" class="flex items-center justify-between gap-3 px-4 py-3 text-sm tabular-nums transition-colors duration-150 hover:bg-muted/60">
+                            <span class="min-w-0"><span class="block font-medium">{{ o.code }}</span><span class="block truncate text-muted-foreground">{{ o.customer }} · {{ o.pay }}</span></span>
+                            <span class="shrink-0 font-medium">{{ o.total|rupiah }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

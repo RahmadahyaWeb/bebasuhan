@@ -1,6 +1,9 @@
 mod audit_log;
 mod branch;
+mod campaign;
 mod customer;
+mod customer_tag;
+mod expense;
 mod gallery_photo;
 mod loyalty_program;
 mod order;
@@ -27,10 +30,14 @@ mod webhook_log;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use branch::{Branch, BranchFactory, BranchPolicy};
+pub use campaign::{Campaign, CampaignKind, CampaignQueueEntry, QueueStatus};
 pub use customer::{Customer, CustomerFactory, CustomerPolicy};
+pub use customer_tag::CustomerTag;
+pub use expense::{Expense, ExpenseCategory};
 pub use gallery_photo::{GalleryPhoto, GalleryPhotoFactory, GalleryPhotoPolicy};
 pub use loyalty_program::{
-    AfterFullMode, LoyaltyMilestone, LoyaltyMode, LoyaltyProgram, LoyaltyProgramFactory, LoyaltyRewardType, StampIcon,
+    AfterFullMode, LoyaltyMilestone, LoyaltyMode, LoyaltyProgram, LoyaltyProgramFactory, LoyaltyRewardType,
+    LoyaltyStamp, LoyaltyStampReward, StampIcon,
 };
 pub use order::{DeliveryKind, Order, OrderFactory, OrderPolicy, OrderSource, PayStatus};
 pub use order_item::OrderItem;

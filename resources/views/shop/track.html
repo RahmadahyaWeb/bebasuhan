@@ -1,6 +1,7 @@
 {% extends "layouts.shop" %}
 {% from "components.badge" import status_badge %}
 {% from "components.banner" import flash_banner, error_summary %}
+{% from "components.stamp_card" import stamp_card %}
 
 {% block theme_color %}#ffffff{% endblock %}
 
@@ -425,6 +426,62 @@
                         </form>
                     </details>
                 {% endif %}
+            </section>
+        {% endif %}
+
+        {% if review_open %}
+            {# Internal review + Google button. The Google link is shown to everyone, before and after reviewing and whatever the rating (no review gating, PRD B2). #}
+            <section id="ulasan" aria-labelledby="review-heading" class="scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] rounded-2xl border border-border bg-card p-5">
+                <h2 id="review-heading" class="font-heading text-lg leading-6 font-semibold">{{ "Terima kasih atas ulasanmu" if review else "Gimana hasilnya?" }}</h2>
+                {% if review %}
+                    <div class="mt-2">
+                        <p class="flex items-center gap-0.5" aria-label="{{ review.rating }} dari 5 bintang">
+                            {% for n in range(1, 6) %}
+                                <svg viewBox="0 0 24 24" class="size-5 {{ 'fill-brand text-brand' if n <= review.rating else 'fill-none text-border' }}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+                            {% endfor %}
+                        </p>
+                        {% if review.comment %}<p class="mt-2 text-sm text-foreground/85">{{ review.comment }}</p>{% endif %}
+                    </div>
+                {% else %}
+                    <form method="POST" action="/t/{{ track_token }}/ulasan" class="mt-3">
+                        {{ csrf_field() }}
+                        <fieldset>
+                            <legend class="text-sm text-muted-foreground">Ulasanmu tampil di halaman toko dengan nama depan saja.</legend>
+                            {# DOM order 5→1 shown reversed, so ":checked ~ label" fills the chosen star and every star before it. #}
+                            <div class="mt-2 flex flex-row-reverse justify-end gap-1">
+                                {% for n in [5, 4, 3, 2, 1] %}
+                                    <input type="radio" id="rating-{{ n }}" name="rating" value="{{ n }}" class="sr-only" {{ 'checked' if old('rating', '')|string == n|string }} required>
+                                    <label for="rating-{{ n }}" class="cursor-pointer rounded-full p-1.5 text-input [:checked~&]:text-brand [:focus-visible+&]:ring-3 [:focus-visible+&]:ring-ring/50 hover:text-brand/70">
+                                        <span class="sr-only">{{ n }} bintang</span>
+                                        <svg viewBox="0 0 24 24" class="size-8 fill-current transition-colors duration-150" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        </fieldset>
+                        <label class="mt-3 grid gap-1.5">
+                            <span class="text-sm font-semibold">Komentar (opsional)</span>
+                            <textarea name="comment" maxlength="500" class="min-h-20 w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">{{ old('comment', '') }}</textarea>
+                        </label>
+                        {% if error('rating') %}<p role="alert" class="mt-2 text-sm text-destructive">{{ error('rating') }}</p>{% endif %}
+                        <button type="submit" class="mt-3 inline-flex h-11 items-center rounded-full bg-brand px-5 text-base font-medium text-brand-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-brand/90 active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">Kirim ulasan</button>
+                    </form>
+                {% endif %}
+                {% if google_review_url %}
+                    <div class="mt-4 border-t border-border pt-4">
+                        <p class="text-sm text-muted-foreground">Mau bantu toko ini ditemukan orang lain? Tulis juga di Google Maps.</p>
+                        <a href="{{ google_review_url }}" target="_blank" rel="noreferrer" class="mt-2 inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-5 text-base font-medium transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                            Ulas di Google Maps
+                            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                        </a>
+                    </div>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if stamp %}
+            <section aria-labelledby="stamp-heading">
+                <h2 id="stamp-heading" class="mb-3 font-heading text-lg leading-6 font-semibold">Kartu stempel</h2>
+                {{ stamp_card(stamp, shop_name, logo_url=(image_url(shop_logo) if shop_logo else ""), customer_name=customer_first_name, variant="live") }}
             </section>
         {% endif %}
 

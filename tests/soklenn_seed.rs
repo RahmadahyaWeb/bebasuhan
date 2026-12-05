@@ -1,4 +1,7 @@
-use app::models::{Branch, GalleryPhoto, Plan, Service, Shop, ShopMember, ShopPhoto, ShopRole};
+use app::models::{
+    Branch, Campaign, Customer, Expense, GalleryPhoto, Plan, Review, Service, Shop, ShopMember, ShopPhoto, ShopRole,
+    Voucher,
+};
 use app::seeders;
 use app::services::uploads::UPLOADS_DISK;
 use laravel::storage;
@@ -70,6 +73,16 @@ async fn soklenn_seed_command_runs_idempotently(app: Application) -> laravel::Re
 
     let count = Shop::query().filter(Shop::slug.eq("soklenn")).count().await?;
     assert_eq!(count, 1);
+
+    // Phase 6 demo data, seeded once.
+    let shop = Shop::query().filter(Shop::slug.eq("soklenn")).first_or_fail().await?;
+    let id = shop.id;
+    assert_eq!(Customer::query().filter(Customer::shop_id.eq(id)).count().await?, 5);
+    assert_eq!(Voucher::query().filter(Voucher::shop_id.eq(id)).count().await?, 2);
+    assert_eq!(Expense::query().filter(Expense::shop_id.eq(id)).count().await?, 4);
+    assert_eq!(Review::query().filter(Review::shop_id.eq(id)).count().await?, 1);
+    assert_eq!(Campaign::query().filter(Campaign::shop_id.eq(id)).count().await?, 1);
+    assert!(shop.google_place_id.is_some());
 
     Ok(())
 }

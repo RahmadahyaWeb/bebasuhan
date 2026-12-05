@@ -1,0 +1,63 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button %}
+
+{% block content %}
+{{ page_header("Ulasan", "Ulasan pelanggan dari link lacak. Kamu bisa menyembunyikan ulasan dari halaman toko, tapi tidak bisa mengubah isinya.") }}
+
+<section aria-labelledby="qr-heading" class="rounded-2xl border border-border p-4 sm:p-5">
+    <h2 id="qr-heading" class="font-heading text-xl font-semibold tracking-tight">QR ulasan Google Maps</h2>
+    {% if has_place_id %}
+        <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
+            <img src="/ulasan/qr?format=png" alt="Bingkai QR ulasan Google Maps {{ shop_name }}" width="1240" height="1748" loading="lazy" class="h-auto w-44 shrink-0 rounded-xl border border-border bg-background">
+            <div class="min-w-0">
+                <p class="max-w-prose text-sm text-muted-foreground">Cetak dan taruh di meja kasir atau tempel di kantong sepatu. Kodenya membuka form ulasan Google Maps toko kamu langsung. Jangan janjikan hadiah untuk ulasan Google.</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    {% for f in [("pdf-a5", "PDF A5"), ("pdf-a6", "PDF A6"), ("png", "PNG")] %}
+                        <a href="/ulasan/qr?format={{ f[0] }}" download class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                            {{ f[1] }}
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <p class="mt-2 text-sm text-muted-foreground">Isi link Google Maps toko dulu supaya QR bisa dibuat. <a href="/mulai/maps" class="font-medium text-foreground underline underline-offset-4">Atur Google Maps</a></p>
+    {% endif %}
+</section>
+
+<section>
+    <h2 class="font-heading text-xl font-semibold tracking-tight">Ulasan pelanggan</h2>
+    {% if rows|length > 0 %}
+        <p class="mt-2 text-sm text-muted-foreground tabular-nums">
+            <span class="font-heading text-2xl font-semibold text-foreground">{{ average or "–" }}</span> / 5 dari {{ visible_count }} ulasan tampil{% if hidden_count > 0 %} · {{ hidden_count }} disembunyikan{% endif %}
+        </p>
+        <ul class="mt-4 divide-y divide-border rounded-2xl border border-border bg-card">
+            {% for r in rows %}
+                <li class="p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="flex items-center gap-2">
+                                <span class="font-semibold">{{ r.name }}</span>
+                                <span class="flex gap-0.5" aria-label="{{ r.rating }} dari 5 bintang">
+                                    {% for n in range(1, 6) %}<svg viewBox="0 0 24 24" class="size-4 {{ 'fill-foreground text-foreground' if n <= r.rating else 'fill-none text-border' }}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>{% endfor %}
+                                </span>
+                            </p>
+                            {% if r.comment %}<p class="mt-1 text-sm text-foreground/85">{{ r.comment }}</p>{% endif %}
+                            <p class="mt-1 text-[13px] leading-4 text-muted-foreground tabular-nums">{{ r.meta }}</p>
+                        </div>
+                        <form method="POST" action="/ulasan/{{ r.id }}/tampil">
+                            {{ csrf_field() }}
+                            {% if not r.hidden %}<input type="hidden" name="hidden" value="on">{% endif %}
+                            {% call button(variant="outline", size="touch", type="submit") %}{{ "Tampilkan" if r.hidden else "Sembunyikan" }}{% endcall %}
+                        </form>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="mt-3 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada ulasan. Pelanggan bisa memberi ulasan dari link lacak setelah order selesai.</p>
+    {% endif %}
+</section>
+{% endblock %}

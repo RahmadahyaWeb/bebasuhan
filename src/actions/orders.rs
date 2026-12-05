@@ -4,7 +4,7 @@ use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
-use crate::actions::{audit, wa_customer, wa_owner};
+use crate::actions::{audit, customers, loyalty, wa_customer, wa_owner};
 use crate::models::{
     Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderSource, OrderStatusLog,
     PickupZone, Plan, Service, Shop, Voucher, VoucherRedemption,
@@ -13,6 +13,7 @@ use crate::support::format::{add_days, rupiah, today_in};
 use crate::support::order_code::{new_order_code, new_track_token};
 use crate::support::order_rules::{PricedOrder, compute_voucher_discount, order_total};
 use crate::support::order_status::{OrderStatus, load_shop_stages};
+use crate::support::segments::Segment;
 use crate::support::tenant::ShopScope;
 use crate::support::wa_templates::CustomerNoticeEvent;
 
@@ -54,24 +55,16 @@ pub async fn preview_voucher(
     subtotal: i32,
     phone: Option<&str>,
 ) -> laravel::Result<Result<(String, i32), String>> {
-    if shop.plan != Plan::Pro {
-        return Ok(Err("Kode voucher hanya berlaku di toko paket Pro.".to_owned()));
-    }
-    let normalized = normalize_voucher_code(raw_code);
-    if normalized.is_empty() {
-        return Ok(Err("Masukkan kode voucher.".to_owned()));
-    }
-
     let customer_id = if let Some(p) = phone {
         Customer::query()
-            .filter(Customer::shop_id.eq(shop.id) & Customer::phone.eq(p))
+            .filter(Customer::shop_id.eq(shop.id) & Customer::phone.eq(p) & Customer::anonymized_at.is_null())
             .value(Customer::id)
             .await?
     } else {
         None
     };
 
-    match check_voucher(shop.id, &normalized, subtotal, customer_id, false).await? {
+    match check_voucher(shop, raw_code, subtotal, customer_id, false).await? {
         Ok((voucher, discount)) => Ok(Ok((voucher.code, discount))),
         Err(msg) => Ok(Err(msg)),
     }
@@ -96,13 +89,7 @@ pub async fn create_online_order(
         let applied_voucher = if let Some(ref raw_code) = input.voucher_code {
             let normalized = normalize_voucher_code(raw_code);
             if !normalized.is_empty() {
-                if shop.plan != Plan::Pro {
-                    return Err(laravel::Error::new(
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        VoucherRejectedError("Kode voucher hanya berlaku di toko paket Pro.".to_owned()),
-                    ));
-                }
-                match check_voucher(shop.id, &normalized, input.priced.subtotal, Some(customer.id), true).await? {
+                match check_voucher(shop, &normalized, input.priced.subtotal, Some(customer.id), true).await? {
                     Ok(pair) => Some(pair),
                     Err(msg) => {
                         return Err(laravel::Error::new(
@@ -211,13 +198,7 @@ pub async fn create_staff_order(scope: &ShopScope, input: StaffOrderInput) -> la
         let applied_voucher = if let Some(ref raw_code) = input.voucher_code {
             let normalized = normalize_voucher_code(raw_code);
             if !normalized.is_empty() {
-                if shop.plan != Plan::Pro {
-                    return Err(laravel::Error::new(
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        VoucherRejectedError("Kode voucher hanya berlaku di toko paket Pro.".to_owned()),
-                    ));
-                }
-                match check_voucher(shop.id, &normalized, input.priced.subtotal, Some(customer.id), true).await? {
+                match check_voucher(shop, &normalized, input.priced.subtotal, Some(customer.id), true).await? {
                     Ok(pair) => Some(pair),
                     Err(msg) => {
                         return Err(laravel::Error::new(
@@ -542,6 +523,9 @@ pub async fn update_order_statuses(
             if let Some(event) = CustomerNoticeEvent::from_order_status(to_status) {
                 wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, event).await?;
             }
+            if to_status == OrderStatus::Selesai {
+                loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
+            }
 
             count += 1;
         }
@@ -645,7 +629,15 @@ async fn upsert_customer(shop: &Shop, name: &str, phone: &str) -> laravel::Resul
     .await
 }
 
-fn normalize_voucher_code(raw: &str) -> String {
+/// `^[A-Z0-9-]{3,30}$`, checked after normalizing.
+pub fn is_valid_voucher_code(code: &str) -> bool {
+    (3..=30).contains(&code.len())
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
+}
+
+pub fn normalize_voucher_code(raw: &str) -> String {
     raw.trim()
         .to_ascii_uppercase()
         .chars()
@@ -653,19 +645,29 @@ fn normalize_voucher_code(raw: &str) -> String {
         .collect()
 }
 
-async fn check_voucher(
-    shop_id: u64,
-    code: &str,
+/// All voucher checks in one place so the order transaction and the preview agree (PRD E4, 4.3 #3).
+/// Inside an order transaction pass `lock` so two orders cannot both take the last use of a voucher.
+pub(crate) async fn check_voucher(
+    shop: &Shop,
+    raw_code: &str,
     subtotal: i32,
     customer_id: Option<u64>,
     lock: bool,
 ) -> laravel::Result<Result<(Voucher, i32), String>> {
-    let mut query = Voucher::query().filter(Voucher::shop_id.eq(shop_id) & Voucher::code.eq(code));
+    let code = normalize_voucher_code(raw_code);
+    if !is_valid_voucher_code(&code) {
+        return Ok(Err("Kode voucher tidak dikenal.".to_owned()));
+    }
+    if shop.plan != Plan::Pro {
+        return Ok(Err("Toko ini belum memakai voucher.".to_owned()));
+    }
+    let shop_id = shop.id;
+    let mut query = Voucher::query().filter(Voucher::shop_id.eq(shop_id) & Voucher::code.eq(&code));
     if lock {
         query = query.lock_for_update();
     }
     let Some(voucher) = query.first().await? else {
-        return Ok(Err("Kode voucher tidak ditemukan.".to_owned()));
+        return Ok(Err("Kode voucher tidak dikenal.".to_owned()));
     };
 
     if !voucher.active {
@@ -688,6 +690,23 @@ async fn check_voucher(
         && Some(target_customer_id) != customer_id
     {
         return Ok(Err("Voucher ini khusus untuk pelanggan lain.".to_owned()));
+    }
+
+    if let Some(segment) = voucher.segment.as_deref().and_then(Segment::parse) {
+        let row = match customer_id {
+            Some(cid) => customers::customer_stats_for_shop(shop_id)
+                .await?
+                .into_iter()
+                .find(|c| c.id == cid),
+            None => None,
+        };
+        let prior_orders = row.as_ref().map_or(0, |r| r.order_count);
+        // A first order counts as "baru": the welcome voucher case.
+        let in_segment =
+            row.is_some_and(|r| r.segments.contains(&segment)) || (segment == Segment::Baru && prior_orders == 0);
+        if !in_segment {
+            return Ok(Err("Voucher ini khusus untuk segmen pelanggan tertentu.".to_owned()));
+        }
     }
 
     if subtotal < voucher.min_spend {

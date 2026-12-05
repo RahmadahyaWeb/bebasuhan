@@ -3,9 +3,10 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    activity, auth, branches, design, files, gallery, invitations, labels, order_photos, orders, passwords, payments,
-    profile, public_orders, root, scan, services, settings, shop, shop_branches, shop_photos, social, staff, stages,
-    verification, wa_templates, warranty_claims, wizard, zones,
+    activity, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses, files,
+    gallery, invitations, labels, loyalty, order_photos, orders, passwords, payments, profile, public_orders,
+    report_exports, reports, review_qr, reviews, root, scan, services, settings, shop, shop_branches, shop_photos,
+    social, staff, stages, verification, vouchers, wa_templates, warranty_claims, wizard, zones,
 };
 use crate::http::middleware::owner::owner_only;
 use crate::http::middleware::site::{ensure_auth_site, ensure_site};
@@ -133,7 +134,43 @@ pub fn routes(route: &mut Router) {
                 route.post("/cabang", shop_branches::store);
                 route.post("/cabang/{id}", shop_branches::update);
                 route.post("/cabang/{id}/hapus", shop_branches::destroy);
+
+                route.post("/pelanggan/{id}/hapus", customers::destroy);
+
+                route.get("/voucher", vouchers::index);
+                route.post("/voucher", vouchers::store);
+                route.post("/voucher/{id}/aktif", vouchers::update_active);
+                route.post("/voucher/{id}/hapus", vouchers::destroy);
+
+                route.post("/kampanye", campaigns::store);
+                route.post("/kampanye/otomatis", campaigns::update_auto);
+
+                route.get("/loyalti", loyalty::edit);
+                route.post("/loyalti", loyalty::update);
+                route.post("/loyalti/pratinjau", loyalty::preview);
+
+                route.get("/ulasan", reviews::index);
+                route.get("/ulasan/qr", review_qr::show);
+                route.post("/ulasan/{id}/tampil", reviews::update_visibility);
+
+                route.get("/pengeluaran", expenses::index);
+                route.post("/pengeluaran", expenses::store);
+                route.post("/pengeluaran/{id}", expenses::update);
+                route.post("/pengeluaran/{id}/hapus", expenses::destroy);
+
+                route.get("/laporan", reports::index);
+                route.get("/laporan/ekspor", report_exports::show);
+
+                route.get("/langganan", billing::show);
             });
+
+            route.get("/pelanggan", customers::index);
+            route.get("/pelanggan/{id}", customers::show);
+            route.post("/pelanggan/{id}", customers::update);
+            route.post("/pelanggan/{id}/stempel/hapus", customer_stamps::destroy);
+            route.get("/kampanye", campaigns::index);
+            route.get("/kampanye/{id}", campaigns::show);
+            route.post("/kampanye/antrian/{id}", campaign_queue::update);
 
             route.get("/customers/lookup", orders::lookup_customer);
 
@@ -179,6 +216,7 @@ pub fn routes(route: &mut Router) {
         route
             .post("/t/{token}/bukti", shop::store_proof)
             .middleware(Throttle::per_minute(10).bucket("payment-proof"));
+        route.post("/t/{token}/ulasan", shop::store_review);
         route
             .post("/t/{token}/garansi", shop::store_warranty)
             .middleware(Throttle::per_minute(15).bucket("warranty-claim"));

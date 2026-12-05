@@ -81,6 +81,9 @@
                             </span>
                         {% endif %}
                     </a>
+                    <a href="/pelanggan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'customers' else 'text-foreground hover:bg-muted' }}">
+                        <span>Pelanggan</span>
+                    </a>
                     {% if dash_is_pro %}
                     <a href="/garansi" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'warranty' else 'text-foreground hover:bg-muted' }}">
                         <span>Garansi</span>
@@ -91,7 +94,42 @@
                     {% endif %}
                 </div>
 
+                <div class="space-y-1">
+                    <p class="px-3 type-label text-muted-foreground">Promosi &amp; ulasan</p>
+                    <a href="/kampanye" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'campaigns' else 'text-foreground hover:bg-muted' }}">
+                            <span>Kampanye</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
+                    {% if dash_is_owner %}
+                    <a href="/voucher" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'vouchers' else 'text-foreground hover:bg-muted' }}">
+                            <span>Voucher</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
+                    <a href="/loyalti" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'loyalty' else 'text-foreground hover:bg-muted' }}">
+                            <span>Kartu stempel</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
+                    <a href="/ulasan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'reviews' else 'text-foreground hover:bg-muted' }}">
+                            <span>Ulasan &amp; QR</span>
+                        </a>
+                    {% endif %}
+                </div>
+
                 {% if dash_is_owner %}
+                <div class="space-y-1">
+                    <p class="px-3 type-label text-muted-foreground">Keuangan</p>
+                    <a href="/laporan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'reports' else 'text-foreground hover:bg-muted' }}">
+                            <span>Laporan</span>
+                        </a>
+                    <a href="/pengeluaran" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'expenses' else 'text-foreground hover:bg-muted' }}">
+                            <span>Pengeluaran</span>
+                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
+                        </a>
+                    <a href="/langganan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'billing' else 'text-foreground hover:bg-muted' }}">
+                            <span>Paket &amp; tagihan</span>
+                        </a>
+                </div>
+
                     <div class="space-y-1">
                         <p class="px-3 type-label text-muted-foreground">Kelola toko</p>
                         <a href="/profil" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'profile' else 'text-foreground hover:bg-muted' }}">
@@ -267,6 +305,7 @@
                         <span class="rounded-full bg-foreground px-2 py-0.5 text-[12px] font-semibold text-background tabular-nums">{{ dash_counts.pending_payments }}</span>
                     {% endif %}
                 </a>
+                <a href="/pelanggan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Pelanggan</span></a>
                 {% if dash_is_pro %}
                     <a href="/garansi" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Garansi</a>
                     <a href="/scan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Scan label</a>
@@ -274,7 +313,28 @@
             </div>
         </div>
 
+        <div class="space-y-2">
+            <p class="type-label text-muted-foreground">Promosi &amp; ulasan</p>
+            <div class="grid grid-cols-2 gap-2">
+                    <a href="/kampanye" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Kampanye</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+                {% if dash_is_owner %}
+                    <a href="/voucher" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Voucher</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+                    <a href="/loyalti" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Kartu stempel</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+                    <a href="/ulasan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Ulasan &amp; QR</span></a>
+                {% endif %}
+            </div>
+        </div>
+
         {% if dash_is_owner %}
+        <div class="space-y-2">
+            <p class="type-label text-muted-foreground">Keuangan</p>
+            <div class="grid grid-cols-2 gap-2">
+                    <a href="/laporan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Laporan</span></a>
+                    <a href="/pengeluaran" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Pengeluaran</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+                    <a href="/langganan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Paket &amp; tagihan</span></a>
+            </div>
+        </div>
+
             <div class="space-y-2">
                 <p class="type-label text-muted-foreground">Kelola toko</p>
                 <div class="grid grid-cols-2 gap-2">
