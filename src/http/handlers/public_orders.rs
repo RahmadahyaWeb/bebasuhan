@@ -7,7 +7,8 @@ use laravel::time::civil::Date;
 use laravel::validation::{InvalidInput, invalid};
 use serde::Serialize;
 
-use crate::actions::orders::{self, OnlineOrderInput};
+use crate::actions::orders::{self, OnlineOrderInput, OrderRejected};
+use crate::actions::quota;
 use crate::models::{Branch, DeliveryKind, PickupZone, Plan, Service, Shop};
 use crate::support::format::{add_days, today_in};
 use crate::support::host::Site;
@@ -123,7 +124,12 @@ pub async fn create_form(Query(query): Query<OrderPageQuery>) -> laravel::Result
         })
         .collect();
 
-    let has_order_form = !services.is_empty() && primary_branch.is_some();
+    // Free branch at its monthly limit: the form becomes a WA chat button (PRD 2.4).
+    let quota_full = match &primary_branch {
+        Some(branch) => quota::branch_quota(&shop, branch.id).await?.full,
+        None => false,
+    };
+    let has_order_form = !services.is_empty() && primary_branch.is_some() && !quota_full;
     let wa_href = primary_branch.as_ref().and_then(|b| b.whatsapp.as_deref()).map(|wa| {
         format!(
             "https://wa.me/{wa}?text=Halo%20{},%20saya%20mau%20pesan%20cuci%20sepatu.",
@@ -161,6 +167,7 @@ pub async fn create_form(Query(query): Query<OrderPageQuery>) -> laravel::Result
             shop_slug => shop.slug,
             vouchers_enabled => shop.plan == Plan::Pro,
             has_order_form,
+            quota_full,
             wa_href,
             services,
             zones,
@@ -293,7 +300,10 @@ pub async fn store(Valid(form): Valid<OnlineOrderForm>) -> laravel::Result<Redir
 
     let order = match created {
         Ok(order) => order,
-        Err(voucher_err) => invalid!(voucher_code => voucher_err),
+        Err(OrderRejected::Voucher(msg)) => invalid!(voucher_code => msg),
+        Err(OrderRejected::QuotaFull) => {
+            invalid!(picks => "Order online toko ini sedang penuh bulan ini. Chat toko lewat WA, ya.")
+        }
     };
 
     Ok(Redirect::to(format!("/t/{}", order.track_token)))

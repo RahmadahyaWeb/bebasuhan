@@ -14,7 +14,7 @@
             </a>
             <h1 class="mt-4 type-display">Pesan cuci sepatu</h1>
             <p class="mt-3 max-w-prose type-body text-muted-foreground">
-                Toko belum membuka order online. Chat toko lewat WA, ya.
+                {% if quota_full %}Order online sedang penuh bulan ini. Chat toko lewat WA untuk pesan, ya.{% else %}Toko belum membuka order online. Chat toko lewat WA, ya.{% endif %}
             </p>
             {% if wa_href %}
                 <div class="mt-6">

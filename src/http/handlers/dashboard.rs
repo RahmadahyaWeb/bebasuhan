@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::view;
 
 use crate::actions::dashboard::{DashQueueCounts, DashSetupStatus, load_chrome_data, load_home_summary};
+use crate::actions::quota::{self, FREE_ORDER_LIMIT};
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::{auth as auth_handler, verification, wizard};
 use crate::models::User;
@@ -74,6 +75,11 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     let root_domain = &config.section::<JanjiyanConfig>().root_domain;
     let public_url = shop_origin(&request.origin(), root_domain, &scope.shop.slug);
     let summary = load_home_summary(&scope, &user.name, &counts, &setup).await?;
+    let quota = if scope.is_owner() {
+        quota::scope_quota(&scope).await?
+    } else {
+        None
+    };
 
     Ok(view(
         "dashboard.index",
@@ -81,6 +87,8 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
             user => Some(user),
             shop => Some(scope.shop),
             summary,
+            quota,
+            free_order_limit => FREE_ORDER_LIMIT,
             public_url => Some(public_url),
         },
     )

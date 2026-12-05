@@ -11,7 +11,8 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::actions::order_photos;
-use crate::actions::orders::{self, PriceAdjustment, StaffOrderInput};
+use crate::actions::orders::{self, OrderRejected, PriceAdjustment, StaffOrderInput};
+use crate::actions::quota::{self, FREE_ORDER_LIMIT};
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::dashboard;
 use crate::models::{
@@ -776,6 +777,8 @@ pub async fn create_form(Authenticated(user): Authenticated<User>, request: Requ
         "dashboard.orders.create",
         data! {
             services,
+            quota_full => quota::scope_quota(&scope).await?.is_some_and(|q| q.full),
+            free_order_limit => FREE_ORDER_LIMIT,
             vouchers_enabled => scope.shop.plan == Plan::Pro,
             max_pairs => MAX_PAIRS,
             is_owner => scope.is_owner(),
@@ -875,9 +878,14 @@ pub async fn store(
     match created {
         Ok(order) => Ok(redirect!(show, id = order.id)
             .with("status", format!("Order {} dibuat dan langsung diterima.", order.code))),
-        Err(msg) => {
+        Err(rejected) => {
             cleanup_uploaded(&before_photos).await;
-            invalid!(voucher_code => msg);
+            match rejected {
+                OrderRejected::Voucher(msg) => invalid!(voucher_code => msg),
+                OrderRejected::QuotaFull => invalid!(pairs => format!(
+                    "Batas {FREE_ORDER_LIMIT} order bulan ini untuk cabang ini sudah tercapai. Upgrade ke Pro untuk order tanpa batas."
+                )),
+            }
         }
     }
 }

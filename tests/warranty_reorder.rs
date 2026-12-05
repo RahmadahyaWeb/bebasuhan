@@ -3,7 +3,7 @@ mod support;
 use app::models::{Order, OrderItem, PayStatus, Plan, Service, WaMessage, WaMessageKind, WarrantyClaim};
 use app::support::order_rules::ItemServiceSnapshot;
 use app::support::order_status::OrderStatus;
-use laravel::db::Json;
+use laravel::db::{self, Json, col};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -55,6 +55,12 @@ async fn claim_creates_linked_rp0_order_and_notifies_owner(app: Application) -> 
     let warranty = Order::find_or_fail(claim_row.warranty_order_id).await?;
     assert_eq!(warranty.parent_order_id, Some(source.id));
     assert_eq!(warranty.total, 0);
+    // Warranty orders never take a monthly quota slot.
+    let counted: Option<i32> = db::table("usage_counters")
+        .filter(col("shop_id").eq(fx.shop.id))
+        .value("n")
+        .await?;
+    assert_eq!(counted, None);
     assert_eq!(warranty.pay_status, PayStatus::Lunas);
     assert_eq!(warranty.status, OrderStatus::MenungguKonfirmasi);
     assert_eq!(warranty.price_note.as_deref(), Some("Garansi dari GRS-AAAAA1"));

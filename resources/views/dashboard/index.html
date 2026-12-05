@@ -18,6 +18,21 @@
     </div>
 </div>
 
+{# Free monthly order limit: warning from the 24th order (PRD 2.4) #}
+{% if quota and quota.warn %}
+    <div role="status" class="mt-6 rounded-2xl border border-foreground bg-card p-4">
+        <p class="font-semibold tabular-nums">
+            {% if quota.full %}Batas {{ free_order_limit }} order bulan ini sudah tercapai{% else %}{{ quota.used }} dari {{ free_order_limit }} order bulan ini sudah terpakai{% endif %}
+        </p>
+        <p class="mt-0.5 max-w-prose text-sm text-muted-foreground">
+            {% if quota.full %}Form order online diganti tombol chat WA dan input order baru dikunci sampai bulan depan. Order yang sudah ada tetap bisa diproses.{% else %}Setelah {{ free_order_limit }} order, form order online diganti tombol chat WA sampai bulan depan. Paket Pro tanpa batas order.{% endif %}
+        </p>
+        <div class="mt-3">
+            {% call link_button(href="/langganan", variant="outline", size="touch") %}Lihat paket Pro{% endcall %}
+        </div>
+    </div>
+{% endif %}
+
 <section aria-labelledby="today-heading">
     <h2 id="today-heading" class="sr-only">Ringkasan hari ini</h2>
     <div class="rounded-2xl border border-border bg-card">

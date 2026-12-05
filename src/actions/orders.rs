@@ -4,6 +4,7 @@ use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
+use crate::actions::quota::{self, QuotaFullError};
 use crate::actions::{audit, customers, loyalty, wa_customer, wa_owner};
 use crate::models::{
     Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderSource, OrderStatusLog,
@@ -20,6 +21,28 @@ use crate::support::wa_templates::CustomerNoticeEvent;
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct VoucherRejectedError(pub String);
+
+/// Why a new order was refused without saving anything.
+#[derive(Debug)]
+pub enum OrderRejected {
+    Voucher(String),
+    QuotaFull,
+}
+
+fn rejection(result: laravel::Result<Order>) -> laravel::Result<Result<Order, OrderRejected>> {
+    match result {
+        Ok(order) => Ok(Ok(order)),
+        Err(err) => {
+            if let Some(rejected) = err.downcast_ref::<VoucherRejectedError>() {
+                Ok(Err(OrderRejected::Voucher(rejected.0.clone())))
+            } else if err.downcast_ref::<QuotaFullError>().is_some() {
+                Ok(Err(OrderRejected::QuotaFull))
+            } else {
+                Err(err)
+            }
+        }
+    }
+}
 
 pub struct OnlineOrderInput {
     pub priced: PricedOrder,
@@ -74,7 +97,7 @@ pub async fn create_online_order(
     shop: &Shop,
     branch: &Branch,
     input: OnlineOrderInput,
-) -> laravel::Result<Result<Order, String>> {
+) -> laravel::Result<Result<Order, OrderRejected>> {
     let pickup_fee = input.pickup_zone.as_ref().map_or(0, |z| {
         if input.delivery == DeliveryKind::Pickup {
             z.fee
@@ -83,7 +106,9 @@ pub async fn create_online_order(
         }
     });
 
+    quota::ensure_row(shop, branch.id).await?;
     let result = db::transaction(async |_| {
+        quota::take(shop, branch.id).await?;
         let customer = upsert_customer(shop, &input.customer_name, &input.customer_phone).await?;
 
         let applied_voucher = if let Some(ref raw_code) = input.voucher_code {
@@ -176,23 +201,19 @@ pub async fn create_online_order(
     })
     .await;
 
-    match result {
-        Ok(order) => Ok(Ok(order)),
-        Err(err) => {
-            if let Some(rejected) = err.downcast_ref::<VoucherRejectedError>() {
-                Ok(Err(rejected.0.clone()))
-            } else {
-                Err(err)
-            }
-        }
-    }
+    rejection(result)
 }
 
-pub async fn create_staff_order(scope: &ShopScope, input: StaffOrderInput) -> laravel::Result<Result<Order, String>> {
+pub async fn create_staff_order(
+    scope: &ShopScope,
+    input: StaffOrderInput,
+) -> laravel::Result<Result<Order, OrderRejected>> {
     let shop = &scope.shop;
     let est_ready_date = add_days(today_in(&shop.timezone), input.priced.est_days);
 
+    quota::ensure_row(shop, input.branch.id).await?;
     let result = db::transaction(async |_| {
+        quota::take(shop, input.branch.id).await?;
         let customer = upsert_customer(shop, &input.customer_name, &input.customer_phone).await?;
 
         let applied_voucher = if let Some(ref raw_code) = input.voucher_code {
@@ -297,16 +318,7 @@ pub async fn create_staff_order(scope: &ShopScope, input: StaffOrderInput) -> la
     })
     .await;
 
-    match result {
-        Ok(order) => Ok(Ok(order)),
-        Err(err) => {
-            if let Some(rejected) = err.downcast_ref::<VoucherRejectedError>() {
-                Ok(Err(rejected.0.clone()))
-            } else {
-                Err(err)
-            }
-        }
-    }
+    rejection(result)
 }
 
 pub async fn accept_order(
@@ -436,6 +448,7 @@ pub async fn reject_order(scope: &ShopScope, order_id: u64, reason: Option<Strin
             created_at: laravel::now(),
         })
         .await?;
+        quota::release(&scope.shop, &order).await?;
 
         Ok(true)
     })
@@ -507,6 +520,7 @@ pub async fn update_order_statuses(
             .await?;
 
             if to_status == OrderStatus::Batal {
+                quota::release(&scope.shop, &order).await?;
                 audit::record(
                     scope,
                     "order.cancel",

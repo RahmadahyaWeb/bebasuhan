@@ -73,7 +73,7 @@ Every PRD feature is in scope for MVP. Simplify implementation where appropriate
 
 ## Phase 7 — Monetization, Super-Admin, Landing & Deployment Prep
 
-- [ ] **T7.01** Free vs Pro plan gating at server level + atomic `usage_counters` 30-order/branch/month quota (refunded on `batal`/`ditolak`, dashboard warning at 24/30, storefront order form replaced by WA button at 30/30) + "Dibuat dengan Janjiyan" badge on Free shops. Check: 31st order rejected, cancellation restores quota, badge hidden on Pro.
+- [x] **T7.01** Free vs Pro plan gating at server level + atomic `usage_counters` 30-order/branch/month quota (refunded on `batal`/`ditolak`, dashboard warning at 24/30, storefront order form replaced by WA button at 30/30) + "Dibuat dengan Janjiyan" badge on Free shops. Check: 31st order rejected, cancellation restores quota, badge hidden on Pro.
 - [ ] **T7.02** Pro subscription billing: monthly (Rp79.000/branch) & yearly (Rp790.000/branch) server-side calculation, Janjiyan dynamic QRIS + bank transfer fallback, proof upload notifying super-admin (email + WA), 3-day automatic invoice expiry. Check: server pricing & expiry verified with time travel.
 - [ ] **T7.03** Super-admin panel (`admin.`): shop list & status, suspend/reactivate shop, pending subscription invoice queue (approve extending Pro window / reject with reason), manual Pro grant/extend/revoke with reason, standee request queue, Fonnte health & webhook log viewer, all recorded in `audit_logs`. Check: non-admin access denied; activation extends Pro expiry accurately.
 - [ ] **T7.04** Scheduled Pro expiry downgrade (reverts to Free without deleting data) + 7-day & 1-day expiry notices. Check: time-travel tests verify notices and downgrade behavior.

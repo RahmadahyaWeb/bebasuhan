@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.button" import button, link_button %}
 {% from "components.input" import field, textarea %}
+{% from "components.page" import pro_locked %}
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -11,7 +12,11 @@
     </div>
 </div>
 
-{% if services|length == 0 %}
+{% if quota_full %}
+    <div class="mt-6">
+        {{ pro_locked("Batas " ~ free_order_limit ~ " order bulan ini sudah tercapai", "Order yang sudah masuk tetap bisa diproses sampai selesai. Upgrade ke Pro untuk input order baru tanpa batas, atau tunggu kuota baru di awal bulan depan.") }}
+    </div>
+{% elif services|length == 0 %}
     <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
         <p class="type-title">Belum ada layanan aktif</p>
         <p class="type-body-sm mt-1 text-muted-foreground">Tambahkan layanan dulu supaya bisa membuat order.</p>
