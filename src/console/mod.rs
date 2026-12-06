@@ -3,7 +3,7 @@ mod seed_soklenn;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::{AutoCampaignsJob, CheckWaDeviceHealthJob, PickupRemindersJob, ProcessWaQueueJob};
+use crate::jobs::{AutoCampaignsJob, CheckWaDeviceHealthJob, ExpireInvoicesJob, PickupRemindersJob, ProcessWaQueueJob};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -28,5 +28,10 @@ fn schedule(schedule: &mut Schedule) {
         .job(AutoCampaignsJob)
         .name("auto-campaigns")
         .hourly()
+        .without_overlapping();
+    schedule
+        .job(ExpireInvoicesJob)
+        .name("expire-invoices")
+        .every_five_minutes()
         .without_overlapping();
 }

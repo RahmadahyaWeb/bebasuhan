@@ -999,6 +999,46 @@ function initPaymentDialogs(): void {
     });
 }
 
+// Pro invoice preview: prices come from the server's data attributes; the server recomputes the total anyway.
+function initUpgradeForm(): void {
+    const form = document.querySelector<HTMLFormElement>('[data-upgrade-form]');
+    const input = form?.querySelector<HTMLInputElement>('input[name="branch_count"]');
+    const preview = form?.querySelector<HTMLElement>('[data-upgrade-preview]');
+    const breakdown = form?.querySelector<HTMLElement>('[data-upgrade-breakdown]');
+    const total = form?.querySelector<HTMLElement>('[data-upgrade-total]');
+    if (!form || !input || !preview || !breakdown || !total) return;
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const steps = form.querySelectorAll<HTMLButtonElement>('[data-branch-step]');
+
+    const render = () => {
+        const period = form.querySelector<HTMLInputElement>('input[name="period"]:checked')?.value ?? 'tahunan';
+        const price = Number(form.dataset[period === 'bulanan' ? 'priceBulanan' : 'priceTahunan']);
+        const n = Math.trunc(Number(input.value));
+        const valid = Number.isFinite(n) && n >= min && n <= max;
+        preview.hidden = !valid;
+        if (valid) {
+            breakdown.textContent = `${formatRupiah(price)} × ${n} cabang`;
+            total.textContent = formatRupiah(price * n);
+        }
+        steps.forEach((btn) => {
+            btn.disabled = btn.dataset.branchStep === '-1' ? n <= min : n >= max;
+        });
+    };
+
+    steps.forEach((btn) => {
+        btn.classList.replace('hidden', 'inline-flex');
+        btn.addEventListener('click', () => {
+            const next = Math.trunc(Number(input.value) || min) + Number(btn.dataset.branchStep);
+            input.value = String(Math.min(max, Math.max(min, next)));
+            render();
+        });
+    });
+    form.addEventListener('input', render);
+    form.addEventListener('change', render);
+    render();
+}
+
 function initPrintButtons(): void {
     document.addEventListener('click', (event) => {
         const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-print-receipt]');
@@ -1020,4 +1060,5 @@ initOrderBulkBar();
 initStaffOrderForm();
 initPaymentDialogs();
 initPrintButtons();
+initUpgradeForm();
 initProFeatures();

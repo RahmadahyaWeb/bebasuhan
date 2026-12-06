@@ -2,7 +2,7 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 
 use crate::http::middleware::site::current_site;
-use crate::models::{Order, OrderPhoto, PaymentProof, Shop, ShopMember, ShopRole, User};
+use crate::models::{Order, OrderPhoto, PaymentProof, Shop, ShopMember, ShopRole, SubscriptionPayment, User};
 use crate::services::uploads::{self, UploadKind};
 use crate::support::host::Site;
 use crate::support::order_code::is_valid_track_token;
@@ -120,6 +120,10 @@ async fn authorize_private_shop_file(auth: &Auth<User>, kind: UploadKind, key: &
         return Ok(true);
     }
 
-    // Billing proof checks are wired in Phase 7.
-    Ok(false)
+    // Billing proofs open only for the owner of the invoice's shop (the super-admin panel lands in T7.03).
+    let Some(invoice) = SubscriptionPayment::first_where(SubscriptionPayment::proof_path.eq(key)).await? else {
+        return Ok(false);
+    };
+    let member = ShopMember::find_active_for_user(user.id, invoice.shop_id).await?;
+    Ok(member.is_some_and(|(shop, m)| m.role == ShopRole::Owner && !shop.is_suspended()))
 }

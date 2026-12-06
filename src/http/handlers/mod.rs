@@ -13,6 +13,8 @@ pub mod expenses;
 pub mod files;
 pub mod gallery;
 pub mod invitations;
+pub mod invoice_proofs;
+pub mod invoices;
 pub mod labels;
 pub mod landing;
 pub mod loyalty;

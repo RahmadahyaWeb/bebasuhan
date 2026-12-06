@@ -19,3 +19,18 @@ pub struct StaffInvitationMail {
     pub invite_url: String,
     pub branch_name: Option<String>,
 }
+
+#[derive(Mailable)]
+#[mail(
+    subject = "[Janjiyan] Bukti bayar {number} dari {shop_name}",
+    view = "mail.invoice-proof-alert"
+)]
+pub struct InvoiceProofAlertMail {
+    pub number: String,
+    pub shop_name: String,
+    pub shop_slug: String,
+    pub total: String,
+    pub period: String,
+    pub branch_count: i32,
+    pub admin_url: String,
+}

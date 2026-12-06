@@ -21,6 +21,7 @@ mod shop_photo;
 mod shop_wa_template;
 mod staff_invitation;
 mod status_stage;
+mod subscription_payment;
 mod user;
 mod voucher;
 mod wa_message;
@@ -57,6 +58,7 @@ pub use shop_photo::{MAX_SHOP_PHOTOS, ShopPhoto, ShopPhotoFactory, ShopPhotoPoli
 pub use shop_wa_template::ShopWaTemplate;
 pub use staff_invitation::{STAFF_INVITE_TTL_DAYS, StaffInvitation, StaffInvitationFactory, StaffInvitationPolicy};
 pub use status_stage::{StatusStage, StatusStageFactory, StatusStagePolicy};
+pub use subscription_payment::{InvoiceStatus, SubscriptionPayment};
 pub use user::{User, UserFactory};
 pub use voucher::{Voucher, VoucherFactory, VoucherPolicy, VoucherRedemption, VoucherType};
 pub use wa_message::{WaMessage, WaMessageFactory, WaMessageKind, WaMessagePolicy, WaMessageStatus};

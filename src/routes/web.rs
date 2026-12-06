@@ -4,9 +4,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     activity, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses, files,
-    gallery, invitations, labels, loyalty, order_photos, orders, passwords, payments, profile, public_orders,
-    report_exports, reports, review_qr, reviews, root, scan, services, settings, shop, shop_branches, shop_photos,
-    social, staff, stages, verification, vouchers, wa_templates, warranty_claims, wizard, zones,
+    gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords, payments,
+    profile, public_orders, report_exports, reports, review_qr, reviews, root, scan, services, settings, shop,
+    shop_branches, shop_photos, social, staff, stages, verification, vouchers, wa_templates, warranty_claims, wizard,
+    zones,
 };
 use crate::http::middleware::owner::owner_only;
 use crate::http::middleware::site::{ensure_auth_site, ensure_site};
@@ -162,6 +163,8 @@ pub fn routes(route: &mut Router) {
                 route.get("/laporan/ekspor", report_exports::show);
 
                 route.get("/langganan", billing::show);
+                route.post("/langganan/tagihan", invoices::store);
+                route.post("/langganan/tagihan/{id}/bukti", invoice_proofs::store);
             });
 
             route.get("/pelanggan", customers::index);
