@@ -9,7 +9,7 @@ use crate::support::order_status::OrderStatus;
 use crate::support::privacy::first_name;
 
 pub const STOP_FOOTER: &str = "Balas STOP untuk berhenti.";
-const DEFAULT_ROOT_DOMAIN: &str = "janjiyan.web.id";
+const DEFAULT_ROOT_DOMAIN: &str = "bebasuhan.com";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustomerNoticeEvent {

@@ -24,10 +24,10 @@
 Usaha cuci sepatu kecil (1–3 outlet) menjalankan semuanya lewat WhatsApp dan nota kertas. Admin habis waktu membalas "harga deep clean berapa?" dan "sepatu saya sudah jadi belum?". Order tercatat di buku sehingga sepatu tertukar, deadline terlewat, dan omzet tidak jelas. Toko juga tidak punya halaman yang rapi untuk meyakinkan calon pelanggan dari IG/TikTok. Ketiga masalah ini sama beratnya.
 
 ### Proposed Solution
-Janjiyan memberi tiap toko satu link (`namatoko.janjiyan.web.id`) yang ditaruh di bio IG/TikTok. Isinya katalog harga, galeri before-after, ulasan, dan form order online dengan pickup dan bayar QRIS milik toko sendiri. Setiap order punya link lacak tanpa login. Di paket Pro, kabar status terkirim otomatis lewat WA dan pertanyaan status dijawab bot. Pemilik toko mengelola order, pelanggan, loyalti, kampanye, dan laporan laba dari satu dashboard.
+Janjiyan memberi tiap toko satu link (`namatoko.bebasuhan.com`) yang ditaruh di bio IG/TikTok. Isinya katalog harga, galeri before-after, ulasan, dan form order online dengan pickup dan bayar QRIS milik toko sendiri. Setiap order punya link lacak tanpa login. Di paket Pro, kabar status terkirim otomatis lewat WA dan pertanyaan status dijawab bot. Pemilik toko mengelola order, pelanggan, loyalti, kampanye, dan laporan laba dari satu dashboard.
 
 ### Success Criteria (6 bulan setelah launch)
-1. **≥ 50 toko berbayar (Pro)**, perkiraan MRR ≥ Rp3,95 juta (50 × Rp79rb, belum termasuk cabang tambahan).
+1. **≥ 50 toko berbayar (Pro)**, perkiraan MRR ≥ Rp6,45 juta (50 × Rp129rb, belum termasuk cabang tambahan).
 2. **≥ 20%** toko gratis yang aktif (≥ 1 order per minggu) upgrade ke Pro dalam 60 hari pertama.
 3. **≥ 50%** order di toko aktif dibuka link lacaknya oleh pelanggan minimal sekali.
 4. **≥ 40%** pelanggan di toko Pro mengaktifkan notif WA (opt-in), sehingga pertanyaan "sudah jadi belum?" ke admin turun.
@@ -69,7 +69,7 @@ Akun Owner ──< Toko (1 subdomain) ──< Cabang ──< Order ──< Item 
 - **Toko** = satu subdomain dan satu katalog. **Cabang** = lokasi fisik. Order, staf, pengeluaran, dan batas paket dihitung per cabang.
 - **Item order** = satu pasang sepatu dengan satu atau lebih layanan. Foto, label QR, dan garansi menempel ke item.
 - **Kode order** untuk manusia, misal `KS-7Q4M2X`: prefix toko + 6 karakter acak (tanpa huruf mirip seperti O/0, I/1), **unik secara global**.
-- **Token lacak** terpisah dari kode order: string acak ≥ 22 karakter. Link lacak: `namatoko.janjiyan.web.id/t/<token>`. Kode order saja tidak pernah cukup untuk membuka data order.
+- **Token lacak** terpisah dari kode order: string acak ≥ 22 karakter. Link lacak: `namatoko.bebasuhan.com/t/<token>`. Kode order saja tidak pernah cukup untuk membuka data order.
 
 ### 2.3 Status Order & Pembayaran
 
@@ -114,7 +114,7 @@ belum_bayar ──(pelanggan upload bukti)──> menunggu_verifikasi ──(tok
 | Multi cabang | 1 cabang | Per cabang, laporan gabungan |
 | Standee akrilik fisik | Beli terpisah | Gratis 1 per cabang dengan paket tahunan |
 
-**Harga Pro:** Rp79.000 per cabang per bulan, atau Rp790.000 per cabang per tahun (gratis 2 bulan).
+**Harga Pro:** Rp129.000 per cabang per bulan, atau Rp1.290.000 per cabang per tahun (gratis 2 bulan).
 
 **Batas 30 order:** dihitung dari order online + input staf per cabang per bulan kalender. Order yang `batal` atau `ditolak` tidak dihitung (kuotanya dikembalikan). Di order ke-24 (80%) owner dapat peringatan di dashboard. Saat batas tercapai, form order online di halaman toko diganti tombol chat WA toko, dan input order baru meminta upgrade. Order yang sudah ada tetap bisa diproses sampai selesai.
 
@@ -124,7 +124,7 @@ belum_bayar ──(pelanggan upload bukti)──> menunggu_verifikasi ──(tok
 
 **A1. Lihat toko**
 *Sebagai pelanggan, saya ingin melihat layanan, harga, dan hasil kerja toko supaya yakin sebelum order.*
-- Halaman `namatoko.janjiyan.web.id` menampilkan: logo, nama, deskripsi, katalog (nama layanan, harga, estimasi hari, foto opsional), galeri before-after, preview kartu stempel loyalti (Pro, jika aktif), alamat + peta Google Maps, jam buka per hari (dan status "Buka/Tutup sekarang"), tombol chat WA toko, link sosmed, dan ulasan internal (rata-rata + daftar).
+- Halaman `namatoko.bebasuhan.com` menampilkan: logo, nama, deskripsi, katalog (nama layanan, harga, estimasi hari, foto opsional), galeri before-after, preview kartu stempel loyalti (Pro, jika aktif), alamat + peta Google Maps, jam buka per hari (dan status "Buka/Tutup sekarang"), tombol chat WA toko, link sosmed, dan ulasan internal (rata-rata + daftar).
 - Bisa dibuka tanpa login. LCP < 2,5 detik di 4G.
 - Toko gratis menampilkan badge "Dibuat dengan Janjiyan" yang menaut ke landing page.
 
@@ -188,7 +188,7 @@ Dua jalur dengan tugas yang tidak boleh tertukar:
 
 **C2. Notif otomatis ke pelanggan (Pro, hanya untuk yang opt-in)**
 - Pesan terkirim saat: order diterima (+ link lacak + QRIS jika belum bayar), pembayaran lunas, siap diambil / sedang diantar, pengingat belum diambil (hari ke-X yang diatur toko, maksimal 2 kali), dan order selesai (+ link ulasan).
-- Setiap pesan unik (nama, kode order, layanan, nominal), hanya memakai link dari domain `janjiyan.web.id`, dan diakhiri "Balas STOP untuk berhenti."
+- Setiap pesan unik (nama, kode order, layanan, nominal), hanya memakai link dari domain `bebasuhan.com`, dan diakhiri "Balas STOP untuk berhenti."
 - Median waktu dari status berubah sampai pesan terkirim ≤ 5 menit (ada jeda antrean, lihat 4.3).
 
 **C3. Bot sederhana di nomor Janjiyan (Pro)**
@@ -342,7 +342,7 @@ Tidak berlaku. Janjiyan tidak memakai model AI. Bot WA berbasis kata kunci (C3) 
 | QRIS dinamis | Logika dari `verssache/qris-dinamis` (MIT, TypeScript): parse TLV, tag 01 → `12`, sisip tag 54, hitung ulang CRC16 |
 | Job terjadwal | System cron di VPS memanggil `/api/cron/*` (dilindungi secret) tiap 1 menit |
 | Hosting | VPS yang sama, Docker Compose (Next.js + MySQL + Caddy) |
-| Reverse proxy + SSL | Caddy dengan wildcard SSL `*.janjiyan.web.id` lewat DNS-01 (DNS di Cloudflare) |
+| Reverse proxy + SSL | Caddy dengan wildcard SSL `*.bebasuhan.com` lewat DNS-01 (DNS di Cloudflare) |
 | WhatsApp | **Fonnte**, satu nomor platform Janjiyan + satu nomor cadangan. Kirim lewat API, terima lewat webhook pesan masuk (untuk bot dan opt-in). |
 | Tagihan langganan | QRIS dinamis + rekening milik Janjiyan, upload bukti, konfirmasi manual super-admin |
 | Email | SMTP murah/gratis (misal Resend tier gratis) untuk auth dan undangan staf |
@@ -353,12 +353,12 @@ Tidak berlaku. Janjiyan tidak memakai model AI. Bot WA berbasis kata kunci (C3) 
 ### 4.2 Arsitektur & Routing
 
 ```
-                ┌────────── Cloudflare DNS: *.janjiyan.web.id → IP VPS ──────────┐
+                ┌────────── Cloudflare DNS: *.bebasuhan.com → IP VPS ──────────┐
 Browser ───────►│ Caddy (wildcard SSL)                                            │
-                │   ├─ janjiyan.web.id / www   → Next.js (landing + harga)        │
-                │   ├─ app.janjiyan.web.id     → Next.js (dashboard owner/staf)   │
-                │   ├─ admin.janjiyan.web.id   → Next.js (super-admin)            │
-                │   └─ {slug}.janjiyan.web.id  → Next.js (halaman toko, /t/<token> lacak, /r/<token> ulasan) │
+                │   ├─ bebasuhan.com / www   → Next.js (landing + harga)        │
+                │   ├─ app.bebasuhan.com     → Next.js (dashboard owner/staf)   │
+                │   ├─ admin.bebasuhan.com   → Next.js (super-admin)            │
+                │   └─ {slug}.bebasuhan.com  → Next.js (halaman toko, /t/<token> lacak, /r/<token> ulasan) │
                 │   MySQL → hanya jaringan internal Docker                        │
                 └─────────────────────────────────────────────────────────────────┘
 Fonnte  ──webhook pesan masuk──►  /api/webhooks/fonnte  (opt-in, bot, STOP)
@@ -419,7 +419,7 @@ Cron    ──tiap 1 menit──►         /api/cron/wa-queue, /api/cron/remind
 
 | Item | Perkiraan |
 |---|---|
-| VPS, domain `janjiyan.web.id` | Sudah dimiliki |
+| VPS, domain `bebasuhan.com` | Sudah dimiliki |
 | Cloudflare DNS, MySQL, Better Auth, disk VPS, email tier gratis | Rp0 |
 | Fonnte (2 nomor: utama + cadangan) | *TBD*. Cek harga paket Fonnte terbaru. |
 | Tagihan langganan | Rp0 biaya platform. QRIS Janjiyan bisa kena MDR (potongan per transaksi) dari penyedia QRIS. Cek tarif ke penyedia. |
@@ -462,7 +462,7 @@ Cron    ──tiap 1 menit──►         /api/cron/wa-queue, /api/cron/remind
 | R5 | **Aktivasi Pro manual lambat** atau terlewat saat super-admin sibuk | Owner sudah bayar tapi Pro belum aktif, kesal | Kabar ke super-admin setiap bukti masuk, antrean urut dari yang tertua, target ≤ 12 jam. Owner bisa lihat status tagihan di dashboard. |
 | R6 | **Bukti bayar palsu** atau QRIS dibayar dengan nominal salah | Toko rugi | Toko wajib cek mutasi sebelum klik Lunas. Nominal yang diharapkan tampil jelas. Konfirmasi otomatis di v2.0. |
 | R7 | **Tanpa RLS di MySQL**, satu query lupa filter `shop_id` | Data bocor antar toko | Helper data-access wajib `shop_id`, test otomatis lintas toko, review khusus query baru. |
-| R8 | **Biaya WA melonjak setelah pindah ke API resmi** (≈ Rp800/order) | Margin Pro Rp79rb tergerus di toko ramai | Hitung ulang harga sebelum pindah. Opsi: kuota notif per cabang + top-up, atau naikkan harga Pro. |
+| R8 | **Biaya WA melonjak setelah pindah ke API resmi** (≈ Rp800/order) | Margin Pro Rp129rb tergerus di toko ramai | Hitung ulang harga sebelum pindah. Opsi: kuota notif per cabang + top-up, atau naikkan harga Pro. |
 | R9 | **Pelanggaran kebijakan ulasan Google** | Ulasan toko dihapus Google | Tombol ulasan Google tampil untuk semua rating. Tidak ada insentif untuk ulasan Google. |
 | R10 | **Scope besar untuk pembangun solo** | Launch mundur | Urutan tahap 5.1. Soklenn dipakai sebagai data uji di lokal sejak tahap 2. Pilot nyata baru setelah deploy di tahap 7. |
 | R11 | **Disk VPS penuh** oleh foto sepatu | Upload gagal | Kompres WebP ≤ 300 KB, pantau disk, kebijakan simpan foto order (misal hapus otomatis foto order > 12 bulan kecuali galeri). Pindah ke object storage bila perlu. |
@@ -486,7 +486,7 @@ Dari halaman yang diperiksa, tidak ada kompetitor yang menyebut halaman toko pub
 
 **Sudah diputuskan:**
 - **Produk:** Janjiyan pindah ke SaaS cuci sepatu: halaman toko + order online + lacak status + CRM dalam satu produk.
-- **Paket:** Gratis (30 order per cabang per bulan, WA manual, badge) dan Pro Rp79rb per cabang per bulan / Rp790rb per tahun.
+- **Paket:** Gratis (30 order per cabang per bulan, WA manual, badge) dan Pro Rp129rb per cabang per bulan / Rp1.290rb per tahun.
 - **Pembayaran order:** QRIS dinamis milik toko, konfirmasi manual. Otomatis di v2.0.
 - **Tagihan Pro:** manual. Owner bayar QRIS dinamis Janjiyan (atau transfer), upload bukti, super-admin aktifkan. Lynk.id tidak dipakai.
 - **WA:** satu nomor Janjiyan via Fonnte untuk notif transaksi + bot sederhana, wajib opt-in. Promo selalu lewat nomor toko dengan antrean klik. Pindah ke API resmi di 50 toko Pro.

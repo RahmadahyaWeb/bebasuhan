@@ -203,7 +203,7 @@ Aturan fondasi layar:
 
 ### Layout per layar
 
-#### 1. Halaman toko (`{slug}.janjiyan.web.id`)
+#### 1. Halaman toko (`{slug}.bebasuhan.com`)
 Mengikuti ritme vertikal ringkas untuk HP `375px` (dan 2 kolom di desktop `lg:` dengan kartu ringkasan/aksi lengket di kanan):
 1. **Hero media (atas):** jika toko punya galeri before-after, pasangan pertama tampil penuh (rasio `7:5` atau sepasang `1:1` berdampingan full-bleed dengan label `Sebelum` / `Sesudah` dan badge jumlah foto bila lebih dari 1). Jika belum ada galeri, tampilkan header ringkas solid warna `--brand` dengan jarak aman atas.
 2. **Lembar identitas toko:** menumpuk naik (`-mt-6 rounded-t-3xl bg-background pt-5`) di bawah hero foto (atau langsung menyambung header fallback), berisi logo bulat (`48px`), nama toko (`display`), baris status (`Buka sekarang · tutup 18.00` dengan titik indikator), alamat singkat dalam chip/baris satu tautan ke bagian lokasi, dan deskripsi singkat.
@@ -232,7 +232,7 @@ Halaman tanpa login untuk pelanggan memantau progres sepatu di HP `375px`:
 5. **Nota & data pelanggan terbatas:** rincian layanan, ongkir, total (`tabular-nums`), nama depan pelanggan saja, dan alamat pickup yang disamarkan sebagian.
 6. **Bar bawah lengket:** tombol pil utama `Chat toko` (membuka `wa.me` ke nomor WA toko).
 
-#### 4. Dashboard (`app.janjiyan.web.id`)
+#### 4. Dashboard (`app.bebasuhan.com`)
 Dirancang untuk dipakai harian oleh owner & staf di HP maupun desktop, tetap terang hitam-putih tanpa warna aksen toko (`--brand` tetap `#141414`):
 1. **Desktop (`lg:` ke atas) — Sidebar kiri tetap (`w-64`, `h-dvh sticky top-0`):**
    - Identitas toko (logo bulat atau inisial + nama toko + tautan buka halaman publik toko).

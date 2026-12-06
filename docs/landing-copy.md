@@ -69,7 +69,7 @@ Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (liha
 **Harga + risk reversal**
 - Headline: **Mulai gratis dulu. Upgrade kalau order sudah ramai**
 - Gratis: 1 cabang, 30 order per bulan, halaman toko, link lacak, QRIS, tombol Kirim WA.
-- Pro: Rp79.000 per cabang per bulan, atau Rp790.000 per tahun (gratis 2 bulan).
+- Pro: Rp129.000 per cabang per bulan, atau Rp1.290.000 per tahun (gratis 2 bulan).
 - Risk reversal: Tanpa kartu kredit. Pro tidak diperpanjang otomatis. Kalau masa Pro habis, data order dan pelanggan tetap tersimpan.
 
 **FAQ (dibuka dengan keberatan utama)**

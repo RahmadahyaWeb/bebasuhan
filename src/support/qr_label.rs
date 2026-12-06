@@ -85,15 +85,15 @@ mod tests {
     fn builds_codes_and_urls() {
         assert_eq!(build_item_qr_code(" skl-7q4m2x ", 2), "SKL-7Q4M2X-2");
         assert_eq!(
-            build_item_scan_url("https://app.janjiyan.web.id/", "SKL-7Q4M2X", 1),
-            "https://app.janjiyan.web.id/scan?code=SKL-7Q4M2X-1"
+            build_item_scan_url("https://app.bebasuhan.com/", "SKL-7Q4M2X", 1),
+            "https://app.bebasuhan.com/scan?code=SKL-7Q4M2X-1"
         );
     }
 
     #[test]
     fn parses_all_supported_payloads() {
         assert_eq!(
-            parse_item_qr_payload("https://app.janjiyan.web.id/scan?code=SKL-7Q4M2X-1"),
+            parse_item_qr_payload("https://app.bebasuhan.com/scan?code=SKL-7Q4M2X-1"),
             parsed("SKL-7Q4M2X", Some(1))
         );
         assert_eq!(

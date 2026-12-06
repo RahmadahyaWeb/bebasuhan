@@ -20,7 +20,7 @@ fn app_with_failover_env() -> Application {
             ("FONNTE_WEBHOOK_SECRET", "failover-hook-secret"),
             ("JANJIYAN_WA_NUMBER", "081122334455"),
             ("JANJIYAN_WA_NUMBER_BACKUP", "089988776655"),
-            ("SUPER_ADMIN_EMAIL", "admin@janjiyan.web.id"),
+            ("SUPER_ADMIN_EMAIL", "admin@bebasuhan.com"),
             ("SUPER_ADMIN_WA_PHONE", "081200001111"),
         ])
         .create()
@@ -51,7 +51,7 @@ async fn simulated_disconnect_triggers_one_shot_email_and_wa_alert_on_state_tran
     app.job(CheckWaDeviceHealthJob).await.assert_succeeded();
     mail.assert_sent_times::<WaDisconnectAlertMail>(1);
     mail.assert_sent_where::<WaDisconnectAlertMail>(|sent| {
-        sent.has_to("admin@janjiyan.web.id") && sent.mailable().slot == "primary" && sent.subject().contains("primary")
+        sent.has_to("admin@bebasuhan.com") && sent.mailable().slot == "primary" && sent.subject().contains("primary")
     });
     app.assert_database_count("wa_messages", 1).await;
     app.assert_database_has(

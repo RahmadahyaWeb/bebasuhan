@@ -19,7 +19,7 @@ fn app_with_wa() -> Application {
             ("FONNTE_TOKEN", "primary-token-123"),
             ("FONNTE_WEBHOOK_SECRET", "bot-hook-secret"),
             ("JANJIYAN_WA_NUMBER", "081122334455"),
-            ("ROOT_DOMAIN", "janjiyan.web.id"),
+            ("ROOT_DOMAIN", "bebasuhan.com"),
         ])
         .create()
 }

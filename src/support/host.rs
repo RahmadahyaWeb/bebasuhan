@@ -175,7 +175,7 @@ fn split_origin(origin: &str) -> Option<(&str, &str, &str)> {
     Some((scheme, host, port))
 }
 
-/// Derive the base host family (`localhost`, `192-168-1-5.nip.io`, or `janjiyan.web.id`)
+/// Derive the base host family (`localhost`, `192-168-1-5.nip.io`, or `bebasuhan.com`)
 /// from the current request's origin so cross-subdomain links work in local dev and prod.
 fn origin_with_subdomain(request_origin: &str, root_domain: &str, sub: Option<&str>) -> String {
     let Some((scheme, raw_host, port)) = split_origin(request_origin) else {

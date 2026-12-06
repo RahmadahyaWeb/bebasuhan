@@ -6,14 +6,14 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 fn host_parser_routes_all_domains_and_rejects_reserved_slugs() {
-    let root = "janjiyan.web.id";
+    let root = "bebasuhan.com";
 
-    assert_eq!(site_from_host(Some("janjiyan.web.id"), root, false), Site::Landing);
-    assert_eq!(site_from_host(Some("www.janjiyan.web.id"), root, false), Site::Landing);
-    assert_eq!(site_from_host(Some("app.janjiyan.web.id"), root, false), Site::App);
-    assert_eq!(site_from_host(Some("admin.janjiyan.web.id"), root, false), Site::Admin);
+    assert_eq!(site_from_host(Some("bebasuhan.com"), root, false), Site::Landing);
+    assert_eq!(site_from_host(Some("www.bebasuhan.com"), root, false), Site::Landing);
+    assert_eq!(site_from_host(Some("app.bebasuhan.com"), root, false), Site::App);
+    assert_eq!(site_from_host(Some("admin.bebasuhan.com"), root, false), Site::Admin);
     assert_eq!(
-        site_from_host(Some("soklenn.janjiyan.web.id"), root, false),
+        site_from_host(Some("soklenn.bebasuhan.com"), root, false),
         Site::Shop {
             slug: "soklenn".to_owned()
         }
@@ -61,7 +61,7 @@ fn host_parser_routes_all_domains_and_rejects_reserved_slugs() {
     for reserved in RESERVED_SLUGS {
         if *reserved != "app" && *reserved != "admin" && *reserved != "www" {
             assert_eq!(
-                site_from_host(Some(&format!("{reserved}.janjiyan.web.id")), root, true),
+                site_from_host(Some(&format!("{reserved}.bebasuhan.com")), root, true),
                 Site::None
             );
             assert_eq!(
@@ -76,8 +76,8 @@ fn host_parser_routes_all_domains_and_rejects_reserved_slugs() {
 async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app: Application) -> laravel::Result<()> {
     app.seed(seeders::soklenn).await;
 
-    // 1. Landing: janjiyan.web.id, www.janjiyan.web.id, www.localhost:8000, nip.io root
-    app.get("http://janjiyan.web.id/")
+    // 1. Landing: bebasuhan.com, www.bebasuhan.com, www.localhost:8000, nip.io root
+    app.get("http://bebasuhan.com/")
         .await
         .assert_ok()
         .assert_view_is("landing.index")
@@ -106,7 +106,7 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
     // 2. App dashboard: guests redirect to /masuk; authenticated users see dashboard
     app.get("http://localhost:8000/").await.assert_redirect_to("/masuk");
 
-    app.get("http://app.janjiyan.web.id/")
+    app.get("http://app.bebasuhan.com/")
         .acting_as(&owner)
         .await
         .assert_ok()
@@ -134,7 +134,7 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
         .await
         .assert_forbidden();
 
-    app.get("http://admin.janjiyan.web.id/")
+    app.get("http://admin.bebasuhan.com/")
         .acting_as(&admin)
         .await
         .assert_ok()
@@ -147,8 +147,8 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
         .assert_ok()
         .assert_view_is("admin.index");
 
-    // 4. Shop storefront: soklenn.janjiyan.web.id, soklenn.localhost:8000, soklenn.192-168-1-5.nip.io
-    app.get("http://soklenn.janjiyan.web.id/")
+    // 4. Shop storefront: soklenn.bebasuhan.com, soklenn.localhost:8000, soklenn.192-168-1-5.nip.io
+    app.get("http://soklenn.bebasuhan.com/")
         .await
         .assert_ok()
         .assert_view_is("shop.show")
