@@ -120,10 +120,13 @@ async fn authorize_private_shop_file(auth: &Auth<User>, kind: UploadKind, key: &
         return Ok(true);
     }
 
-    // Billing proofs open only for the owner of the invoice's shop (the super-admin panel lands in T7.03).
+    // Billing proofs open for the super-admin and the owner of the invoice's shop.
     let Some(invoice) = SubscriptionPayment::first_where(SubscriptionPayment::proof_path.eq(key)).await? else {
         return Ok(false);
     };
+    if user.is_admin && user.email_verified_at.is_some() {
+        return Ok(true);
+    }
     let member = ShopMember::find_active_for_user(user.id, invoice.shop_id).await?;
     Ok(member.is_some_and(|(shop, m)| m.role == ShopRole::Owner && !shop.is_suspended()))
 }

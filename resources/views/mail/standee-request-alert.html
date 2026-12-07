@@ -1,0 +1,5 @@
+<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#141414;max-width:520px">
+    <p>Toko <strong>{{ shop_name }}</strong> ({{ shop_slug }}), cabang {{ branch_name }}, meminta <strong>{{ quantity }}</strong> standee{% if free_quantity > 0 %} ({{ free_quantity }} gratis, Pro tahunan){% endif %}.</p>
+    <p>Kirim ke: {{ recipient_name }}, {{ phone }}<br>{{ address }}</p>
+    <p>Proses di <a href="{{ admin_url }}">panel admin</a>.</p>
+</div>

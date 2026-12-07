@@ -20,6 +20,7 @@ mod shop_member;
 mod shop_photo;
 mod shop_wa_template;
 mod staff_invitation;
+mod standee_request;
 mod status_stage;
 mod subscription_payment;
 mod user;
@@ -57,6 +58,7 @@ pub use shop_member::{ShopMember, ShopMemberFactory, ShopMemberPolicy, ShopRole}
 pub use shop_photo::{MAX_SHOP_PHOTOS, ShopPhoto, ShopPhotoFactory, ShopPhotoPolicy};
 pub use shop_wa_template::ShopWaTemplate;
 pub use staff_invitation::{STAFF_INVITE_TTL_DAYS, StaffInvitation, StaffInvitationFactory, StaffInvitationPolicy};
+pub use standee_request::{MAX_STANDEE_QTY, STANDEE_STATUSES, StandeeRequest, StandeeStatus};
 pub use status_stage::{StatusStage, StatusStageFactory, StatusStagePolicy};
 pub use subscription_payment::{InvoiceStatus, SubscriptionPayment};
 pub use user::{User, UserFactory};

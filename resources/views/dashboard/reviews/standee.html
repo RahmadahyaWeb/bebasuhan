@@ -1,0 +1,64 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button %}
+{% from "components.input" import field %}
+
+{% block content %}
+{{ page_header("Pesan standee", "Standee akrilik berisi QR ulasan Google Maps toko kamu, untuk meja kasir. Dibuat dan dikirim oleh Janjiyan.", back_href="/ulasan", back_label="Ulasan") }}
+
+{% if not has_place_id %}
+    <p class="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">Isi link Google Maps toko dulu di Pengaturan supaya QR di standee bisa dibuat.</p>
+{% endif %}
+
+<div class="rounded-2xl border border-border p-4 sm:p-5">
+    <form method="POST" action="/ulasan/standee" class="grid gap-5" novalidate>
+        {{ csrf_field() }}
+        {% set picked = old("branch_id", (branches|first).id if branches else "") %}
+        {% if branches|length > 1 %}
+            <div class="space-y-1.5">
+                <label for="branch_id" class="block type-label font-medium">Untuk cabang</label>
+                <select id="branch_id" name="branch_id" class="h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    {% for b in branches %}
+                        <option value="{{ b.id }}" {{ 'selected' if b.id|string == picked|string }}>{{ b.name }}{% if b.free_left > 0 %} (1 gratis){% endif %}</option>
+                    {% endfor %}
+                </select>
+                {% if error("branch_id") %}<p role="alert" class="type-body-sm text-destructive">{{ error("branch_id") }}</p>{% endif %}
+            </div>
+        {% elif branches %}
+            <input type="hidden" name="branch_id" value="{{ branches[0].id }}">
+            {% if branches[0].free_left > 0 %}
+                <p role="status" class="rounded-xl bg-muted px-3.5 py-3 text-sm">1 standee untuk {{ branches[0].name }} gratis dari paket Pro tahunan.</p>
+            {% endif %}
+        {% endif %}
+        {{ field("quantity", "Jumlah", value=old("quantity", "1"), type="number", attrs={"inputmode": "numeric", "min": "1", "max": "20", "class": "w-28 tabular-nums"}) }}
+        {{ field("recipient_name", "Nama penerima", value=old("recipient_name", default_name), attrs={"autocomplete": "name"}) }}
+        {{ field("phone", "Nomor WA penerima", type="tel", attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0812 3456 7890"}) }}
+        <div class="space-y-1.5">
+            <label for="address" class="block type-label font-medium">Alamat kirim</label>
+            <textarea id="address" name="address" rows="3" maxlength="500" {% if error("address") %}aria-invalid="true" aria-describedby="address-error"{% endif %}
+                class="min-h-24 w-full rounded-xl border bg-background px-3.5 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if error('address') else 'border-input' }}">{{ old("address", "") }}</textarea>
+            <p class="type-body-sm text-muted-foreground">Jalan, nomor, kelurahan, kota, kode pos.</p>
+            {% if error("address") %}<p id="address-error" role="alert" class="type-body-sm text-destructive">{{ error("address") }}</p>{% endif %}
+        </div>
+        <div>{% call button(variant="primary", size="touch", type="submit") %}Kirim permintaan{% endcall %}</div>
+    </form>
+</div>
+
+{% if requests|length > 0 %}
+    <section aria-labelledby="req-heading">
+        <h2 id="req-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Permintaan kamu</h2>
+        <ul class="mt-3 divide-y divide-border rounded-2xl border border-border">
+            {% for r in requests %}
+                <li class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-3.5">
+                    <div class="min-w-0">
+                        <p class="font-medium tabular-nums">{{ r.quantity }} standee · {{ r.branch_name }}{% if r.free_quantity > 0 %} <span class="font-normal text-muted-foreground">({{ r.free_quantity }} gratis)</span>{% endif %}</p>
+                        <p class="text-sm text-muted-foreground">{{ r.created_label }}</p>
+                        {% if r.admin_note %}<p class="mt-0.5 text-sm">{{ r.admin_note }}</p>{% endif %}
+                    </div>
+                    <p class="text-sm font-medium">{{ r.status_label }}</p>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}
+{% endblock %}

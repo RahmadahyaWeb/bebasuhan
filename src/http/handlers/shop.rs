@@ -486,7 +486,8 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         return Err(laravel::abort(404));
     };
 
-    if shop.is_suspended() || !is_valid_track_token(&token) {
+    // Tracking links keep working while a shop is suspended (Next parity).
+    if !is_valid_track_token(&token) {
         return Err(laravel::abort(404));
     }
 
@@ -828,7 +829,7 @@ pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
         return Err(laravel::abort(404));
     };
 
-    if shop.is_suspended() || !is_valid_track_token(&token) {
+    if !is_valid_track_token(&token) {
         return Err(laravel::abort(404));
     }
 

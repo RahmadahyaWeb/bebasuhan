@@ -219,3 +219,30 @@
         box-shadow: none !important;
     }
 }
+
+/* Super-admin panel: anchors land below the sticky header (header stops sticking on tiny screens). */
+html:has([data-admin-panel]) {
+    scroll-padding-top: calc(env(safe-area-inset-top) + 7.5rem);
+}
+
+@media (max-width: 639px) {
+    html:has([data-admin-panel]) {
+        scroll-padding-top: calc(env(safe-area-inset-top) + 11.5rem);
+    }
+}
+
+@media (max-width: 359px), (max-height: 600px) {
+    html:has([data-admin-panel]) {
+        scroll-padding-top: calc(env(safe-area-inset-top) + 1rem);
+    }
+
+    html:has([data-admin-panel]) [data-admin-panel] > header {
+        position: static;
+    }
+}
+
+@media (min-width: 1024px) {
+    html:has([data-admin-panel]) {
+        scroll-padding-top: calc(env(safe-area-inset-top) + 4.5rem);
+    }
+}

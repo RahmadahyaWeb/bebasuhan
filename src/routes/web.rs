@@ -3,12 +3,13 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    activity, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses, files,
-    gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords, payments,
+    activity, admin, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses,
+    files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords, payments,
     profile, public_orders, report_exports, reports, review_qr, reviews, root, scan, services, settings, shop,
-    shop_branches, shop_photos, social, staff, stages, verification, vouchers, wa_templates, warranty_claims, wizard,
-    zones,
+    shop_branches, shop_photos, social, staff, stages, standee_requests, verification, vouchers, wa_templates,
+    warranty_claims, wizard, zones,
 };
+use crate::http::middleware::admin::admin_only;
 use crate::http::middleware::owner::owner_only;
 use crate::http::middleware::site::{ensure_auth_site, ensure_site};
 use crate::support::host::SiteKind;
@@ -152,6 +153,10 @@ pub fn routes(route: &mut Router) {
 
                 route.get("/ulasan", reviews::index);
                 route.get("/ulasan/qr", review_qr::show);
+                route.get("/ulasan/standee", standee_requests::index);
+                route
+                    .post("/ulasan/standee", standee_requests::store)
+                    .middleware(Throttle::per_minute(10).bucket("standee-request"));
                 route.post("/ulasan/{id}/tampil", reviews::update_visibility);
 
                 route.get("/pengeluaran", expenses::index);
@@ -203,6 +208,24 @@ pub fn routes(route: &mut Router) {
             route.post("/pembayaran/{id}/lunas", payments::confirm_proof);
             route.post("/pembayaran/{id}/tolak", payments::reject_proof);
             route.post("/pembayaran/{id}/tunai", payments::confirm_cash);
+        });
+
+    route
+        .middleware((ensure_site(SiteKind::Admin), Authenticate, admin_only))
+        .group(|route| {
+            route.get("/toko/{id}", admin::shops::show);
+            route.post("/toko/{id}/paket", admin::shop_plans::update);
+            route.post("/toko/{id}/tangguhkan", admin::shop_suspensions::store);
+            route.post("/toko/{id}/aktifkan", admin::shop_suspensions::destroy);
+            route.get("/tagihan", admin::invoices::index);
+            route.post("/tagihan/{id}/aktifkan", admin::invoice_activations::store);
+            route.post("/tagihan/{id}/tolak", admin::invoice_rejections::store);
+            route.get("/standee", admin::standees::index);
+            route.post("/standee/{id}", admin::standees::update);
+            route.get("/wa", admin::wa::index);
+            route.post("/wa/nomor", admin::wa_slots::update);
+            route.post("/wa/batas", admin::wa_limits::update);
+            route.get("/audit", admin::audit::index);
         });
 
     route.middleware(ensure_site(SiteKind::Shop)).group(|route| {

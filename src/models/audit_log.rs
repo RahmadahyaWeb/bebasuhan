@@ -8,7 +8,8 @@ use crate::support::tenant::ShopScope;
 #[model]
 pub struct AuditLog {
     pub id: u64,
-    pub shop_id: u64,
+    /// None for platform-wide admin actions.
+    pub shop_id: Option<u64>,
     pub actor_user_id: Option<u64>,
     pub action: String,
     pub target_type: String,
@@ -17,7 +18,7 @@ pub struct AuditLog {
     pub created_at: Timestamp,
 
     #[belongs_to]
-    pub shop: BelongsTo<Shop>,
+    pub shop: BelongsTo<Option<Shop>>,
     #[belongs_to(foreign_key = "actor_user_id")]
     pub actor: BelongsTo<Option<User>>,
 }
@@ -33,7 +34,10 @@ pub struct AuditLogPolicy;
 #[policy]
 impl AuditLogPolicy {
     pub async fn view(user: &User, log: &AuditLog) -> laravel::Result<Access> {
-        let Some((shop, member)) = ShopMember::find_active_for_user(user.id, log.shop_id).await? else {
+        let Some(shop_id) = log.shop_id else {
+            return Ok(Access::deny_as_not_found());
+        };
+        let Some((shop, member)) = ShopMember::find_active_for_user(user.id, shop_id).await? else {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {

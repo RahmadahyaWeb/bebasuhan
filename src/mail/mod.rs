@@ -34,3 +34,20 @@ pub struct InvoiceProofAlertMail {
     pub branch_count: i32,
     pub admin_url: String,
 }
+
+#[derive(Mailable)]
+#[mail(
+    subject = "[Janjiyan] Permintaan standee dari {shop_name}",
+    view = "mail.standee-request-alert"
+)]
+pub struct StandeeRequestAlertMail {
+    pub shop_name: String,
+    pub shop_slug: String,
+    pub branch_name: String,
+    pub quantity: i32,
+    pub free_quantity: i32,
+    pub recipient_name: String,
+    pub phone: String,
+    pub address: String,
+    pub admin_url: String,
+}

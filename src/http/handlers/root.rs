@@ -11,7 +11,7 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     match current_site() {
         Site::Landing => Ok(landing::show().await.into_response()),
         Site::App => dashboard::show(auth, request).await,
-        Site::Admin => admin::show(auth).await,
+        Site::Admin => admin::shops::index(auth).await,
         Site::Shop { slug } => Ok(shop::show(slug).await?.into_response()),
         Site::None => Err(laravel::abort(404)),
     }

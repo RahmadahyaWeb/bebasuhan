@@ -1,0 +1,47 @@
+{% extends "layouts.app" %}
+{% from "components.button" import button %}
+{% from "components.banner" import flash_banner %}
+
+{% block body %}
+{% set nav_items = [
+    ("shops", "/", "Toko", 0),
+    ("invoices", "/tagihan", "Tagihan", admin_pending_invoices),
+    ("standees", "/standee", "Standee", admin_new_standees),
+    ("wa", "/wa", "WhatsApp", 0),
+    ("audit", "/audit", "Audit log", 0),
+] %}
+<div data-admin-panel class="min-h-svh bg-background">
+    <header class="sticky top-0 z-20 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 lg:px-8">
+            <p class="font-heading text-lg font-semibold">Janjiyan admin</p>
+            <div class="relative order-last -mx-4 w-[calc(100%+2rem)] lg:order-none lg:mx-0 lg:w-auto">
+                <nav aria-label="Menu admin" class="w-full overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] lg:w-auto lg:px-0 [&::-webkit-scrollbar]:hidden">
+                    <ul class="flex w-max items-center gap-1">
+                        {% for key, href, label, count in nav_items %}
+                            {% set active = admin_nav == key %}
+                            <li>
+                                <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}
+                                   class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-inset {{ 'bg-foreground font-semibold text-background focus-visible:ring-background' if active else 'font-medium hover:bg-muted focus-visible:ring-ring' }}">
+                                    {{ label }}
+                                    {% if count > 0 %}
+                                        <span class="rounded-full px-1.5 py-0.5 text-[13px] leading-4 tabular-nums {{ 'bg-background text-foreground' if active else 'bg-foreground text-background' }}">{{ count }}</span>
+                                    {% endif %}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+            </div>
+            <form method="POST" action="/keluar" class="ml-auto flex items-center gap-2">
+                {{ csrf_field() }}
+                <span class="hidden max-w-40 truncate text-sm text-muted-foreground lg:inline">{{ admin_user_name }}</span>
+                {% call button(variant="outline", size="touch", type="submit") %}Keluar{% endcall %}
+            </form>
+        </div>
+    </header>
+    <main class="mx-auto max-w-5xl px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+3rem)] lg:px-8">
+        <div class="mb-4 empty:hidden">{{ flash_banner() }}</div>
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}

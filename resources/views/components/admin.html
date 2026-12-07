@@ -1,0 +1,20 @@
+{% macro reason_field(form_name, label, name="reason", required=true, placeholder="") -%}
+    {%- set err = error(name, form=form_name) -%}
+    {%- set field_id = form_name ~ "-" ~ name -%}
+    <div class="space-y-1.5">
+        <label for="{{ field_id }}" class="block text-sm font-medium">{{ label }}</label>
+        <textarea id="{{ field_id }}" name="{{ name }}" rows="2" maxlength="255"
+            {% if required %}required minlength="3"{% endif %}
+            {% if err %}aria-invalid="true" aria-describedby="{{ field_id }}-error"{% endif %}
+            placeholder="{{ placeholder }}"
+            class="w-full rounded-xl border bg-background px-3.5 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 ease-out focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if err else 'border-input' }}"></textarea>
+        {%- if err %}
+            <p id="{{ field_id }}-error" role="alert" class="text-sm text-destructive">{{ err }}</p>
+        {%- endif %}
+    </div>
+{%- endmacro %}
+
+{% macro form_error(form_name, name) -%}
+    {%- set err = error(name, form=form_name) -%}
+    {%- if err %}<p role="alert" class="text-sm text-destructive">{{ err }}</p>{% endif %}
+{%- endmacro %}

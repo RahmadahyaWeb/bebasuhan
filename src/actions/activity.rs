@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::models::{AuditLog, Order, OrderStatusLog, User};
-use crate::support::format::{format_datetime_tz, rupiah};
+use crate::support::format::{format_date_id, format_datetime_tz, local_date, rupiah};
 use crate::support::order_status::OrderStatus;
 use crate::support::tenant::ShopScope;
 
@@ -175,6 +175,35 @@ pub fn format_audit_entry(action: &str, meta: Option<&Value>) -> (String, Option
             format!("Ubah akses staf{name}"),
             Some(branch_detail.unwrap_or_else(|| "Semua cabang".to_owned())),
         ),
+        "admin.invoice_activate" => (
+            format!(
+                "Langganan Pro aktif{}",
+                meta_str(m, &["number"])
+                    .map(|n| format!(" (tagihan {n})"))
+                    .unwrap_or_default()
+            ),
+            // shortcut: WIB for the date; off by a day only for an end time near midnight in WITA/WIT.
+            meta_str(m, &["proUntil"])
+                .and_then(|p| p.parse::<Timestamp>().ok())
+                .map(|t| format!("Sampai {}", format_date_id(local_date(t, "Asia/Jakarta")))),
+        ),
+        "admin.invoice_reject" => (
+            format!(
+                "Tagihan Pro ditolak{}",
+                meta_str(m, &["number"]).map(|n| format!(" ({n})")).unwrap_or_default()
+            ),
+            reason,
+        ),
+        "admin.pro_manual" => (
+            if meta_str(m, &["change"]) == Some("nonaktifkan") {
+                "Pro dinonaktifkan oleh Janjiyan".to_owned()
+            } else {
+                "Pro diperpanjang oleh Janjiyan".to_owned()
+            },
+            reason,
+        ),
+        "admin.shop_suspend" => ("Toko ditangguhkan oleh Janjiyan".to_owned(), reason),
+        "admin.shop_unsuspend" => ("Toko diaktifkan lagi oleh Janjiyan".to_owned(), None),
         other => (other.to_owned(), None),
     }
 }

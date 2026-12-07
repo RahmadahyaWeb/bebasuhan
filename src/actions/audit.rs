@@ -11,7 +11,7 @@ pub async fn record(
     meta: Option<serde_json::Value>,
 ) -> laravel::Result<AuditLog> {
     create!(AuditLog {
-        shop: &scope.shop,
+        shop_id: Some(scope.shop_id),
         actor_user_id: Some(scope.user_id),
         action: action.to_owned(),
         target_type: target_type.to_owned(),

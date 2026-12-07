@@ -4,6 +4,7 @@ use image::{ImageFormat, Rgb, RgbImage};
 use laravel::db::{self, Json, seeder};
 use laravel::model::{create, update};
 
+use crate::actions::billing;
 use crate::actions::campaigns::{self, ManualCampaignInput};
 use crate::actions::loyalty;
 use crate::models::{
@@ -14,13 +15,14 @@ use crate::models::{
     Customer, CustomerTag, DeliveryKind, Expense, ExpenseCategory, Order, OrderItem, OrderSource, PayStatus, Review,
     Voucher, VoucherType,
 };
+use crate::models::{InvoiceStatus, ProPeriod, StandeeRequest, StandeeStatus, SubscriptionPayment};
 use crate::services::qris;
 use crate::services::uploads::{self, UploadKind};
 use crate::support::format::{add_days, today_in};
 use crate::support::order_rules::ItemServiceSnapshot;
 use crate::support::order_status::OrderStatus;
 use crate::support::tenant::ShopScope;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 
 const SOKLENN_ADDRESS: &str = "Jl. Ambulung, Kemuning, Kec. Banjarbaru Selatan, Kota Banjar Baru, Kalimantan Selatan";
 const SOKLENN_DESCRIPTION: &str = "Cuci sepatu di Banjarbaru. Regular Clean sampai Deep Clean, dikerjakan tangan satu per satu. Bisa antar sendiri atau dijemput.";
@@ -322,7 +324,74 @@ pub async fn soklenn() -> laravel::Result<()> {
         .await?;
     }
     seed_phase6(&shop, &owner).await?;
+    seed_phase7(&shop, &owner, &main_branch).await?;
 
+    Ok(())
+}
+
+/// Phase 7 local checks: a super-admin account, a Pro invoice waiting for review and a standee request.
+async fn seed_phase7(shop: &Shop, owner: &User, branch: &Branch) -> laravel::Result<()> {
+    // A known-password super-admin must never reach production.
+    if !laravel::config().app.env.is_production() {
+        User::first_or_create(
+            User::email.eq("admin@janjiyan.test"),
+            create!(User {
+                name: "Admin Janjiyan",
+                email_verified_at: laravel::now(),
+                password: "password",
+                is_admin: true,
+                ..
+            }),
+        )
+        .await?;
+    }
+
+    let has_invoice = SubscriptionPayment::query()
+        .filter(
+            SubscriptionPayment::shop_id.eq(shop.id)
+                & SubscriptionPayment::status.eq(InvoiceStatus::MenungguVerifikasi),
+        )
+        .count()
+        .await?
+        > 0;
+    if !has_invoice {
+        let proof = seed_placeholder(UploadKind::Billing, 480, 640, [236, 236, 236], [210, 210, 210]).await?;
+        let now: Timestamp = laravel::now().into();
+        create!(SubscriptionPayment {
+            shop_id: shop.id,
+            number: billing::new_invoice_number(now),
+            period: ProPeriod::Tahunan,
+            branch_count: 2,
+            unit_price: billing::PRO_YEARLY,
+            total: billing::PRO_YEARLY * 2,
+            status: InvoiceStatus::MenungguVerifikasi,
+            proof_path: Some(proof),
+            proof_uploaded_at: Some(now),
+            expires_at: now + 72.hours(),
+            created_by: Some(owner.id),
+        })
+        .await?;
+    }
+
+    let has_standee = StandeeRequest::query()
+        .filter(StandeeRequest::shop_id.eq(shop.id))
+        .count()
+        .await?
+        > 0;
+    if !has_standee {
+        create!(StandeeRequest {
+            shop_id: shop.id,
+            branch_id: branch.id,
+            recipient_name: "Owner Soklenn",
+            phone: "6281234567890",
+            address: SOKLENN_ADDRESS,
+            quantity: 2,
+            free_quantity: 0,
+            status: StandeeStatus::Baru,
+            created_by: Some(owner.id),
+        })
+        .await?;
+    }
     Ok(())
 }
 

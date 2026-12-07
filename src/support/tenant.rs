@@ -100,6 +100,16 @@ impl ShopScope {
                 .all(|m| m.role == ShopRole::Staf && !m.shop.is_pro() && !m.shop.is_suspended()))
     }
 
+    /// True when the user belongs to a suspended shop: they get 403, never the new-shop wizard.
+    pub async fn is_suspended_member(user: &User) -> laravel::Result<bool> {
+        let memberships = ShopMember::query()
+            .filter(ShopMember::user_id.eq(user.id))
+            .with(ShopMember::shop)
+            .get()
+            .await?;
+        Ok(memberships.iter().any(|m| m.shop.is_suspended()))
+    }
+
     /// Apply the session branch pick (validated against this shop's branches). Locked staff keep their branch.
     pub async fn with_active_branch(mut self, session: &Session) -> laravel::Result<Self> {
         if self.role == ShopRole::Staf && self.branch_id.is_some() {

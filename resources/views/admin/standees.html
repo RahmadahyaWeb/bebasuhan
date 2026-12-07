@@ -1,0 +1,50 @@
+{% extends "layouts.admin" %}
+{% from "components.button" import button %}
+{% from "components.admin" import reason_field, form_error %}
+
+{% block content %}
+<h1 class="font-heading text-[28px] leading-9 font-semibold tracking-[-0.02em]">Permintaan standee</h1>
+<p class="mt-1 max-w-prose text-sm text-muted-foreground">Hubungi penerima lewat WA untuk harga dan ongkir bagian yang tidak gratis, lalu perbarui statusnya.</p>
+{% if requests|length == 0 %}
+    <p class="mt-6 rounded-2xl border border-border bg-muted/40 p-6 text-center">Belum ada permintaan.</p>
+{% else %}
+    <ul class="mt-6 grid gap-4">
+        {% for r in requests %}
+            <li class="grid gap-4 rounded-2xl border border-border p-4 md:grid-cols-[minmax(0,1fr)_320px]">
+                <div class="grid min-w-0 gap-1.5 text-sm">
+                    <p class="text-base font-semibold tabular-nums break-words">
+                        {{ r.status_label }} · {{ r.quantity }} standee
+                        {% if r.free_quantity > 0 %}<span class="font-normal text-muted-foreground">({{ r.free_quantity }} gratis, Pro tahunan)</span>{% endif %}
+                    </p>
+                    <p class="text-muted-foreground tabular-nums break-words">
+                        <a href="/toko/{{ r.shop_id }}" class="-my-2 inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{{ r.shop_name }}</a>
+                        · {{ r.branch_name }} · {{ r.created_label }} WITA
+                    </p>
+                    <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 select-text tabular-nums break-words">
+                        <span>{{ r.recipient_name }}</span>
+                        <span aria-hidden="true">·</span>
+                        <a href="https://wa.me/{{ r.phone }}" target="_blank" rel="noreferrer" class="-my-2 inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{{ r.phone_label }}</a>
+                    </p>
+                    <p class="whitespace-pre-line select-text break-words">{{ r.address }}</p>
+                    {% if r.admin_note %}<p class="text-muted-foreground break-words">Catatan: {{ r.admin_note }}</p>{% endif %}
+                </div>
+                <form method="POST" action="/standee/{{ r.id }}" class="grid content-start gap-4">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="_form" value="standee-{{ r.id }}">
+                    <div class="space-y-1.5">
+                        <label for="standee-{{ r.id }}-status" class="block text-sm font-medium">Status</label>
+                        <select id="standee-{{ r.id }}-status" name="status" class="h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                            {% for s in statuses %}
+                                <option value="{{ s.value }}" {{ 'selected' if s.value == r.status }}>{{ s.label }}</option>
+                            {% endfor %}
+                        </select>
+                        {{ form_error("standee-" ~ r.id, "status") }}
+                    </div>
+                    {{ reason_field("standee-" ~ r.id, "Catatan untuk owner (opsional)", name="note", required=false) }}
+                    <div>{% call button(variant="primary", size="touch", type="submit") %}Simpan status{% endcall %}</div>
+                </form>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

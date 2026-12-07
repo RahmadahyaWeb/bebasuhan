@@ -60,6 +60,9 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     }
 
     let Some(scope) = ShopScope::resolve(&user, preferred_shop_id).await? else {
+        if ShopScope::is_suspended_member(&user).await? {
+            return Err(laravel::abort(403));
+        }
         if ShopScope::is_locked_staff(&user).await? {
             return Ok(redirect!(crate::http::handlers::staff::locked).into_response());
         }

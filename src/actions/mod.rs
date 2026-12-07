@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod admin;
 pub mod audit;
 pub mod billing;
 pub mod branches;
@@ -16,6 +17,7 @@ pub mod quota;
 pub mod reports;
 pub mod reviews;
 pub mod staff;
+pub mod standee;
 pub mod vouchers;
 pub mod wa;
 pub mod wa_bot;

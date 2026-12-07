@@ -250,7 +250,7 @@ pub async fn accept_invitation(token: &str, user: &User) -> laravel::Result<Resu
         .await?;
 
         create!(crate::models::AuditLog {
-            shop: &shop,
+            shop_id: Some(shop.id),
             actor_user_id: Some(user.id),
             action: "staff.accept_invite",
             target_type: "staff_invitation",

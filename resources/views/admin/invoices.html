@@ -1,0 +1,48 @@
+{% extends "layouts.admin" %}
+{% from "components.button" import button %}
+{% from "components.admin" import reason_field %}
+
+{% block content %}
+<h1 class="font-heading text-[28px] leading-9 font-semibold tracking-[-0.02em]">Tagihan menunggu verifikasi</h1>
+<p class="mt-1 max-w-prose text-sm text-muted-foreground">Urut dari yang paling lama menunggu. Cocokkan nominal dengan mutasi QRIS atau rekening, lalu aktifkan atau tolak.</p>
+{% if invoices|length == 0 %}
+    <p class="mt-6 rounded-2xl border border-border bg-muted/40 p-6 text-center">Tidak ada tagihan yang menunggu.</p>
+{% else %}
+    <ul class="mt-6 grid gap-4">
+        {% for inv in invoices %}
+            <li class="grid gap-4 rounded-2xl border border-border p-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+                {% if inv.proof_path %}
+                    <a href="{{ image_url(inv.proof_path) }}" target="_blank" rel="noreferrer" class="block w-fit rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                        <img src="{{ image_url(inv.proof_path) }}" alt="Bukti bayar {{ inv.number }}" width="160" height="213" class="aspect-[3/4] w-40 rounded-xl border border-border bg-muted object-cover">
+                    </a>
+                {% endif %}
+                <div class="grid min-w-0 gap-4">
+                    <div>
+                        <p class="font-heading text-2xl font-semibold tabular-nums select-text">{{ inv.total }}</p>
+                        <p class="text-sm text-muted-foreground tabular-nums break-words">
+                            <span class="select-text">{{ inv.number }}</span> ·
+                            <a href="/toko/{{ inv.shop_id }}" class="-my-2 inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{{ inv.shop_name }}</a>
+                            ({{ inv.shop_slug }}) · {{ inv.period_label }} · {{ inv.branch_count }} cabang
+                        </p>
+                        {% if inv.proof_uploaded_label %}
+                            <p class="text-sm text-muted-foreground tabular-nums">Bukti masuk {{ inv.proof_uploaded_label }} WITA</p>
+                        {% endif %}
+                    </div>
+                    <form method="POST" action="/tagihan/{{ inv.id }}/aktifkan"
+                          data-confirm="Aktifkan Pro untuk {{ inv.shop_name }}? Tagihan {{ inv.number }} ({{ inv.total }}) akan ditandai aktif dan paket Pro toko langsung diperpanjang.">
+                        {{ csrf_field() }}
+                        {% call button(variant="primary", size="touch", type="submit") %}Aktifkan Pro{% endcall %}
+                    </form>
+                    <form method="POST" action="/tagihan/{{ inv.id }}/tolak" class="grid gap-4 border-t border-border pt-4"
+                          data-confirm="Tolak tagihan {{ inv.number }}? Owner {{ inv.shop_name }} akan melihat alasan penolakan dan harus mengunggah ulang bukti bayar.">
+                        {{ csrf_field() }}
+                        <input type="hidden" name="_form" value="reject-{{ inv.id }}">
+                        {{ reason_field("reject-" ~ inv.id, "Alasan tolak (dilihat owner)") }}
+                        <div>{% call button(variant="destructive", size="touch", type="submit") %}Tolak{% endcall %}</div>
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

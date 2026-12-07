@@ -139,7 +139,7 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
         .await
         .assert_ok()
         .assert_view_is("admin.index")
-        .assert_see("Panel Pengelola Platform");
+        .assert_see("Janjiyan admin");
 
     app.get("http://admin.localhost:8000/")
         .acting_as(&admin)

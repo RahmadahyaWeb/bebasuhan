@@ -38,6 +38,7 @@ pub mod shop_photos;
 pub mod social;
 pub mod staff;
 pub mod stages;
+pub mod standee_requests;
 pub mod verification;
 pub mod vouchers;
 pub mod wa_templates;
