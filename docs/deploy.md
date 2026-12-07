@@ -1,10 +1,12 @@
 # Deploy Janjiyan ke VPS (tanpa Docker)
 
-Satu VPS Linux x86_64 (Ubuntu 24.04 LTS, RAM ≥ 2 GB). Isi VPS:
+VPS produksi: Tencent, Ubuntu 26.04, x86_64, RAM 1,9 GB + swap 2 GB, `ssh ubuntu@43.173.21.218`. Isi VPS:
 
 - binary `janjiyan` (dijalankan systemd: web, queue worker, scheduler);
-- MySQL native, hanya `127.0.0.1`;
-- Caddy (build dengan plugin `caddy-dns/cloudflare`) untuk HTTPS + wildcard `*.bebasuhan.com`.
+- MySQL 26.10 di container Docker lama (`~/janjiyan/src`, stack Next), port hanya dibuka ke `127.0.0.1:3306`. RAM tidak cukup untuk mysqld kedua. Database Rust: `janjiyan_rust`; database Next `janjiyan` disimpan read-only;
+- Caddy native (build dengan plugin `caddy-dns/cloudflare`) untuk HTTPS + wildcard `*.bebasuhan.com`, plus redirect domain lama `*.janjiyan.web.id`.
+
+Pindah dari Next (sekali): ikuti [migrasi-produksi.md](migrasi-produksi.md). Jalur VPS kosong dengan MySQL native tetap ditulis di bawah untuk restore ke VPS baru (bagian 8).
 
 ```
 Cloudflare DNS (bebasuhan.com, *.bebasuhan.com → IP VPS, DNS only / awan abu-abu)
@@ -12,7 +14,7 @@ Cloudflare DNS (bebasuhan.com, *.bebasuhan.com → IP VPS, DNS only / awan abu-a
 Caddy :443 ── reverse_proxy ──► janjiyan-web 127.0.0.1:8000
                                 janjiyan-queue (queue:work --queue=wa,default)
                                 janjiyan-scheduler.timer (schedule:run tiap menit)
-                                MySQL 127.0.0.1:3306
+                                MySQL 127.0.0.1:3306 (container Docker `mysql`)
 ```
 
 ## Struktur folder di VPS
@@ -60,14 +62,15 @@ Kirim ke VPS:
 scp dist/janjiyan-<commit>.tar.gz* janjiyan-vps:/tmp/
 ```
 
-## 2. Siapkan VPS kosong (sekali)
+## 2. Siapkan host (sekali)
+
+VPS sekarang: firewall, SSH, dan security group Tencent **jangan diubah**. Baris `ufw` hanya untuk VPS baru.
 
 Sebagai root:
 
 ```bash
-apt update && apt upgrade -y
-apt install -y rsync ca-certificates curl ufw
-ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable
+apt update && apt install -y rsync ca-certificates curl
+# VPS baru saja: apt install -y ufw && ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable
 timedatectl set-timezone UTC
 useradd --system --create-home --home-dir /srv/janjiyan --shell /usr/sbin/nologin janjiyan
 install -d -o janjiyan -g janjiyan -m 750 /srv/janjiyan/releases /srv/janjiyan/shared /srv/janjiyan/backups
@@ -76,7 +79,41 @@ install -d -o janjiyan -g janjiyan -m 750 /srv/janjiyan/shared/storage/app/uploa
 
 Server jalan di UTC. Aplikasi menyimpan waktu dalam UTC dan menampilkan per zona waktu toko.
 
-### MySQL
+### MySQL di VPS sekarang (container Docker)
+
+Buka port container hanya ke host. File di luar `src/` supaya tidak terhapus `rsync --delete` Next:
+
+```bash
+cat > ~/janjiyan/rust-mysql-port.yml <<'YML'
+services:
+  mysql:
+    ports: ["127.0.0.1:3306:3306"]
+YML
+cd ~/janjiyan/src && docker compose --env-file ../.env -f docker-compose.yml -f ../rust-mysql-port.yml up -d mysql
+ss -ltnp | grep 3306   # harus 127.0.0.1:3306
+```
+
+Perintah ini membuat ulang container `mysql` (Next putus ±30 detik, data aman di volume `mysql-data`). Pilih jam sepi. Jangan pernah `docker compose down -v`.
+Setelahnya, setiap `docker compose ... up` untuk mysql wajib ikut `-f ../rust-mysql-port.yml`, kalau tidak port tertutup lagi dan Rust putus.
+
+Buat database dan user lewat root container (ganti `<PASSWORD>` dengan password acak panjang):
+
+```bash
+cd ~/janjiyan/src && docker compose --env-file ../.env exec mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot'
+```
+
+```sql
+CREATE DATABASE janjiyan_rust CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'janjiyan_rust'@'%' IDENTIFIED BY '<PASSWORD>';
+GRANT ALL PRIVILEGES ON janjiyan_rust.* TO 'janjiyan_rust'@'%';
+GRANT SELECT ON janjiyan.* TO 'janjiyan_rust'@'%';
+```
+
+`%` karena koneksi dari host masuk lewat jaringan Docker; port tetap hanya di `127.0.0.1`. `SELECT` di `janjiyan` hanya untuk `deploy/migrate-from-next.sql`.
+
+Klien MySQL 26.x di host (untuk `migrate-from-next.sql` dan `backup.sh`): pasang dari repo APT resmi MySQL (lihat di bawah), paket `mysql-client` saja, lalu cek `mysqldump --version` = 26.x.
+
+### MySQL native (VPS baru / restore)
 
 Pakai seri yang sama dengan lokal (MySQL 26.10, lihat PRD). `mysql-server` bawaan Ubuntu masih 8.x, jadi pasang dari repo APT resmi MySQL (https://dev.mysql.com/downloads/repo/apt/): unduh `mysql-apt-config_*.deb`, `dpkg -i`, pilih seri 26.x, lalu:
 
@@ -93,9 +130,9 @@ mysql_secure_installation
 Buat database dan user (ganti `<PASSWORD>` dengan password acak panjang):
 
 ```sql
-CREATE DATABASE janjiyan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'janjiyan'@'localhost' IDENTIFIED BY '<PASSWORD>';
-GRANT ALL PRIVILEGES ON janjiyan.* TO 'janjiyan'@'localhost';
+CREATE DATABASE janjiyan_rust CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'janjiyan_rust'@'localhost' IDENTIFIED BY '<PASSWORD>';
+GRANT ALL PRIVILEGES ON janjiyan_rust.* TO 'janjiyan_rust'@'localhost';
 ```
 
 Cek MySQL hanya di localhost: `ss -ltnp | grep 3306` harus menunjukkan `127.0.0.1:3306`.
@@ -129,7 +166,7 @@ Isi `shared/.env` (jangan commit, jangan kirim lewat chat):
 | `APP_KEY` | hasil `key:generate --show` |
 | `APP_URL` | `https://app.bebasuhan.com` |
 | `ROOT_DOMAIN` | `bebasuhan.com` |
-| `DATABASE_URL` | `mysql://janjiyan:<PASSWORD>@127.0.0.1/janjiyan` |
+| `DATABASE_URL` | `mysql://janjiyan_rust:<PASSWORD>@127.0.0.1/janjiyan_rust` |
 | `MAIL_MAILER` + `RESEND_API_KEY` | `resend` + key Resend |
 | `GOOGLE_*` | client OAuth, redirect `https://app.bebasuhan.com/auth/google/callback` |
 | `FONNTE_*`, `JANJIYAN_*`, `SUPER_ADMIN_*` | token Fonnte, secret webhook, nomor WA, QRIS + rekening Janjiyan, email/WA super-admin |
@@ -141,7 +178,9 @@ Isi `shared/.env` (jangan commit, jangan kirim lewat chat):
 cd /srv/janjiyan/current && sudo -u janjiyan ./janjiyan migrate --force
 ```
 
-Super-admin: daftar akun biasa di `app.bebasuhan.com`, verifikasi email, lalu:
+Data dari Next (sekali, setelah migrasi pertama): `mysql --defaults-extra-file=/etc/janjiyan/backup.cnf janjiyan_rust < deploy/migrate-from-next.sql`, harus berakhir `MIGRASI OK`. Akun super-admin ikut tersalin (`is_admin`).
+
+Super-admin baru (VPS kosong): daftar akun biasa di `app.bebasuhan.com`, verifikasi email, lalu:
 
 ```sql
 UPDATE users SET is_admin = 1 WHERE email = '<email super-admin>';
@@ -161,6 +200,7 @@ curl -fsS http://127.0.0.1:8000/up
 - `janjiyan-queue`: `queue:work --queue=wa,default --concurrency=4`. Semua job WA ada di antrean `wa`; tanpa `--queue` worker hanya ambil `default`.
 - `janjiyan-scheduler.timer`: `schedule:run` tiap menit (antrean WA, pengingat ambil, cek perangkat WA, kampanye, tagihan kedaluwarsa, Pro kedaluwarsa).
 - Semua jalan sebagai user `janjiyan` (bukan root), hanya bisa menulis ke `/srv/janjiyan/shared`.
+- Unit menunggu `docker.service` (MySQL di container). Di VPS baru dengan MySQL native, unit tetap jalan; web/queue restart otomatis sampai MySQL siap.
 
 Log: `journalctl -u janjiyan-web -f` (juga `janjiyan-queue`, `janjiyan-scheduler`).
 
@@ -174,7 +214,10 @@ DNS di Cloudflare (proxy **mati**, awan abu-abu, supaya Caddy yang pegang SSL):
 | A | `*` | IP VPS |
 | A | `www` | IP VPS |
 
-Buat API token Cloudflare: *Zone → DNS → Edit*, hanya zona `bebasuhan.com`.
+Dua API token Cloudflare (*Zone → DNS → Edit*), satu per zona:
+
+- `CF_TOKEN_BEBASUHAN`: hanya zona `bebasuhan.com`.
+- `CF_TOKEN_JANJIYAN`: hanya zona `janjiyan.web.id` (token lama Next, `CLOUDFLARE_API_TOKEN` di `~/janjiyan/.env`). Dipakai untuk sertifikat redirect domain lama.
 
 Caddy harus punya plugin DNS Cloudflare (Caddy dari apt tidak punya):
 
@@ -197,16 +240,23 @@ systemctl edit caddy
 
 ```ini
 [Service]
-Environment=CLOUDFLARE_API_TOKEN=<token>
+Environment=CF_TOKEN_BEBASUHAN=<token bebasuhan.com>
+Environment=CF_TOKEN_JANJIYAN=<token janjiyan.web.id>
 ```
+
+Caddy Docker Next memegang port 80/443, jadi hentikan dulu (saat pindah, lihat migrasi-produksi.md fase D). Volume `caddy-data` jangan dihapus.
 
 ```bash
 cp /srv/janjiyan/current/deploy/Caddyfile /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
+caddy adapt --config /etc/caddy/Caddyfile | grep -c labels.3   # redirect domain lama ada
+cd ~ubuntu/janjiyan/src && sudo -u ubuntu docker compose --env-file ../.env stop caddy
 systemctl restart caddy
 ```
 
-Isi Caddyfile: `www` → 301 ke `bebasuhan.com`; `bebasuhan.com`, `admin.`, dan `*.bebasuhan.com` (termasuk `app.` dan subdomain toko) → `127.0.0.1:8000`. Aplikasi mempercayai header `X-Forwarded-*` hanya dari `127.0.0.1`/`::1`, jadi link antar subdomain tetap `https://`.
+Isi Caddyfile: `www` → 301 ke `bebasuhan.com`; `bebasuhan.com`, `admin.`, dan `*.bebasuhan.com` (termasuk `app.` dan subdomain toko) → `127.0.0.1:8000`. Domain lama: `janjiyan.web.id` dan `www.` → 301 ke `bebasuhan.com`, `<x>.janjiyan.web.id` → 301 ke `<x>.bebasuhan.com` dengan path yang sama (link lacak dan QR standee lama). `janjiyan.web.id` wajib tetap diperpanjang.
+
+Cek redirect: `curl -sI https://soklenn.janjiyan.web.id/t/abc | grep -i location` → `https://soklenn.bebasuhan.com/t/abc`. Aplikasi mempercayai header `X-Forwarded-*` hanya dari `127.0.0.1`/`::1`, jadi link antar subdomain tetap `https://`.
 
 Webhook Fonnte: `https://app.bebasuhan.com/api/webhooks/fonnte?secret=<FONNTE_WEBHOOK_SECRET>`. Secret juga boleh lewat header, lihat `verify_webhook_secret`.
 
@@ -218,7 +268,8 @@ Cek dari luar: `https://bebasuhan.com`, `https://app.bebasuhan.com/up`, `https:/
 install -d -m 750 -o root -g janjiyan /etc/janjiyan
 cat > /etc/janjiyan/backup.cnf <<'CNF'
 [client]
-user=janjiyan
+host=127.0.0.1
+user=janjiyan_rust
 password=<PASSWORD>
 CNF
 chown janjiyan:janjiyan /etc/janjiyan/backup.cnf && chmod 600 /etc/janjiyan/backup.cnf
@@ -226,6 +277,7 @@ echo '30 19 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiy
 sudo -u janjiyan /srv/janjiyan/current/deploy/backup.sh
 ```
 
+- Butuh `mysqldump` 26.x di host (bagian 2). Database default `janjiyan_rust` (`DB_NAME` untuk mengganti).
 - Jam 19:30 UTC = 02:30 WIB. Hasil: `db-<waktu>.sql.gz` + `uploads-<waktu>.tar.gz` di `/srv/janjiyan/backups`, dihapus setelah 14 hari.
 - Salinan di luar VPS (wajib menurut PRD): set `OFFSITE=user@host:/backups/janjiyan` di baris cron (butuh SSH key user `janjiyan` ke host itu), atau tarik dari mesin lain dengan `rsync`.
 
@@ -233,6 +285,7 @@ sudo -u janjiyan /srv/janjiyan/current/deploy/backup.sh
 
 ```bash
 B=/srv/janjiyan/backups; D=$(ls -t $B/db-*.sql.gz | head -1); U=$(ls -t $B/uploads-*.tar.gz | head -1)
+# MySQL di Docker: jalankan mysql sebagai root container (bagian 2), bukan user janjiyan_rust
 mysql -e "CREATE DATABASE janjiyan_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 gunzip -c "$D" | mysql janjiyan_restore_test
 mysql -e "SELECT COUNT(*) FROM janjiyan_restore_test.shops; SELECT COUNT(*) FROM janjiyan_restore_test.orders"
@@ -270,7 +323,7 @@ Simpan 3 rilis terakhir di `releases/`, hapus sisanya.
 | Buat VPS, langkah 2 (paket, user, folder, MySQL, database + user) | 20 menit |
 | Salin arsip rilis terakhir + backup terbaru (`db-*.sql.gz`, `uploads-*.tar.gz`) dari off-site | 10 menit |
 | Langkah 3 tanpa migrasi; salin `.env` dari catatan rahasia (password manager) | 10 menit |
-| `gunzip -c db-*.sql.gz \| mysql janjiyan`; `tar -C /srv/janjiyan/shared/storage/app -xzf uploads-*.tar.gz`; `chown -R janjiyan:janjiyan /srv/janjiyan/shared` | 15 menit |
+| `gunzip -c db-*.sql.gz \| mysql janjiyan_rust`; `tar -C /srv/janjiyan/shared/storage/app -xzf uploads-*.tar.gz`; `chown -R janjiyan:janjiyan /srv/janjiyan/shared` | 15 menit |
 | `./janjiyan migrate --force` (aman, hanya migrasi yang belum jalan) | 2 menit |
 | Langkah 4 (systemd) + 5 (Caddy, token Cloudflare) | 20 menit |
 | Ganti A record `bebasuhan.com`, `*`, `www` ke IP baru (TTL rendah, 1–5 menit) | 5 menit |

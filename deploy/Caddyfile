@@ -1,15 +1,22 @@
 # /etc/caddy/Caddyfile
 # Needs Caddy built with the Cloudflare DNS plugin (wildcard certs need DNS-01):
 #   xcaddy build --with github.com/caddy-dns/cloudflare
-# CLOUDFLARE_API_TOKEN (Zone:DNS:Edit on bebasuhan.com) comes from a systemd drop-in, see docs/deploy.md.
+# One Cloudflare token per zone (Zone:DNS:Edit), both from a systemd drop-in, see docs/deploy.md:
+#   CF_TOKEN_BEBASUHAN (bebasuhan.com), CF_TOKEN_JANJIYAN (janjiyan.web.id, old domain, redirects only).
 
 {
 	email admin@bebasuhan.com
 }
 
-(cloudflare_tls) {
+(tls_bebasuhan) {
 	tls {
-		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		dns cloudflare {env.CF_TOKEN_BEBASUHAN}
+	}
+}
+
+(tls_janjiyan) {
+	tls {
+		dns cloudflare {env.CF_TOKEN_JANJIYAN}
 	}
 }
 
@@ -19,17 +26,29 @@
 }
 
 www.bebasuhan.com {
-	import cloudflare_tls
+	import tls_bebasuhan
 	redir https://bebasuhan.com{uri} permanent
 }
 
 bebasuhan.com, admin.bebasuhan.com {
-	import cloudflare_tls
+	import tls_bebasuhan
 	import app
 }
 
 # app.bebasuhan.com and every shop subdomain ({slug}.bebasuhan.com).
 *.bebasuhan.com {
-	import cloudflare_tls
+	import tls_bebasuhan
 	import app
+}
+
+# Old domain: printed standee QRs and old WA links keep working. Keep janjiyan.web.id renewed.
+janjiyan.web.id, www.janjiyan.web.id {
+	import tls_janjiyan
+	redir https://bebasuhan.com{uri} permanent
+}
+
+# {labels.3} is the leftmost label of x.janjiyan.web.id (labels count from the right).
+*.janjiyan.web.id {
+	import tls_janjiyan
+	redir https://{labels.3}.bebasuhan.com{uri} permanent
 }

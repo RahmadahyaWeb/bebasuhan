@@ -4,8 +4,51 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::actions::admin::{self, ADMIN_TZ};
-use crate::models::WaSlot;
-use crate::support::format::{format_datetime_tz, phone_display};
+use crate::models::{PlatformWaTemplate, WaSlot};
+use crate::support::format::{format_datetime_tz, phone_display, rupiah};
+use crate::support::wa_templates::{
+    OFFICIAL_WA_EVENTS, OfficialWaEvent, STOP_FOOTER, WA_TEMPLATE_MAX_LEN, shop_track_url, time_greeting_period,
+};
+
+const SAMPLE_TZ: &str = "Asia/Makassar";
+
+#[derive(Serialize)]
+struct TemplateView {
+    key: &'static str,
+    label: &'static str,
+    description: &'static str,
+    draft: String,
+    default_text: &'static str,
+    is_custom: bool,
+    variables: &'static [(&'static str, &'static str)],
+}
+
+const ORDER_VARIABLES: &[(&str, &str)] = &[
+    ("{nama}", "Nama depan"),
+    ("{nama_lengkap}", "Nama lengkap"),
+    ("{salam_waktu}", "Pagi / siang / sore / malam"),
+    ("{toko}", "Nama toko"),
+    ("{kode}", "Kode order"),
+    ("{layanan}", "Ringkasan layanan"),
+    ("{total}", "Total nominal"),
+    ("{status_bayar}", "Status bayar"),
+    ("{estimasi}", "Estimasi selesai"),
+    ("{link_lacak}", "Link lacak & nota"),
+];
+
+const PICKUP_REMINDER_VARIABLES: &[(&str, &str)] = &[
+    ("{nama}", "Nama depan"),
+    ("{nama_lengkap}", "Nama lengkap"),
+    ("{salam_waktu}", "Pagi / siang / sore / malam"),
+    ("{toko}", "Nama toko"),
+    ("{kode}", "Kode order"),
+    ("{hari_siap}", "Lama hari siap"),
+    ("{pengingat_ke}", "Pengingat ke-"),
+    ("{biaya_simpan}", "Biaya simpan"),
+    ("{total}", "Total tagihan"),
+    ("{status_bayar}", "Status bayar"),
+    ("{link_lacak}", "Link lacak & nota"),
+];
 
 #[derive(Serialize)]
 struct WebhookRowView {
@@ -61,5 +104,57 @@ pub async fn index() -> laravel::Result<View> {
             error: row.log.error.clone(),
         })
         .collect();
-    Ok(view("admin.wa", data! { device, queue, logs, admin_nav => "wa" }))
+    let saved = PlatformWaTemplate::query().get().await?;
+    let templates: Vec<TemplateView> = OFFICIAL_WA_EVENTS
+        .iter()
+        .map(|&event| {
+            let custom = saved
+                .iter()
+                .find(|row| row.event == event.key())
+                .and_then(|row| row.template.clone())
+                .filter(|t| !t.trim().is_empty());
+            TemplateView {
+                key: event.key(),
+                label: event.label(),
+                description: event.description(),
+                is_custom: custom.is_some(),
+                draft: custom.unwrap_or_else(|| event.default_template().to_owned()),
+                default_text: event.default_template(),
+                variables: match event {
+                    OfficialWaEvent::Notice(_) => ORDER_VARIABLES,
+                    OfficialWaEvent::PickupReminder => PICKUP_REMINDER_VARIABLES,
+                },
+            }
+        })
+        .collect();
+    let sample = serde_json::json!({
+        "{nama}": "Dina",
+        "{nama_lengkap}": "Dina Kartika",
+        "{salam_waktu}": time_greeting_period(SAMPLE_TZ),
+        "{toko}": "Soklenn",
+        "{kode}": "SKL-7Q4M2X",
+        "{layanan}": "2 pasang (Deep Clean, Regular Clean)",
+        "{total}": rupiah(70_000),
+        "{status_bayar}": "Belum bayar",
+        "{status_bayar_lunas}": "Lunas",
+        "{estimasi}": "5 Des 2026",
+        "{hari_siap}": "5",
+        "{pengingat_ke}": "1",
+        "{biaya_simpan}": rupiah(5_000),
+        "{link_lacak}": shop_track_url("soklenn", "CONTOH-TOKEN-LACAK"),
+    });
+
+    Ok(view(
+        "admin.wa",
+        data! {
+            device,
+            queue,
+            logs,
+            templates,
+            sample => sample.to_string(),
+            max_len => WA_TEMPLATE_MAX_LEN,
+            stop_footer => STOP_FOOTER,
+            admin_nav => "wa",
+        },
+    ))
 }

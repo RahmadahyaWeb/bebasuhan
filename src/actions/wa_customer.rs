@@ -1,8 +1,10 @@
 use crate::actions::wa::{self, EnqueueWaInput};
 use crate::actions::wa_optins;
-use crate::models::{Customer, Order, OrderItem, Plan, PlatformSetting, Shop, WaMessage, WaMessageKind};
+use crate::models::{
+    Customer, Order, OrderItem, Plan, PlatformSetting, PlatformWaTemplate, Shop, WaMessage, WaMessageKind,
+};
 use crate::support::wa_templates::{
-    CustomerNoticeEvent, CustomerNoticeInput, build_customer_notice_message, summarize_order_items,
+    CustomerNoticeEvent, CustomerNoticeInput, build_official_notice_message, summarize_order_items,
 };
 
 pub async fn enqueue_customer_order_notice(
@@ -43,7 +45,8 @@ pub async fn enqueue_customer_order_notice(
         .await?;
 
     let items_summary = summarize_order_items(&items);
-    let body = build_customer_notice_message(&CustomerNoticeInput {
+    let custom = PlatformWaTemplate::template_for(event.key()).await?;
+    let input = CustomerNoticeInput {
         event,
         shop_name: &shop.name,
         shop_slug: &shop.slug,
@@ -55,7 +58,8 @@ pub async fn enqueue_customer_order_notice(
         pay_status: order.pay_status,
         est_ready_date: order.est_ready_date,
         include_stop_footer: true,
-    });
+    };
+    let body = build_official_notice_message(&input, custom.as_deref(), &shop.timezone);
 
     let msg = wa::enqueue(EnqueueWaInput {
         shop_id: Some(shop.id),

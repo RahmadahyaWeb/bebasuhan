@@ -4,12 +4,14 @@ use laravel::time::Timestamp;
 
 use crate::actions::wa::{self, EnqueueWaInput};
 use crate::actions::wa_optins;
-use crate::models::{Order, PayStatus, PlatformSetting, Shop, WaMessageKind};
+use crate::models::{Order, PayStatus, PlatformSetting, PlatformWaTemplate, Shop, WaMessageKind};
 use crate::support::format::rupiah;
 use crate::support::order_rules::order_total;
 use crate::support::order_status::OrderStatus;
 use crate::support::privacy::first_name;
-use crate::support::wa_templates::{STOP_FOOTER, shop_track_url};
+use crate::support::wa_templates::{
+    OfficialWaEvent, STOP_FOOTER, fill_template, full_name, pay_status_label, shop_track_url, time_greeting_period,
+};
 
 pub const MAX_PICKUP_REMINDERS: i32 = 2;
 const DAY_SECS: i64 = 24 * 60 * 60;
@@ -47,10 +49,29 @@ pub struct ReminderMessage<'a> {
     pub storage_fee: i32,
     pub total: i32,
     pub pay_status: PayStatus,
+    pub timezone: &'a str,
 }
 
-/// Default C2 pickup reminder text (Next.js `buildPickupReminderMessage` without a platform override).
-pub fn build_reminder_message(m: &ReminderMessage<'_>) -> String {
+/// C2 pickup reminder: the super-admin template when set, otherwise the system text; always ends with the STOP footer.
+pub fn build_reminder_message(m: &ReminderMessage<'_>, custom: Option<&str>) -> String {
+    let track_url = shop_track_url(m.shop_slug, m.track_token);
+    if let Some(template) = custom {
+        let vars = [
+            ("{nama_lengkap}", full_name(m.customer_name)),
+            ("{nama}", first_name(m.customer_name)),
+            ("{salam_waktu}", time_greeting_period(m.timezone).to_owned()),
+            ("{toko}", m.shop_name.to_owned()),
+            ("{kode}", m.order_code.to_owned()),
+            ("{hari_siap}", m.elapsed_days.to_string()),
+            ("{pengingat_ke}", m.reminder_no.to_string()),
+            ("{biaya_simpan}", rupiah(i64::from(m.storage_fee))),
+            ("{total}", rupiah(i64::from(m.total))),
+            ("{status_bayar}", pay_status_label(m.pay_status).to_owned()),
+            ("{link_lacak}", track_url),
+        ];
+        return format!("{}\n{STOP_FOOTER}", fill_template(template, &vars));
+    }
+
     let mut lines = vec![
         format!(
             "Halo {}, pengingat ambil ke-{} dari {}.",
@@ -72,10 +93,7 @@ pub fn build_reminder_message(m: &ReminderMessage<'_>) -> String {
     } else if m.pay_status != PayStatus::Lunas {
         lines.push(format!("Total tagihan: {}.", rupiah(i64::from(m.total))));
     }
-    lines.push(format!(
-        "Cek detail & jam buka: {}",
-        shop_track_url(m.shop_slug, m.track_token)
-    ));
+    lines.push(format!("Cek detail & jam buka: {track_url}"));
     lines.push(STOP_FOOTER.to_owned());
     lines.join("\n")
 }
@@ -96,6 +114,7 @@ pub async fn process_pickup_reminders() -> laravel::Result<ReminderRunSummary> {
         .filter(|s| s.is_pro() && !s.is_suspended());
     let mut summary = ReminderRunSummary::default();
     let min_optin = PlatformSetting::min_optin_timestamp().await?;
+    let custom = PlatformWaTemplate::template_for(OfficialWaEvent::PickupReminder.key()).await?;
 
     for shop in pro_shops {
         let candidates = Order::query()
@@ -107,6 +126,7 @@ pub async fn process_pickup_reminders() -> laravel::Result<ReminderRunSummary> {
         for candidate in candidates {
             summary.checked += 1;
             let shop = &shop;
+            let custom = &custom;
             let (fee_changed, sent) = db::transaction(async |_| {
                 let Some(mut order) = Order::query()
                     .with(Order::customer)
@@ -148,18 +168,22 @@ pub async fn process_pickup_reminders() -> laravel::Result<ReminderRunSummary> {
 
                 let mut sent = false;
                 if remind && wa_optins::is_customer_opted_in(shop.id, &order.customer.phone, min_optin).await? {
-                    let body = build_reminder_message(&ReminderMessage {
-                        shop_name: &shop.name,
-                        shop_slug: &shop.slug,
-                        customer_name: &order.customer.name,
-                        order_code: &order.code,
-                        track_token: &order.track_token,
-                        elapsed_days: elapsed,
-                        reminder_no: reminders_sent,
-                        storage_fee: fee,
-                        total,
-                        pay_status: order.pay_status,
-                    });
+                    let body = build_reminder_message(
+                        &ReminderMessage {
+                            shop_name: &shop.name,
+                            shop_slug: &shop.slug,
+                            customer_name: &order.customer.name,
+                            order_code: &order.code,
+                            track_token: &order.track_token,
+                            elapsed_days: elapsed,
+                            reminder_no: reminders_sent,
+                            storage_fee: fee,
+                            total,
+                            pay_status: order.pay_status,
+                            timezone: &shop.timezone,
+                        },
+                        custom.as_deref(),
+                    );
                     wa::enqueue(EnqueueWaInput {
                         shop_id: Some(shop.id),
                         order_id: Some(order.id),

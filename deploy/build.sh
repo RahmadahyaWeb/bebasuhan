@@ -34,7 +34,7 @@ cp "$BIN" "$STAGE/janjiyan"
 cp -R public "$STAGE/public"
 rm -f "$STAGE/public/hot"
 cp -R resources/views "$STAGE/resources/views"
-cp -R deploy/systemd deploy/mysql deploy/Caddyfile deploy/backup.sh "$STAGE/deploy/"
+cp -R deploy/systemd deploy/mysql deploy/Caddyfile deploy/backup.sh deploy/migrate-from-next.sql "$STAGE/deploy/"
 cp .env.example "$STAGE/.env.example"
 echo "$VERSION" > "$STAGE/VERSION"
 

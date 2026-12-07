@@ -28,6 +28,54 @@ pub const CUSTOMER_NOTICE_EVENTS: [CustomerNoticeEvent; 5] = [
     CustomerNoticeEvent::Selesai,
 ];
 
+/// Events whose text the super-admin may override on the Janjiyan number (customer notices + pickup reminder).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OfficialWaEvent {
+    Notice(CustomerNoticeEvent),
+    PickupReminder,
+}
+
+pub const OFFICIAL_WA_EVENTS: [OfficialWaEvent; 6] = [
+    OfficialWaEvent::Notice(CustomerNoticeEvent::Diterima),
+    OfficialWaEvent::Notice(CustomerNoticeEvent::Lunas),
+    OfficialWaEvent::Notice(CustomerNoticeEvent::SiapDiambil),
+    OfficialWaEvent::Notice(CustomerNoticeEvent::Diantar),
+    OfficialWaEvent::Notice(CustomerNoticeEvent::Selesai),
+    OfficialWaEvent::PickupReminder,
+];
+
+pub const DEFAULT_PICKUP_REMINDER_TEMPLATE: &str = "Halo {nama}, pengingat ambil ke-{pengingat_ke} dari {toko}.\nSepatu untuk order {kode} sudah siap diambil selama {hari_siap} hari.\nBiaya simpan berjalan: {biaya_simpan} (total tagihan {total}, {status_bayar}).\nCek detail & jam buka: {link_lacak}";
+
+impl OfficialWaEvent {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Notice(event) => event.key(),
+            Self::PickupReminder => "pickup_reminder",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Notice(event) => event.label(),
+            Self::PickupReminder => "Pengingat belum diambil",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Notice(event) => event.description(),
+            Self::PickupReminder => "Pengingat otomatis untuk sepatu siap diambil yang melewati batas hari toko (Pro).",
+        }
+    }
+
+    pub fn default_template(self) -> &'static str {
+        match self {
+            Self::Notice(event) => event.default_manual_template(),
+            Self::PickupReminder => DEFAULT_PICKUP_REMINDER_TEMPLATE,
+        }
+    }
+}
+
 pub const WA_TEMPLATE_MIN_LEN: usize = 10;
 pub const WA_TEMPLATE_MAX_LEN: usize = 1000;
 
@@ -355,40 +403,56 @@ fn collapse_blank_lines(text: &str) -> String {
 }
 
 pub fn render_custom_notice(template: &str, input: &CustomerNoticeInput<'_>, timezone: &str) -> String {
-    let short_name = first_name(input.customer_name);
-    let full_name = if input.customer_name.trim().is_empty() {
-        short_name.clone()
-    } else {
-        input.customer_name.trim().to_owned()
-    };
     let vars = [
-        ("{nama_lengkap}", full_name),
-        ("{nama}", short_name),
+        ("{nama_lengkap}", full_name(input.customer_name)),
+        ("{nama}", first_name(input.customer_name)),
         ("{salam_waktu}", time_greeting_period(timezone).to_owned()),
         ("{toko}", input.shop_name.to_owned()),
         ("{kode}", input.order_code.to_owned()),
         ("{layanan}", input.items_summary.to_owned()),
         ("{total}", rupiah(i64::from(input.total))),
-        (
-            "{status_bayar}",
-            if input.pay_status == PayStatus::Lunas {
-                "Lunas"
-            } else {
-                "Belum bayar"
-            }
-            .to_owned(),
-        ),
+        ("{status_bayar}", pay_status_label(input.pay_status).to_owned()),
         (
             "{estimasi}",
             input.est_ready_date.map_or_else(|| "-".to_owned(), format_date_id),
         ),
         ("{link_lacak}", shop_track_url(input.shop_slug, input.track_token)),
     ];
+    fill_template(template, &vars)
+}
+
+/// Official C2 notice: the super-admin template when set, otherwise the system text; always ends with the STOP footer.
+pub fn build_official_notice_message(input: &CustomerNoticeInput<'_>, custom: Option<&str>, timezone: &str) -> String {
+    match custom {
+        Some(template) => format!("{}\n{STOP_FOOTER}", render_custom_notice(template, input, timezone)),
+        None => build_customer_notice_message(&CustomerNoticeInput {
+            include_stop_footer: true,
+            ..*input
+        }),
+    }
+}
+
+pub fn fill_template(template: &str, vars: &[(&str, String)]) -> String {
     let mut out = strip_stop_footer(template);
     for (key, val) in vars {
-        out = out.replace(key, &val);
+        out = out.replace(key, val);
     }
     collapse_blank_lines(&out)
+}
+
+pub fn full_name(customer_name: &str) -> String {
+    match customer_name.trim() {
+        "" => first_name(customer_name),
+        name => name.to_owned(),
+    }
+}
+
+pub fn pay_status_label(pay_status: PayStatus) -> &'static str {
+    if pay_status == PayStatus::Lunas {
+        "Lunas"
+    } else {
+        "Belum bayar"
+    }
 }
 
 /// Normalize editor input: empty or identical to the default means "use default" (`None`).
@@ -410,4 +474,65 @@ pub fn validate_manual_template(template: Option<&str>) -> Option<String> {
         ));
     }
     None
+}
+
+/// Official editor input: the STOP footer is added on send, so a pasted one is dropped; default text means `None`.
+pub fn normalize_official_template_input(event: OfficialWaEvent, raw: &str) -> Option<String> {
+    let cleaned = strip_stop_footer(raw);
+    if cleaned.is_empty() || cleaned == event.default_template().trim() {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+pub fn validate_official_template(template: Option<&str>) -> Option<String> {
+    if let Some(msg) = validate_manual_template(template) {
+        return Some(msg);
+    }
+    let t = template?;
+    if !t.contains("{kode}") && !t.contains("{link_lacak}") {
+        return Some("Template WA resmi wajib menyertakan {kode} atau {link_lacak} agar setiap pesan unik.".to_owned());
+    }
+    let lower = t.to_lowercase();
+    if lower.contains("http://") || lower.contains("https://") {
+        return Some(
+            "Template WA resmi tidak boleh berisi link manual (http/https). Gunakan variabel {link_lacak}.".to_owned(),
+        );
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn official_templates_need_a_unique_token_and_no_manual_links() {
+        assert_eq!(validate_official_template(None), None);
+        assert_eq!(
+            validate_official_template(Some("Halo {nama}, order {kode} siap.")),
+            None
+        );
+        assert!(validate_official_template(Some("Halo {nama}, sepatu siap.")).is_some());
+        assert!(validate_official_template(Some("Order {kode} cek HTTPS://contoh.id")).is_some());
+        assert!(validate_official_template(Some("{kode}")).is_some());
+    }
+
+    #[test]
+    fn official_input_drops_stop_footer_and_default_text() {
+        let reminder = OfficialWaEvent::PickupReminder;
+        assert_eq!(normalize_official_template_input(reminder, "  "), None);
+        assert_eq!(
+            normalize_official_template_input(
+                reminder,
+                &format!("{DEFAULT_PICKUP_REMINDER_TEMPLATE}\r\n{STOP_FOOTER}")
+            ),
+            None
+        );
+        assert_eq!(
+            normalize_official_template_input(reminder, &format!("Ambil {{kode}} ya\n{STOP_FOOTER}")),
+            Some("Ambil {kode} ya".to_owned())
+        );
+    }
 }

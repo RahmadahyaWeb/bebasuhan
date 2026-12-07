@@ -1,7 +1,7 @@
 mod support;
 
 use app::jobs::PickupRemindersJob;
-use app::models::{Customer, Order, Plan, WaMessage, WaMessageKind, WaOptin, WaOptinStatus};
+use app::models::{Customer, Order, Plan, PlatformWaTemplate, WaMessage, WaMessageKind, WaOptin, WaOptinStatus};
 use app::support::order_status::OrderStatus;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -106,5 +106,46 @@ async fn free_shops_get_no_reminders_or_fees(app: Application) -> laravel::Resul
     app.job(PickupRemindersJob).await.assert_succeeded();
     let o = Order::find_or_fail(order.id).await?;
     assert_eq!((o.storage_fee, o.pickup_reminders_sent), (0, 0));
+    Ok(())
+}
+
+#[laravel::test]
+async fn official_pickup_reminder_template_fills_reminder_variables(app: Application) -> laravel::Result<()> {
+    let mut fx = shop_fixture("reminder-tpl", "RMT", Plan::Pro).await?;
+    update!(fx.shop { pickup_reminder_days: Some(2) }).await?;
+    let (mut order, _) = order_with_pairs(&fx, &fx.branch, "RMT-AAAAA1", OrderStatus::SiapDiambil, 1).await?;
+    update!(order {
+        ready_at: Some(laravel::now())
+    })
+    .await?;
+    let customer = Customer::find_or_fail(order.customer_id).await?;
+    create!(WaOptin {
+        shop: &fx.shop,
+        phone: &customer.phone,
+        status: WaOptinStatus::Aktif,
+        source_order_id: Some(order.id),
+        updated_at: laravel::now(),
+    })
+    .await?;
+    create!(PlatformWaTemplate {
+        event: "pickup_reminder",
+        template: Some(
+            "Kak {nama}, {kode} sudah {hari_siap} hari siap (ke-{pengingat_ke}), tagihan {total}.".to_owned()
+        ),
+        created_at: laravel::now(),
+        updated_at: laravel::now(),
+    })
+    .await?;
+
+    app.travel(2.days());
+    app.job(PickupRemindersJob).await.assert_succeeded();
+    let msg = WaMessage::query()
+        .filter(WaMessage::order_id.eq(order.id))
+        .first_or_fail()
+        .await?;
+    assert_eq!(
+        msg.body,
+        "Kak Rina, RMT-AAAAA1 sudah 2 hari siap (ke-1), tagihan Rp50.000.\nBalas STOP untuk berhenti."
+    );
     Ok(())
 }

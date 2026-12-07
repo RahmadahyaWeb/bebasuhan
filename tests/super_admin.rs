@@ -3,12 +3,15 @@ mod support;
 use std::io::Cursor;
 
 use app::actions::admin::{extend_pro_until, mask_phone};
+use app::actions::wa_customer::enqueue_customer_order_notice;
 use app::mail::StandeeRequestAlertMail;
 use app::models::{
-    AuditLog, InvoiceStatus, Plan, PlatformSetting, ProPeriod, Shop, StandeeRequest, StandeeStatus,
-    SubscriptionPayment, User, WaSlot, WebhookLog,
+    AuditLog, Customer, InvoiceStatus, Plan, PlatformSetting, PlatformWaTemplate, ProPeriod, Shop, StandeeRequest,
+    StandeeStatus, SubscriptionPayment, User, WaOptin, WaOptinStatus, WaSlot, WebhookLog,
 };
 use app::services::uploads::UPLOADS_DISK;
+use app::support::order_status::OrderStatus;
+use app::support::wa_templates::CustomerNoticeEvent;
 use image::{ImageFormat, RgbImage};
 use laravel::http::client::Attachment;
 use laravel::mail;
@@ -16,7 +19,7 @@ use laravel::model::{create, update};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use support::{APP_HOST, ShopFixture, shop_fixture, shop_host};
+use support::{APP_HOST, ShopFixture, order_with_pairs, shop_fixture, shop_host};
 
 const ADMIN: &str = "http://admin.localhost:8000";
 
@@ -92,6 +95,7 @@ async fn every_admin_route_rejects_guests_owners_and_unverified_admins(app: Appl
         "/standee/1".to_owned(),
         "/wa/nomor".to_owned(),
         "/wa/batas".to_owned(),
+        "/wa/template".to_owned(),
     ];
 
     for path in &gets {
@@ -731,5 +735,83 @@ async fn owners_request_standees_and_the_admin_works_the_queue(app: Application)
         .assert_ok()
         .assert_dont_see("Resi JNE 123");
     fx.shop = shop_row(&fx).await?;
+    Ok(())
+}
+
+#[laravel::test(app = admin_app)]
+async fn official_wa_templates_are_validated_audited_and_used_for_automated_notices(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = admin_user().await?;
+    app.get(format!("{ADMIN}/wa"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Template resmi WA Otomatis")
+        .assert_see("Pengingat belum diambil")
+        .assert_see("{hari_siap}");
+
+    for bad in [
+        "Halo {nama}, sepatu kamu sudah kami terima.",
+        "Order {kode} cek di https://contoh.id ya",
+    ] {
+        app.post(format!("{ADMIN}/wa/template"))
+            .acting_as(&admin)
+            .from(&format!("{ADMIN}/wa"))
+            .form([("_form", "templates"), ("tpl_diterima", bad)])
+            .await
+            .assert_invalid_in("templates", &["tpl_diterima"]);
+    }
+    assert_eq!(PlatformWaTemplate::query().count().await?, 0);
+
+    let custom = "Halo {nama}, order {kode} di {toko} kami terima.\nBalas STOP untuk berhenti.";
+    app.post(format!("{ADMIN}/wa/template"))
+        .acting_as(&admin)
+        .form([("tpl_diterima", custom), ("tpl_lunas", "")])
+        .await
+        .assert_redirect_to("/wa");
+    assert_eq!(
+        PlatformWaTemplate::template_for("diterima").await?.as_deref(),
+        Some("Halo {nama}, order {kode} di {toko} kami terima.")
+    );
+    assert_eq!(PlatformWaTemplate::template_for("pickup_reminder").await?, None);
+    assert_eq!(PlatformWaTemplate::query().count().await?, 6);
+    let logs = admin_logs("admin.wa_templates").await?;
+    assert_eq!(logs.len(), 1);
+    assert_eq!(
+        logs[0].meta.as_ref().unwrap()["customizedEvents"],
+        serde_json::json!(["diterima"])
+    );
+    app.get(format!("{ADMIN}/audit"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Ubah template WA resmi");
+
+    let fx = shop_fixture("tpl-resmi", "TPR", Plan::Pro).await?;
+    let (order, _) = order_with_pairs(&fx, &fx.branch, "TPR-AAAAA1", OrderStatus::Diterima, 1).await?;
+    let customer = Customer::find_or_fail(order.customer_id).await?;
+    create!(WaOptin {
+        shop: &fx.shop,
+        phone: &customer.phone,
+        status: WaOptinStatus::Aktif,
+        source_order_id: Some(order.id),
+        updated_at: laravel::now(),
+    })
+    .await?;
+    let sent = enqueue_customer_order_notice(fx.shop.id, order.id, CustomerNoticeEvent::Diterima)
+        .await?
+        .expect("queued");
+    assert!(sent.body.contains("order TPR-AAAAA1 di Fase Lima Clean kami terima."));
+    assert!(sent.body.ends_with("\nBalas STOP untuk berhenti."));
+    assert_eq!(sent.body.matches("Balas STOP").count(), 1);
+
+    let lunas = enqueue_customer_order_notice(fx.shop.id, order.id, CustomerNoticeEvent::Lunas)
+        .await?
+        .expect("queued");
+    assert!(
+        lunas.body.contains("sudah lunas."),
+        "default text stays for events without an override"
+    );
     Ok(())
 }

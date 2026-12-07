@@ -9,10 +9,11 @@ use crate::actions::billing::period_label;
 use crate::actions::wa_failover::{switch_wa_to_backup, switch_wa_to_primary};
 use crate::actions::wa_owner::{OwnerProEvent, notify_owner_pro_notice};
 use crate::models::{
-    AuditLog, InvoiceStatus, Plan, PlatformSetting, ProPeriod, Shop, ShopMember, ShopRole, SubscriptionPayment, User,
-    WaMessage, WaMessageStatus, WaSlot, WebhookLog,
+    AuditLog, InvoiceStatus, Plan, PlatformSetting, PlatformWaTemplate, ProPeriod, Shop, ShopMember, ShopRole,
+    SubscriptionPayment, User, WaMessage, WaMessageStatus, WaSlot, WebhookLog,
 };
 use crate::support::format::{format_date_id, local_date};
+use crate::support::wa_templates::OfficialWaEvent;
 
 /// Times on the admin panel are shown in WITA, where the platform is run.
 pub const ADMIN_TZ: &str = "Asia/Makassar";
@@ -605,6 +606,49 @@ pub async fn update_wa_limits(admin: &User, raw_hourly: &str, raw_daily: &str) -
     )
     .await?;
     Ok(Ok(()))
+}
+
+/// Official texts for automated notices on the Janjiyan number; `None` puts an event back on the system text.
+pub async fn save_wa_templates(admin: &User, entries: &[(OfficialWaEvent, Option<String>)]) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        for (event, template) in entries {
+            let existing = PlatformWaTemplate::query()
+                .filter(PlatformWaTemplate::event.eq(event.key()))
+                .first()
+                .await?;
+            if let Some(mut row) = existing {
+                update!(row {
+                    template: template.clone(),
+                    updated_at: laravel::now(),
+                })
+                .await?;
+            } else {
+                create!(PlatformWaTemplate {
+                    event: event.key(),
+                    template: template.clone(),
+                    created_at: laravel::now(),
+                    updated_at: laravel::now(),
+                })
+                .await?;
+            }
+        }
+        let customized: Vec<&str> = entries
+            .iter()
+            .filter(|(_, t)| t.is_some())
+            .map(|(e, _)| e.key())
+            .collect();
+        record(
+            admin,
+            None,
+            "admin.wa_templates",
+            "platform",
+            "wa",
+            Some(json!({ "customizedEvents": customized })),
+        )
+        .await?;
+        Ok(())
+    })
+    .await
 }
 
 const LIMITS_ERROR: &str =

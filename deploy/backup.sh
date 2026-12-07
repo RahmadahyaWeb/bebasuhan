@@ -4,12 +4,14 @@
 #   30 19 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1
 # DB credentials live in /etc/janjiyan/backup.cnf (mode 600, owner janjiyan), never on the command line:
 #   [client]
-#   user=janjiyan
+#   host=127.0.0.1
+#   user=janjiyan_rust
 #   password=...
+# Needs the MySQL 26.x client on the host (mysqldump), also while MySQL itself still runs in Docker.
 set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/srv/janjiyan/backups}
-DB_NAME=${DB_NAME:-janjiyan}
+DB_NAME=${DB_NAME:-janjiyan_rust}
 DB_CNF=${DB_CNF:-/etc/janjiyan/backup.cnf}
 STORAGE_DIR=${STORAGE_DIR:-/srv/janjiyan/shared/storage/app}
 KEEP_DAYS=${KEEP_DAYS:-14}

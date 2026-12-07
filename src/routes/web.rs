@@ -231,6 +231,7 @@ pub fn routes(route: &mut Router) {
             route.get("/wa", admin::wa::index);
             route.post("/wa/nomor", admin::wa_slots::update);
             route.post("/wa/batas", admin::wa_limits::update);
+            route.post("/wa/template", admin::wa_templates::update);
             route.get("/audit", admin::audit::index);
         });
 

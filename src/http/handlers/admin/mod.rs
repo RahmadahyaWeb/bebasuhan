@@ -11,6 +11,7 @@ pub mod standees;
 pub mod wa;
 pub mod wa_limits;
 pub mod wa_slots;
+pub mod wa_templates;
 
 use laravel::validation::ValidRequest;
 

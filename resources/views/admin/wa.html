@@ -1,6 +1,7 @@
 {% extends "layouts.admin" %}
 {% from "components.button" import button %}
 {% from "components.admin" import form_error %}
+{% from "components.wa_template" import event_section %}
 
 {% block content %}
 <h1 class="font-heading text-[28px] leading-9 font-semibold tracking-[-0.02em]">WhatsApp Janjiyan</h1>
@@ -54,6 +55,21 @@
             <div>{% call button(variant="outline", size="touch", type="submit") %}Simpan batas kirim{% endcall %}</div>
         </form>
     </div>
+</section>
+
+<section aria-labelledby="tpl-heading" class="mt-10">
+    <h2 id="tpl-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Template resmi WA Otomatis</h2>
+    <p class="mt-1 max-w-prose text-sm text-muted-foreground">Berlaku untuk notifikasi otomatis toko Pro lewat nomor platform Janjiyan (termasuk pengingat ambil). Wajib memakai {kode} atau {link_lacak} dan dilarang memasukkan link manual agar nomor platform aman.</p>
+    <form method="POST" action="/wa/template" novalidate class="mt-4 space-y-5" data-wa-template-editor data-sample="{{ sample }}" data-max-len="{{ max_len }}" data-footer="{{ stop_footer }}">
+        {{ csrf_field() }}
+        <input type="hidden" name="_form" value="templates">
+        {% for ev in templates %}
+            {{ event_section(ev, error("tpl_" ~ ev.key, form="templates"), old("tpl_" ~ ev.key, ev.draft), max_len, "Pratinjau dari Janjiyan (Otomatis)", variables=ev.variables, footer_note='Baris "' ~ stop_footer ~ '" ditambahkan otomatis di akhir pesan.') }}
+        {% endfor %}
+        <div class="sticky bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-10 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
+            {% call button(type="submit", size="touch", attrs={"class": "w-full sm:w-auto sm:min-w-44"}) %}Simpan template resmi{% endcall %}
+        </div>
+    </form>
 </section>
 
 <section aria-labelledby="log-heading" class="mt-10">

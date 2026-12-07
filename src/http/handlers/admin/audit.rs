@@ -24,6 +24,7 @@ fn action_label(action: &str) -> &str {
         "admin.standee_status" => "Ubah status standee",
         "admin.wa_switch" => "Pindah nomor WA Janjiyan",
         "admin.wa_limits" => "Ubah batas kirim WA",
+        "admin.wa_templates" => "Ubah template WA resmi",
         other => other,
     }
 }

@@ -84,6 +84,7 @@ function initWaTemplateEditor(): void {
     if (!form) return;
     const sample = JSON.parse(form.dataset.sample ?? '{}') as Record<string, string>;
     const maxLen = Number(form.dataset.maxLen ?? 1000);
+    const footer = form.dataset.footer ?? '';
     const sections = Array.from(form.querySelectorAll<HTMLElement>('[data-wa-event]'));
     const resetAll = form.querySelector<HTMLButtonElement>('[data-wa-reset-all]');
 
@@ -113,6 +114,7 @@ function initWaTemplateEditor(): void {
             .replace(/[ \t]+\n/g, '\n')
             .replace(/\n{3,}/g, '\n\n')
             .trim();
+        if (footer) text = `${text}\n${footer}`;
         const preview = section.querySelector<HTMLElement>('[data-wa-preview]');
         if (preview) preview.innerHTML = formatWaPreview(text);
         return isCustom;

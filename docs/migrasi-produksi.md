@@ -1,0 +1,213 @@
+# Rencana pindah produksi: Next (janjiyan.web.id) → Rust (bebasuhan.com)
+
+Dokumen kerja untuk sesi berikutnya. Kerjakan fase **berurutan**. Tiap fase selesai = laporan ke pemilik, tunggu "lanjut" sebelum fase berikutnya.
+
+## Aturan keras
+
+- **Database live `janjiyan` (Next) tidak boleh ditulis.** Hanya `SELECT` / `mysqldump --single-transaction`. Tidak ada `migrate`, `ALTER`, `UPDATE`, `DELETE`, `TRUNCATE`, `DROP` ke database itu.
+- **Repo Next (`~/Developer/janjiyan`) read-only.** Tidak diubah, tidak di-deploy ulang.
+- **Jangan hapus volume Docker** (`mysql-data`, `caddy-data`). Jangan `docker compose down -v`.
+- **Jangan tampilkan isi `.env` produksi** atau rahasia apa pun. Cek hanya nama variabel + panjang nilai. Token diisi pemilik sendiri lewat `nano`.
+- **Jangan ubah firewall, konfigurasi SSH, atau security group Tencent.**
+- SSH: `ssh ubuntu@43.173.21.218`. Perintah yang mengubah VPS (restart, install, buat DB/user, ubah compose, Caddy) **hanya** di fase yang sudah disetujui pemilik di sesi itu.
+- Lokal: semua check wajib lulus sebelum ke VPS: `cargo test`, `cargo clippy --all-targets`, `cargo fmt --check`, `npm run build`, `npm run check`.
+- Jangan commit/push tanpa perintah "commit push main".
+
+## Kondisi awal (dicek read-only, 7 Desember 2026)
+
+| | |
+|---|---|
+| VPS | Tencent, Ubuntu 26.04, x86_64, glibc 2.43, 2 CPU, RAM 1,9 GB (sisa ±650 MB) + swap 2 GB, disk sisa 14 GB |
+| Stack live | Docker Compose di `~/janjiyan/src`: `mysql` (mysql:26.10, port **tidak** dibuka ke host), `app` (Next), `caddy` (pegang 80/443, wildcard `*.janjiyan.web.id`), `cron` |
+| Data live (`janjiyan`) | ±1 toko, 3 user, 19 order, 39 item, 16 pelanggan, 63 audit log, 5 pengeluaran, 3 bukti bayar, 1 voucher (angka `table_rows` InnoDB = perkiraan) |
+| Upload | `~/janjiyan/data/uploads` 812 KB |
+| Backup | **Belum ada** (`~/janjiyan/backups` kosong, T7.13 Next belum dikerjakan) |
+| Domain lama | `janjiyan.web.id` di Cloudflare (DNS only) |
+| Domain baru | `bebasuhan.com`, baru dibeli, DNS masih di **Hostinger** |
+| WA | Fonnte belum dibeli, WA belum jalan di versi mana pun |
+| Binary Rust | `deploy/build.sh` → ELF x86-64, butuh glibc ≥ 2.35 (cocok) |
+
+## Beda skema Next vs Rust (hasil diff `information_schema`)
+
+- Hanya di Next: `user`, `account`, `session`, `verification`, `platform_admins`, `platform_wa_templates`, `__drizzle_migrations`.
+- Hanya di Rust: `users`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `job_batch_jobs`, `failed_jobs`, `migrations`.
+- Tabel domain lain: **nama kolom sama**. Bedanya tipe: `int` → `bigint unsigned`, `timestamp` → `datetime(6)`. Aman (melebar).
+- **Id user**: Next `varchar(36)` (UUID), Rust `bigint`. Kolom yang menyimpan id user:
+  `audit_logs.actor_user_id`, `campaign_queue.sent_by`, `expenses.created_by`, `order_status_logs.user_id`, `orders.created_by`, `payment_proofs.verified_by`, `shop_members.user_id`, `staff_invitations.invited_by`, `standee_requests.created_by`, `subscription_payments.created_by`, `subscription_payments.verified_by`.
+- Kolom kecil: `shop_wa_templates.created_at` hanya di Next (buang); `reviews.updated_at` dan `vouchers.updated_at` hanya di Rust (isi = `created_at`).
+- **Password**: Next (Better Auth) hash scrypt di `account.password`; Rust bcrypt di `users.password`. **Tidak kompatibel.** `users.password` boleh NULL.
+- Login Google Rust menautkan akun lewat **email terverifikasi** (`src/http/handlers/social.rs`), jadi akun Google lama otomatis nyambung asal email sama dan `email_verified_at` terisi.
+
+Kesimpulan: database baru `janjiyan_rust`, diisi dengan salin data read-only dari `janjiyan`.
+
+---
+
+## Fase 0 — Backup live dulu (VPS, read-only)
+
+Tujuan: punya cadangan sebelum apa pun. Tidak mengubah data.
+
+1. Dump read-only dari container ke file di VPS, lalu tarik ke Mac:
+   ```bash
+   ssh ubuntu@43.173.21.218 'mkdir -p ~/janjiyan/backups && cd ~/janjiyan/src && docker compose --env-file ../.env exec -T mysql sh -c "MYSQL_PWD=\$MYSQL_ROOT_PASSWORD mysqldump -uroot --single-transaction --quick --no-tablespaces --skip-masking-policies janjiyan" | gzip > ~/janjiyan/backups/janjiyan-pre-migrasi-$(date -u +%Y%m%d-%H%M).sql.gz'
+   ssh ubuntu@43.173.21.218 'tar -C ~/janjiyan/data -czf ~/janjiyan/backups/uploads-pre-migrasi-$(date -u +%Y%m%d-%H%M).tar.gz uploads'
+   rsync -av ubuntu@43.173.21.218:janjiyan/backups/ ~/janjiyan-backups/
+   ```
+2. Cek file: `gzip -t`, `tar -tzf`, dan dump berisi `CREATE TABLE` sejumlah tabel live.
+3. Hitung baris pasti per tabel (bukan perkiraan) dan simpan sebagai acuan (`SELECT COUNT(*)` per tabel) di `~/janjiyan-backups/counts-<waktu>.txt`.
+
+**Selesai bila:** dump + arsip upload ada di VPS dan di Mac, lolos cek, hitungan baris tersimpan.
+
+## Fase A — Persiapan di lokal (tidak menyentuh VPS)
+
+Branch: `feat/migrasi-produksi`.
+
+### A1. Samakan fitur dengan Next terbaru
+- **Wajib:** "Template resmi WA Otomatis" di panel admin WA (Next: `app/admin/(panel)/wa/page.tsx`, `components/wa/wa-template-editor.tsx`, `lib/data/wa-templates.ts`, `lib/wa/templates.ts`, tabel `platform_wa_templates`, commit `ddbca71`). Rust belum punya tabel maupun editornya. Buat migrasi `platform_wa_templates` (kolom sama dengan Next: `id`, `event` unik, `template`, `created_at`, `updated_at`), editor di `admin/wa`, pemakaian di pengirim WA, audit, dan tes.
+- **Cek satu per satu** commit Next setelah titik port Rust, minimal:
+  `0e404c4` toast global, `9cd677e` toolbar format WA + emoji + preset + bubble, `3e92be9` tab order ditutup + sidebar `/pengaturan`, `93a4c44` kartu stempel multi-milestone + preview, `15a3714` copy landing/harga.
+  Cara: `git -C ../janjiyan log --oneline` lalu `git show --stat <commit>`, bandingkan dengan Rust. Catat tiap commit: sudah ada / dibuat / sengaja beda (alasan).
+- Beda yang sudah diketahui dan disengaja: staf ke halaman terlarang dapat 403 (Next redirect ke `/`), keputusan T5.01.
+
+### A2. Script salin data `deploy/migrate-from-next.sql`
+Dijalankan dengan user MySQL yang hanya punya `SELECT` di `janjiyan` dan hak penuh di `janjiyan_rust`. Isi:
+
+1. `SET time_zone = '+00:00';` **wajib**: kolom `timestamp` Next dikonversi dari zona sesi saat dibaca; tanpa ini jam bergeser saat masuk `datetime(6)`.
+2. `SET FOREIGN_KEY_CHECKS = 0;` selama load, nyalakan lagi di akhir.
+3. `users` dari `janjiyan.user`:
+   - `name`, `email` (lowercase), `created_at`, `updated_at`;
+   - `email_verified_at` = `created_at` bila `email_verified = 1`, selain itu NULL;
+   - `is_admin` = 1 bila ada di `platform_admins`;
+   - `password` = NULL (lihat A3);
+   - `provider='google'`, `provider_id=account.account_id` bila ada baris `account` dengan `provider_id='google'`.
+4. Tabel peta `janjiyan_rust.tmp_user_map(old_id varchar(36) primary key, new_id bigint)` dari join email. Dihapus di akhir.
+5. Tiap tabel domain: `INSERT INTO janjiyan_rust.<t> (<kolom>) SELECT <kolom> FROM janjiyan.<t>`, **id dipertahankan**, kolom user diganti `LEFT JOIN tmp_user_map`. Urutan: induk dulu (shops, branches, services, customers, vouchers, orders, order_items, ...) supaya mudah dicek.
+6. `platform_wa_templates` disalin (setelah A1). `platform_settings` disalin.
+7. Tidak disalin: `session`, `verification`, `account` (selain dipakai untuk peta Google), `__drizzle_migrations`. Tabel Laravel (`sessions`, `cache`, `jobs`, ...) mulai kosong; semua user login ulang.
+8. Di akhir: query cek jumlah baris tiap tabel sumber vs tujuan, `SUM(orders.total)` sama, tidak ada kolom user yang NULL padahal sumbernya terisi.
+
+Cek tambahan saat latihan: nilai enum (status order, plan, dsb.) sama persis; format key upload di DB (`logo`, `banner`, foto order, bukti bayar) cocok dengan letak file di `storage/app/uploads`.
+
+### A3. Password lama
+Pilihan (putuskan bersama pemilik di fase ini):
+- **(disarankan)** Password NULL. 3 user masuk lewat Google atau "Lupa password" (butuh Resend jalan di `bebasuhan.com`, Fase B).
+- Tambah fallback cek hash scrypt Better Auth saat login, lalu simpan ulang sebagai bcrypt. Lebih banyak kode, hanya untuk 3 user.
+
+### A4. Latihan penuh di lokal
+1. Buat DB lokal `janjiyan_next_copy`, import dump Fase 0 ke sana.
+2. Buat DB lokal kosong `janjiyan_rust_rehearsal`, jalankan `migrate --force` Rust ke sana (`DATABASE_URL` sementara lewat env, jangan ubah `.env`).
+3. Jalankan `migrate-from-next.sql`, cek hasil query A2.8.
+4. Salin upload dari arsip Fase 0 ke `storage/app/uploads` salinan.
+5. Jalankan app terhadap DB latihan, cek di browser: halaman toko, `/t/<token>` order lama, `/r/<token>`, nota, dashboard owner (order, pelanggan, laporan, pengeluaran), admin, login Google/lupa password.
+6. Ulangi dari langkah 1 sampai bersih tanpa edit manual.
+
+### A5. Sesuaikan file deploy dengan VPS asli
+`deploy/` dan `docs/deploy.md` saat ini menganggap VPS kosong. Ubah ke kondisi nyata:
+- **MySQL:** pakai MySQL Docker yang sudah ada (RAM tidak cukup untuk mysqld kedua). Buka port hanya ke host: file `~/janjiyan/rust-mysql-port.yml` (di luar `src/`, supaya tidak terhapus `rsync --delete`):
+  ```yaml
+  services:
+    mysql:
+      ports: ["127.0.0.1:3306:3306"]
+  ```
+  dipakai dengan `docker compose --env-file ../.env -f docker-compose.yml -f ../rust-mysql-port.yml up -d mysql`. Ini membuat ulang container mysql (Next putus ±30 detik); data aman di volume.
+- `deploy/systemd/*.service`: `After=` / `Wants=` ganti `mysql.service` → `docker.service`.
+- `deploy/Caddyfile`: tambah redirect domain lama (lihat Fase D) dan token per zona:
+  ```
+  (tls_bebasuhan) { tls { dns cloudflare {env.CF_TOKEN_BEBASUHAN} } }
+  (tls_janjiyan)  { tls { dns cloudflare {env.CF_TOKEN_JANJIYAN} } }
+  janjiyan.web.id, www.janjiyan.web.id { import tls_janjiyan
+      redir https://bebasuhan.com{uri} permanent }
+  *.janjiyan.web.id { import tls_janjiyan
+      redir https://{labels.3}.bebasuhan.com{uri} permanent }
+  ```
+  (`{labels.3}` = label paling kiri pada `x.janjiyan.web.id`; uji dengan `caddy adapt` + `curl -I`.)
+- `docs/deploy.md`: bagian MySQL & Caddy ditulis ulang sesuai di atas; bagian "VPS kosong" tetap sebagai jalur restore.
+- Backup (`deploy/backup.sh`) tetap memakai `mysqldump` host ke `127.0.0.1:3306` (butuh `mysql-client` di host) atau `docker compose exec`; pilih satu, uji.
+
+**Selesai bila:** A1–A5 beres, semua check lokal lulus, latihan A4 bersih, laporan + "commit push main".
+
+## Fase B — Domain bebasuhan.com & layanan luar (dikerjakan pemilik, dipandu)
+
+1. Cloudflare → *Add a site* `bebasuhan.com` (Free).
+2. Record DNS (semua **DNS only**, awan abu-abu): `A @`, `A *`, `A www` → `43.173.21.218`.
+3. Hostinger hPanel → Domains → `bebasuhan.com` → Nameservers → *Change* → isi 2 nameserver dari Cloudflare. Tunggu status Cloudflare "Active" (menit sampai 24 jam). Cek: `dig NS bebasuhan.com +short`, `dig A app.bebasuhan.com +short`.
+4. Token Cloudflare baru: *Zone → DNS → Edit*, hanya zona `bebasuhan.com`. Disimpan pemilik, nanti jadi `CF_TOKEN_BEBASUHAN`.
+5. Email (opsional): Cloudflare Email Routing untuk `@bebasuhan.com`.
+6. Resend: tambah domain `bebasuhan.com`, pasang record DNS yang diminta, tunggu *Verified*.
+7. Google OAuth (client "Janjiyan prod"): tambah redirect `https://app.bebasuhan.com/auth/google/callback` dan origin `https://app.bebasuhan.com`. Redirect lama biarkan sampai Fase D selesai.
+8. Fonnte (saat nomor dibeli): webhook `https://app.bebasuhan.com/api/webhooks/fonnte?secret=<FONNTE_WEBHOOK_SECRET>`.
+
+**Selesai bila:** NS aktif di Cloudflare, `dig` menunjuk ke VPS, token siap, Resend verified, redirect Google ditambah.
+
+## Fase C — Uji coba di VPS (Next tetap melayani pengguna)
+
+Butuh persetujuan pemilik di sesi itu.
+
+1. Backup ulang seperti Fase 0.
+2. Buka port MySQL ke `127.0.0.1` (A5). Pilih jam sepi. Cek Next tetap normal: `curl -sI https://janjiyan.web.id`.
+3. Buat DB + user baru (root lewat container):
+   ```sql
+   CREATE DATABASE janjiyan_rust CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'janjiyan_rust'@'%' IDENTIFIED BY '<acak>';
+   GRANT ALL PRIVILEGES ON janjiyan_rust.* TO 'janjiyan_rust'@'%';
+   GRANT SELECT ON janjiyan.* TO 'janjiyan_rust'@'%';
+   ```
+   (`%` karena koneksi dari host masuk lewat jaringan Docker. Port hanya terbuka di 127.0.0.1.)
+4. Siapkan host: user `janjiyan`, folder `/srv/janjiyan/{releases,shared,backups}`, `mysql-client` (untuk backup), sesuai `docs/deploy.md`.
+5. Build arsip terbaru di Mac (`deploy/build.sh`), kirim, ekstrak, symlink, isi `shared/.env` (pemilik isi rahasia; `DATABASE_URL` ke `127.0.0.1/janjiyan_rust`, `ROOT_DOMAIN=bebasuhan.com`, `APP_URL=https://app.bebasuhan.com`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` baru).
+6. `./janjiyan migrate --force` (ke `janjiyan_rust` saja), lalu `mysql ... < deploy/migrate-from-next.sql`, cek query A2.8.
+7. Salin upload: `cp -a ~/janjiyan/data/uploads/. /srv/janjiyan/shared/storage/app/uploads/` lalu `chown -R janjiyan:janjiyan`.
+8. Nyalakan `janjiyan-web` dan `janjiyan-queue` saja (scheduler **belum**, supaya tidak ada notifikasi/expiry ganda dengan cron Next).
+9. Tes dari Mac lewat tunnel tanpa menyentuh Caddy:
+   ```bash
+   ssh -L 8000:127.0.0.1:8000 ubuntu@43.173.21.218
+   curl -H 'Host: app.bebasuhan.com' http://127.0.0.1:8000/up
+   ```
+   Cek halaman toko, lacak order lama, dashboard, admin (pakai header Host per subdomain).
+10. Matikan lagi `janjiyan-web`/`janjiyan-queue` atau biarkan, sesuai keputusan pemilik.
+
+**Selesai bila:** app Rust jalan di VPS dengan salinan data, semua halaman uji lolos, Next tetap normal.
+
+## Fase D — Pindah (jendela ±30 menit, jam sepi)
+
+Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya.
+
+1. Backup seperti Fase 0 (titik rollback).
+2. Hentikan Next yang menulis data: `docker compose --env-file ../.env stop app cron` (mysql & caddy tetap jalan).
+3. Salin data final: kosongkan `janjiyan_rust` (drop + create DB, `migrate --force`), jalankan `migrate-from-next.sql`, cek A2.8. Sinkron upload lagi (`rsync -a`).
+4. Ganti Caddy: `docker compose --env-file ../.env stop caddy`, lalu nyalakan Caddy native (xcaddy + plugin Cloudflare, `deploy/Caddyfile` versi A5, token `CF_TOKEN_BEBASUHAN` + `CF_TOKEN_JANJIYAN` lewat drop-in systemd). Sertifikat diterbitkan ulang lewat DNS-01.
+5. Nyalakan `janjiyan-web`, `janjiyan-queue`, `janjiyan-scheduler.timer`.
+6. Smoke test:
+   - `https://bebasuhan.com`, `/harga`, `/privasi` → 200; `https://www.bebasuhan.com` → 301.
+   - `https://app.bebasuhan.com/up` → 200; login owner (Google / lupa password).
+   - `https://admin.bebasuhan.com` → login super-admin.
+   - `https://<slug>.bebasuhan.com` dan link lacak order lama `/t/<token>`.
+   - `https://<slug>.janjiyan.web.id/t/<token>` → 301 ke alamat yang sama di `bebasuhan.com`.
+   - `https://app.janjiyan.web.id` → 301 ke `app.bebasuhan.com`.
+   - `journalctl -u janjiyan-web -u janjiyan-queue -n 50` bersih.
+7. Pasang cron backup (`deploy/backup.sh`, docs/deploy.md bagian 6), jalankan sekali.
+
+**Rollback** (bila smoke test gagal): `systemctl stop caddy janjiyan-web janjiyan-queue janjiyan-scheduler.timer`, lalu `docker compose --env-file ../.env start caddy app cron`. Database `janjiyan` tidak pernah diubah, jadi Next langsung kembali. Order yang masuk di Rust setelah pindah **tidak** ikut kembali; catat manual bila ada.
+
+**Selesai bila:** semua smoke test lolos, backup harian terpasang.
+
+## Fase E — Setelah pindah
+
+- 1–2 minggu: pantau log, disk (`df -h`), RAM (`free -h`), backup harian + tarik ke luar VPS.
+- Uji restore sekali (docs/deploy.md bagian 6) ke database scratch.
+- Container `app`, `cron`, `caddy` Next tetap **stopped** (jangan dihapus) selama masa pantau. Setelah aman: hapus container + image Next untuk membebaskan RAM/disk, **tanpa** menghapus volume `mysql-data`.
+- Database `janjiyan` disimpan sebagai arsip read-only. Hapus hanya atas keputusan pemilik, setelah dump arsip disimpan di luar VPS.
+- **`janjiyan.web.id` wajib tetap diperpanjang**: QR standee cetak dan link WA lama memakai domain itu.
+- Opsional nanti: pindah MySQL ke native (jalur `docs/deploy.md`), Cloudflare Proxied + SSL Full (strict).
+
+## Risiko
+
+| Risiko | Penanganan |
+|---|---|
+| Jam bergeser saat salin `timestamp` → `datetime` | `SET time_zone='+00:00'` di script; cek beberapa order di latihan |
+| Fitur Next yang belum ada di Rust terlewat | A1 cek per commit, ditulis di laporan |
+| RAM 1,9 GB penuh saat Next + Rust jalan bersamaan (Fase C) | Pantau `free -h`; binary Rust kecil, tapi hentikan Rust bila swap naik |
+| Notifikasi / expiry ganda saat dua versi aktif | Scheduler Rust baru dinyalakan di Fase D setelah cron Next berhenti |
+| Sertifikat gagal terbit (NS belum aktif, token salah) | Fase B selesai dulu; `caddy validate`; rollback Fase D |
+| Password lama tidak bisa dipakai | Google login / lupa password (A3), beri tahu 3 user |
+| `trust_proxies` hanya `127.0.0.1`/`::1` | Caddy native di host, jadi cocok. Bila Caddy tetap di Docker, tambah subnet Docker |
+| Rollback kehilangan order setelah pindah | Pindah di jam sepi, putuskan rollback cepat (≤ 30 menit) |

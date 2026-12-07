@@ -13,6 +13,7 @@ mod order_status_log;
 mod payment_proof;
 mod pickup_zone;
 mod platform_setting;
+mod platform_wa_template;
 mod review;
 mod service;
 mod shop;
@@ -51,6 +52,7 @@ pub use platform_setting::{
     DEFAULT_DAILY_LIMIT, DEFAULT_HOURLY_LIMIT, PLATFORM_SETTINGS_ID, PlatformSetting, PlatformSettingFactory,
     PlatformSettingPolicy, WaSlot,
 };
+pub use platform_wa_template::PlatformWaTemplate;
 pub use review::Review;
 pub use service::{Service, ServiceFactory, ServicePolicy};
 pub use shop::{DayHours, OpeningHours, Plan, ProPeriod, Shop, ShopFactory, ShopPolicy};
