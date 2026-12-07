@@ -185,6 +185,36 @@ Butuh persetujuan pemilik di sesi itu.
 
 **Selesai bila:** app Rust jalan di VPS dengan salinan data, semua halaman uji lolos, Next tetap normal.
 
+**Hasil (7 Desember 2026, ±15.00–15.20 WIB, rilis `janjiyan-1d5ddec`; jam VPS UTC+8, jadi 16.xx di journal = 15.xx WIB):**
+- Cek lokal lulus: `cargo test` 171/0 gagal, `clippy` 0 peringatan, `fmt --check`, `npm run check`, `npm run build`.
+- **1. Backup:** `janjiyan-fase-c-20261207-0802.sql.gz`, `uploads-fase-c-20261207-0802.tar.gz`, `SHA256SUMS-fase-c-…`, `counts-before/after-…` di `~/janjiyan/backups` (VPS) dan `~/janjiyan-backups` (Mac). sha256, `gzip -t`, `tar -tzf` lolos, 43 `CREATE TABLE`. Jumlah baris sebelum = sesudah dump = Fase 0 (belum ada data baru).
+- **2. Port MySQL:** `~/janjiyan/rust-mysql-port.yml` dipasang. Sebelumnya dicek: project `src`, volume `src_mysql-data` sama, `--dry-run` hanya membuat ulang `mysql`. Jalan di jam kerja (±15.10 WIB) atas izin pemilik. MySQL sehat lagi dalam 13 detik. `ss`: hanya `127.0.0.1:3306`. Next 200 sebelum/sesudah (landing, toko, `/t/<token>`), log `app` bersih.
+- **3. DB + user:** `janjiyan_rust` dibuat. Grant: penuh di `janjiyan_rust`, hanya `SELECT` di `janjiyan`. Password hex 48 karakter, dibuat di VPS, hanya ada di `/etc/janjiyan/backup.cnf` (600, `janjiyan`) dan `DATABASE_URL`.
+- **4. Host:** user `janjiyan` (system, nologin), `/srv/janjiyan/{releases,shared,backups}`, `shared/storage/{app/uploads,logs}`, `/etc/janjiyan`. `mysql-client` **8.4.13** dari apt Ubuntu (apt tidak punya 26.x). `timedatectl set-timezone UTC` **dilewati**: host UTC+8, dipakai Next juga; kode Rust tidak memakai `chrono::Local`.
+- **5. Rilis + `.env`:** `current → releases/janjiyan-1d5ddec`. `.env` diisi skrip tanpa mencetak nilai: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `GOOGLE_REDIRECT_URI` (`app.bebasuhan.com`), `APP_KEY` baru, `DATABASE_URL`. Disalin dari `.env` Next: `GOOGLE_CLIENT_ID`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_WA_PHONE`, `JANJIYAN_QRIS_STATIC`. **`MAIL_MAILER=log` sengaja** selama Fase C (tidak ada email ke pengguna asli). `RESEND_API_KEY` (key baru `bebasuhan.com`, 36 karakter, `re_…`) diisi pemilik lewat `nano`. `GOOGLE_CLIENT_SECRET` disalin dari `.env` Next atas izin pemilik (client "Janjiyan prod", `GOOGLE_CLIENT_ID` sama persis). File tetap `600 janjiyan:janjiyan`, 50 variabel.
+- **6. Migrasi + salin data:** `migrate --force` 44 migrasi. `migrate-from-next.sql` dijalankan dari host sebagai `janjiyan_rust` (bukan root): semua baris A2.8 `ok`, `SUM(total)` 1.464.000 = 1.464.000, `MIGRASI OK`, `tmp_user_map` terhapus.
+- **7. Upload:** 12 file = 12 file, semua milik `janjiyan`.
+- **8. Service:** `janjiyan-web` + `janjiyan-queue` di-`start` (**tidak** `enable`, jadi tidak ikut nyala saat reboot). Scheduler tidak dipasang. Caddy Docker Next tidak disentuh.
+- **9. Tes lewat tunnel** (`ssh -L 18000:127.0.0.1:8000`, header `Host` + `X-Forwarded-Proto: https`):
+  - `/up`, `bebasuhan.com` `/`, `/harga`, `/privasi`, `soklenn.` `/`, `/t/<token>` (kode `SKL-VYX6UK`), `/t/<token>/nota` → 200. `/r/<token>` → 302 ke `/t/<token>#ulasan`. Token salah dan subdomain tak dikenal → 404. `app.`/`admin.` tanpa login → 302 ke `/masuk`.
+  - Tidak ada "janjiyan" (huruf besar/kecil) di HTML mana pun, `og:site_name` = `Bebasuhan`, judul toko "Soklenn · cuci sepatu · Bebasuhan".
+  - 6 gambar upload (`/files/{banner,logo,gallery,service}/…`) → 200 `image/webp`.
+  - Jam riwayat status sama dengan Next (1 Des 14.18/14.19): tidak ada geseran zona waktu.
+  - Login lewat alur **Lupa password** asli, bukan hash yang ditulis langsung ke DB seperti rencana opsi A (email reset dibaca dari journal karena `MAIL_MAILER=log`): owner masuk, 17 halaman dashboard 200 (beranda, order aktif/selesai/baru, pelanggan, laporan, pengeluaran, ulasan, voucher, loyalti, riwayat, langganan, pengaturan, staf, layanan, galeri, template WA).
+  - Admin: 403 dulu (lihat temuan), lalu verifikasi email lewat alur biasa → 6 halaman super-admin 200.
+  - Setelah tes, di DB salinan: password user 1 & 2 kembali NULL, `email_verified_at` admin kembali NULL, `sessions` + `cache` dikosongkan. `audit_logs` tetap 63, `jobs`/`failed_jobs` 0. Journal tanpa error.
+- Email reset + verifikasi (di journal): tidak ada "janjiyan"; kata itu hanya muncul di nama unit/proses internal.
+- **10. RAM:** baseline setelah MySQL dibuat ulang: available 533 MB, swap 869 MB. Rust jalan: web ±45 MB + queue ±30 MB RSS. Setelah tes: available 631 MB, swap 1002 MB (kembali ke level sebelum MySQL dibuat ulang), `si/so` 0 selama pantau. `dockerd` sendiri ±500 MB RSS. Karena swap naik (aturan pemilik), web + queue **dihentikan** setelah tes (`inactive`, `disabled`); swap 1008 MB, available 634 MB setelah berhenti. Keputusan pemilik: **dibiarkan mati** sampai Fase D. Cek ulang Next setelah semua tes: landing, toko, `/t/<token>` 200, `docker compose ps` normal, log `app` sejak langkah 2 tanpa error.
+
+**Temuan untuk Fase D:**
+- **Admin wajib email terverifikasi** (`share_chrome`). Di Next `email_verified = 0` untuk akun super-admin, jadi setelah pindah admin kena 403 sampai verifikasi email sekali (`app.bebasuhan.com/verifikasi-email`, butuh Resend jalan). Alternatif: isi `email_verified_at` untuk admin di `migrate-from-next.sql` (putuskan pemilik).
+- `MAIL_MAILER` ganti `log` → `resend` di Fase D (setelah `RESEND_API_KEY` diisi), lalu restart web + queue.
+- `mysqldump` 8.4 **tidak punya** `--skip-masking-policies`; `deploy/backup.sh` akan gagal di host. Perbaiki sebelum pasang cron backup (hapus flag, atau pakai klien 26.x).
+- UID host `janjiyan` (999) = UID `mysql` di container. `/proc/<mysqld>/environ` tetap tertolak (dicek), tapi proses Rust bisa mengirim sinyal ke `mysqld`. Opsional: `usermod -u <uid lain> janjiyan` + `chown -R` saat service mati.
+- Setiap `docker compose up` untuk mysql (termasuk deploy Next) wajib ikut `-f ../rust-mysql-port.yml`, kalau tidak port tertutup dan Rust putus.
+- `docker compose config` mencetak `DATABASE_URL` Next (password user MySQL `janjiyan`) ke transkrip sesi. Port tidak publik; ganti password itu di Fase E saat Next mati.
+- `backup.sh`/`docs/deploy.md` memakai `/etc/janjiyan/backup.cnf`: sudah ada dan benar.
+
 ## Fase D — Pindah (jendela ±30 menit, jam sepi)
 
 Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya (nama baru Bebasuhan + domain baru).
