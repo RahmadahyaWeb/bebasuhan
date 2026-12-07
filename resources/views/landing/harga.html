@@ -1,0 +1,89 @@
+{% extends "layouts.landing" %}
+{% from "landing.chrome" import site_header, site_footer, plan_cards %}
+
+{# What Gratis and Pro include (PRD 2.4). true = included, false = not, string = included with a limit. #}
+{% set plan_rows = [
+    {"feature": "Halaman toko: layanan, harga, hasil kerja, jam buka, peta, ulasan", "gratis": true, "pro": true},
+    {"feature": "QR ulasan Google Maps siap cetak (PDF dan PNG)", "gratis": true, "pro": true},
+    {"feature": "Order online, antar sendiri atau dijemput dengan ongkir per zona", "gratis": true, "pro": true},
+    {"feature": "Bayar QRIS toko dengan nominal pas, upload bukti, tombol Lunas", "gratis": true, "pro": true},
+    {"feature": "Link lacak: status, foto, nota, ulasan", "gratis": true, "pro": true},
+    {"feature": "Notif order baru ke WA pemilik", "gratis": true, "pro": true},
+    {"feature": "Update status ke WA pelanggan", "gratis": "Tombol WA dari HP toko", "pro": "Otomatis dari nomor Janjiyan + bot"},
+    {"feature": "Batas order", "gratis": "30 per cabang per bulan", "pro": "Tanpa batas"},
+    {"feature": "Foto sebelum dan sesudah per order", "gratis": "3 foto sesudah", "pro": "Tanpa batas"},
+    {"feature": "Daftar pelanggan dan riwayat order", "gratis": true, "pro": true},
+    {"feature": "Kartu stempel loyalti", "gratis": false, "pro": true},
+    {"feature": "Garansi dan tombol Cuci lagi", "gratis": false, "pro": true},
+    {"feature": "Pengingat ambil dan biaya simpan", "gratis": false, "pro": true},
+    {"feature": "Segmen pelanggan, tag, antrean kampanye WA toko, voucher", "gratis": false, "pro": true},
+    {"feature": "Laporan", "gratis": "Ringkasan hari ini", "pro": "Omzet, layanan terlaris, belum lunas, laba, ekspor Excel"},
+    {"feature": "Akun staf dan riwayat perubahan", "gratis": "Owner saja", "pro": true},
+    {"feature": "Label QR sepatu dan scan untuk ubah status", "gratis": false, "pro": true},
+    {"feature": "Cabang", "gratis": "1 cabang", "pro": "Per cabang, laporan gabungan"},
+    {"feature": "Badge \"Dibuat dengan Janjiyan\" di halaman toko", "gratis": "Tampil", "pro": "Hilang"},
+    {"feature": "Standee akrilik QR ulasan", "gratis": "Beli terpisah", "pro": "1 gratis per cabang (tahunan)"},
+] %}
+
+{% set billing_faq = [
+    {"q": "Bagaimana cara bayar Pro?", "a": "Dari dashboard, buka Paket & tagihan, pilih bulanan atau tahunan dan jumlah cabang. Total dihitung otomatis: harga dikali jumlah cabang. Bayar dengan QRIS Janjiyan yang nominalnya sudah terisi, atau transfer bank, lalu upload bukti bayar."},
+    {"q": "Kapan Pro aktif?", "a": "Setelah tim Janjiyan mencocokkan bukti bayar dengan mutasi. Notif Pro aktif dikirim ke WA pemilik toko. Tagihan yang tidak dibayar dalam 3 hari kedaluwarsa, dan kamu bisa membuat tagihan baru."},
+    {"q": "Kalau masa Pro habis?", "a": "Toko kembali ke paket Gratis. Data order dan pelanggan tidak dihapus, hanya fitur Pro yang terkunci. Batas 30 order per bulan baru berlaku mulai bulan berikutnya. Pengingat dikirim ke WA pemilik 7 hari dan 1 hari sebelum habis."},
+    {"q": "Perpanjang sebelum habis, masa aktifnya hilang?", "a": "Tidak. Perpanjangan ditambahkan dari tanggal habis yang lama, bukan dari hari bayar."},
+] %}
+
+{% macro cell(value) -%}
+    {% if value is true %}<span>Ada</span>{% elif value is false %}<span class="text-muted-foreground">Tidak ada</span>{% else %}<span>{{ value }}</span>{% endif %}
+{%- endmacro %}
+
+{% block landing %}
+{{ site_header("harga", app_origin) }}
+<main id="isi" tabindex="-1" class="mx-auto max-w-5xl px-4 pt-24 pb-16 focus:outline-none lg:px-8">
+    <h1 class="heading-3 sm:heading-1">Harga</h1>
+    <p class="mt-4 max-w-[680px] body-7 text-muted-foreground">
+        Mulai gratis untuk satu cabang. Pro dibayar per cabang, bulanan atau tahunan.
+    </p>
+    <section aria-labelledby="plans-heading" class="mt-12">
+        <h2 id="plans-heading" class="sr-only">Paket</h2>
+        {{ plan_cards(app_origin, pro_monthly, pro_yearly) }}
+    </section>
+
+    <section aria-labelledby="compare-heading" class="mt-16">
+        <h2 id="compare-heading" class="heading-4">Semua fitur</h2>
+        <div class="mt-6 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <table class="w-full border-collapse text-left body-6 sm:body-3">
+                <caption class="sr-only">Perbandingan fitur paket Gratis dan Pro</caption>
+                <thead>
+                    <tr class="border-b-2 border-foreground">
+                        <th scope="col" class="py-3 pr-4 title-4 sm:title-3">Fitur</th>
+                        <th scope="col" class="w-[28%] py-3 pr-4 title-4 sm:title-3">Gratis</th>
+                        <th scope="col" class="w-[28%] py-3 title-4 sm:title-3">Pro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in plan_rows %}
+                        <tr class="border-b border-border align-top">
+                            <th scope="row" class="py-3 pr-4 font-normal">{{ r.feature }}</th>
+                            <td class="py-3 pr-4">{{ cell(r.gratis) }}</td>
+                            <td class="py-3">{{ cell(r.pro) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section aria-labelledby="billing-heading" class="mt-16 grid gap-8 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <h2 id="billing-heading" class="heading-4">Soal pembayaran Pro</h2>
+        <dl class="divide-y divide-border border-y border-border">
+            {% for f in billing_faq %}
+                <div class="py-4">
+                    <dt class="title-3">{{ f.q }}</dt>
+                    <dd class="mt-1 max-w-prose body-3 text-muted-foreground">{{ f.a }}</dd>
+                </div>
+            {% endfor %}
+        </dl>
+    </section>
+</main>
+{{ site_footer(app_origin) }}
+{% endblock %}

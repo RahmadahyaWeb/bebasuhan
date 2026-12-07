@@ -5,9 +5,9 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     activity, admin, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses,
     files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords, payments,
-    profile, public_orders, report_exports, reports, review_qr, reviews, root, scan, services, settings, shop,
-    shop_branches, shop_photos, social, staff, stages, standee_requests, verification, vouchers, wa_templates,
-    warranty_claims, wizard, zones,
+    pricing, privacy, profile, public_orders, report_exports, reports, review_qr, reviews, root, scan, services,
+    session_hint, settings, shop, shop_branches, shop_photos, social, staff, stages, standee_requests, verification,
+    vouchers, wa_templates, warranty_claims, wizard, zones,
 };
 use crate::http::middleware::admin::admin_only;
 use crate::http::middleware::owner::owner_only;
@@ -65,6 +65,12 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(ensure_site(SiteKind::App)).group(|route| {
         route.get("/undangan/{token}", invitations::show);
+        route.get("/session-hint", session_hint::show);
+    });
+
+    route.middleware(ensure_site(SiteKind::Landing)).group(|route| {
+        route.get("/harga", pricing::show);
+        route.get("/privasi", privacy::show);
     });
 
     route

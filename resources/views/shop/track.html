@@ -1,4 +1,5 @@
 {% extends "layouts.shop" %}
+{% from "components.public_footer" import public_footer %}
 {% from "components.badge" import status_badge %}
 {% from "components.banner" import flash_banner, error_summary %}
 {% from "components.stamp_card" import stamp_card %}
@@ -495,11 +496,7 @@
             </section>
         {% endif %}
 
-        {% if shop_is_free %}
-            <footer class="pt-4 text-center">
-                <p class="type-label text-muted-foreground">Dibuat dengan Janjiyan</p>
-            </footer>
-        {% endif %}
+        {{ public_footer(pro=not shop_is_free, landing=landing_origin) }}
     </main>
 
     {% if wa_href %}

@@ -1,0 +1,127 @@
+{% extends "layouts.landing" %}
+{% from "landing.chrome" import site_header, site_footer %}
+
+{# Contact and controller details confirmed by the owner on 29 Nov 2026. #}
+{% set contact_wa = "6281247189174" %}
+{% set contact_label = "0812 4718 9174" %}
+{% set h2 = "mt-12 heading-5" %}
+{% set p = "mt-3 max-w-prose body-3" %}
+{% set list = "mt-3 grid max-w-prose list-disc gap-2 pl-6 body-3" %}
+
+{% block landing %}
+{{ site_header("privasi", app_origin) }}
+<main id="isi" tabindex="-1" class="mx-auto max-w-3xl px-4 pt-24 pb-16 focus:outline-none lg:px-8">
+    <h1 class="heading-3 sm:heading-1">Kebijakan Privasi</h1>
+    <p class="mt-4 caption-2 text-muted-foreground">Terakhir diperbarui 29 November 2026</p>
+
+    <p class="{{ p }}">
+        Janjiyan adalah aplikasi untuk toko cuci sepatu: halaman toko, order online, link lacak, dan dashboard toko.
+        Janjiyan dijalankan oleh PT Soklenn Rahmat Jaya, Banjarbaru, Kalimantan Selatan. Halaman ini menjelaskan data
+        pribadi apa yang kami simpan, untuk apa, dan hak kamu menurut UU Nomor 27 Tahun 2022 tentang
+        Pelindungan Data Pribadi (UU PDP).
+    </p>
+
+    <h2 class="{{ h2 }}">Siapa yang bertanggung jawab atas data</h2>
+    <p class="{{ p }}">
+        Kalau kamu pelanggan sebuah toko cuci sepatu, toko itulah yang menentukan untuk apa data order kamu dipakai.
+        Janjiyan menyimpan dan memproses data itu atas nama toko tersebut. Untuk data akun pemilik toko dan staf, PT
+        Soklenn Rahmat Jaya yang bertanggung jawab langsung.
+    </p>
+
+    <h2 class="{{ h2 }}">Data yang kami simpan</h2>
+    <p class="{{ p }}">Dari pelanggan toko, saat order atau memakai link lacak:</p>
+    <ul class="{{ list }}">
+        <li>nama dan nomor WhatsApp</li>
+        <li>alamat penjemputan, kalau sepatu minta dijemput</li>
+        <li>foto sepatu sebelum dan sesudah dicuci, dan foto untuk klaim garansi</li>
+        <li>foto bukti pembayaran</li>
+        <li>ulasan dan rating yang kamu tulis</li>
+        <li>status notifikasi WhatsApp (aktif atau berhenti)</li>
+        <li>catatan, tag, dan tanggal lahir, hanya kalau toko mengisinya</li>
+    </ul>
+    <p class="{{ p }}">Dari pemilik toko dan staf:</p>
+    <ul class="{{ list }}">
+        <li>nama, email, dan password (password disimpan dalam bentuk acak, tidak bisa dibaca)</li>
+        <li>data dari Google kalau masuk dengan akun Google: nama, email, dan foto profil</li>
+        <li>nomor WhatsApp pemilik untuk kabar toko</li>
+        <li>data toko, cabang, dan foto bukti bayar langganan Pro</li>
+    </ul>
+
+    <h2 class="{{ h2 }}">Untuk apa data dipakai</h2>
+    <ul class="{{ list }}">
+        <li>memproses order: menghitung harga, menjadwalkan penjemputan, dan mencatat status sepatu</li>
+        <li>menampilkan link lacak, nota, dan QRIS dengan nominal yang pas</li>
+        <li>mengirim kabar transaksi lewat nomor WhatsApp Janjiyan, hanya kepada pelanggan yang lebih dulu mengirim pesan ke nomor itu</li>
+        <li>membantu toko mengelola pelanggannya sendiri, misalnya riwayat order dan kartu stempel</li>
+        <li>mengurus akun dan tagihan langganan toko</li>
+    </ul>
+    <p class="{{ p }}">
+        Data pelanggan satu toko tidak pernah ditampilkan ke toko lain. Kami tidak menjual data, tidak memakainya untuk
+        iklan, dan tidak mengirim promo dari nomor WhatsApp Janjiyan. Pesan promo dari toko dikirim sendiri oleh toko
+        lewat WhatsApp toko.
+    </p>
+
+    <h2 class="{{ h2 }}">Siapa saja yang bisa melihat data</h2>
+    <ul class="{{ list }}">
+        <li>pemilik dan staf toko tempat kamu order</li>
+        <li>siapa pun yang memegang link lacak order kamu, karena link itu kuncinya; jangan bagikan ke orang lain</li>
+        <li>tim Janjiyan, hanya untuk menjalankan dan memperbaiki layanan</li>
+    </ul>
+    <p class="{{ p }}">Kami memakai layanan pihak ketiga ini untuk menjalankan Janjiyan:</p>
+    <ul class="{{ list }}">
+        <li>Fonnte, untuk mengirim dan menerima pesan WhatsApp</li>
+        <li>Resend, untuk email akun seperti verifikasi dan atur ulang password</li>
+        <li>Google, untuk masuk dengan akun Google dan peta lokasi toko (peta baru dimuat setelah kamu mengetuknya)</li>
+        <li>Cloudflare, untuk alamat domain {{ root_domain }}</li>
+        <li>penyedia server tempat aplikasi dan database berjalan</li>
+    </ul>
+    <p class="{{ p }}">
+        Pembayaran QRIS langsung masuk ke rekening toko lewat bank atau penyedia QRIS toko. Janjiyan tidak memegang
+        uang pelanggan.
+    </p>
+
+    <h2 class="{{ h2 }}">Cara kami menjaga data</h2>
+    <ul class="{{ list }}">
+        <li>link lacak memakai kode acak panjang yang terpisah dari kode order, jadi tidak bisa ditebak</li>
+        <li>bukti bayar hanya bisa dibuka oleh toko yang bersangkutan</li>
+        <li>Janjiyan membuang data lokasi kamera dari setiap foto yang diunggah</li>
+        <li>dashboard hanya bisa dibuka setelah masuk, dan setiap toko hanya melihat datanya sendiri</li>
+    </ul>
+
+    <h2 class="{{ h2 }}">Berapa lama data disimpan</h2>
+    <p class="{{ p }}">
+        Data disimpan selama toko memakai Janjiyan. Toko bisa menghapus data pribadi pelanggan kapan saja: nama, nomor,
+        alamat, tag, dan tanggal lahir dihapus, sedangkan catatan order tetap ada tanpa identitas supaya pembukuan toko
+        tetap benar. Salinan cadangan harian disimpan paling lama 14 hari, lalu terhapus.
+    </p>
+
+    <h2 class="{{ h2 }}">Cookie</h2>
+    <p class="{{ p }}">
+        Dashboard toko memakai cookie untuk menjaga kamu tetap masuk. Halaman toko dan link lacak tidak memakai cookie
+        login. Janjiyan tidak memakai cookie iklan atau pelacak.
+    </p>
+
+    <h2 class="{{ h2 }}">Hak kamu</h2>
+    <p class="{{ p }}">Sesuai UU PDP, kamu berhak:</p>
+    <ul class="{{ list }}">
+        <li>tahu data apa yang disimpan tentang kamu dan meminta salinannya</li>
+        <li>meminta data yang salah diperbaiki</li>
+        <li>meminta data kamu dihapus</li>
+        <li>berhenti menerima pesan WhatsApp dari nomor Janjiyan dengan membalas <span class="font-semibold">STOP</span>, dan mengaktifkannya lagi dengan <span class="font-semibold">MULAI</span></li>
+        <li>menarik persetujuan dan mengajukan keberatan atas pemrosesan data</li>
+    </ul>
+    <p class="{{ p }}">
+        Untuk data order, cara tercepat adalah menghubungi toko tempat kamu order lewat tombol Chat toko. Kamu juga bisa
+        menghubungi PT Soklenn Rahmat Jaya lewat WhatsApp
+        <a href="https://wa.me/{{ contact_wa }}" class="font-medium underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ contact_label }}</a>,
+        dan kami akan meneruskannya ke toko yang bersangkutan bila perlu.
+    </p>
+
+    <h2 class="{{ h2 }}">Perubahan kebijakan</h2>
+    <p class="{{ p }}">
+        Kalau kebijakan ini berubah, kami memperbarui tanggal di atas. Untuk perubahan besar, kami juga memberi tahu
+        pemilik toko lewat dashboard atau WhatsApp.
+    </p>
+</main>
+{{ site_footer(app_origin) }}
+{% endblock %}

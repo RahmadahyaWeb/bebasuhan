@@ -1,51 +1,288 @@
-{% extends "layouts.app" %}
-{% from "components.button" import link_button %}
-{% from "components.card" import card %}
+{% extends "layouts.landing" %}
+{% from "landing.styles" import focus_ring, primary_button, inverted_button %}
+{% from "landing.chrome" import site_header, site_footer, signup_cta, plan_cards, phone_frame, pro_tag %}
 
-{% block body %}
-<header class="border-b border-border bg-background">
-    <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-        <a href="/" class="font-heading text-xl font-semibold tracking-tight">Janjiyan</a>
-        <div class="flex items-center gap-2">
-            {% call link_button(href=app_origin ~ "/masuk", variant="ghost", size="sm") %}Masuk{% endcall %}
-            {% call link_button(href=app_origin ~ "/daftar", variant="primary", size="sm") %}Daftar gratis{% endcall %}
+{# Copy source: docs/landing-copy.md (approved 30 Nov 2026). #}
+{% set problems = [
+    {"quote": "“Udah bisa diambil belum, Kak?”", "body": "Kamu cek rak, foto sepatunya, lalu balas. Sementara itu order baru tenggelam di bawah chat."},
+    {"quote": "“Kak, deep clean berapa?”", "body": "Kamu ketik ulang daftar harga yang sama, ke orang yang berbeda, setiap hari."},
+    {"quote": "“Yang putih punya siapa ya?”", "body": "Nota kertas hilang, sepatu tertukar, dan akhir bulan bingung toko untung berapa."},
+] %}
+
+{# The main objection (customers are used to WA) answered point by point. #}
+{% set habits = [
+    {"title": "Tetap order lewat chat", "body": "Pelanggan chat atau datang ke toko, staf tinggal catat order dari HP. Link lacak dikirim balik di chat yang sama."},
+    {"title": "Sekali ketuk, langsung terbuka", "body": "Link terbuka di browser HP. Tidak ada akun, tidak ada aplikasi, tidak ada password."},
+    {"title": "Mau order sendiri? Bisa juga", "body": "Pelanggan baru dari IG bisa pilih layanan dan minta jemput dari link di bio, tanpa chat dulu."},
+    {"title": "Ketik “cek” dan kodenya", "body": "Pelanggan yang tetap ingin bertanya lewat WA dapat jawaban status otomatis dari nomor Janjiyan.", "pro": true},
+] %}
+
+{% set steps = [
+    {"title": "Order masuk", "body": "Dari link toko di bio IG, dari chat, atau dari pelanggan yang datang langsung. Semua masuk ke satu daftar, dan notif order baru masuk ke WA kamu.", "src": "/landing/shop.webp", "alt": "Halaman toko Soklenn di HP: foto sebelum dan sesudah, jam buka, alamat, dan layanan dengan tombol Pesan."},
+    {"title": "Kamu ubah status dari HP", "body": "Diterima, dicuci, dikeringkan, cek kualitas, siap diambil. Nama tahapnya bisa kamu ganti sesuai cara kerja toko.", "src": "/landing/orders.webp", "alt": "Daftar order di dashboard Soklenn: order SKL-XDXAFP Regular Clean Rp30.000, status Cek kualitas, dengan tombol Kirim WA, Foto, dan Nota."},
+    {"title": "Pelanggan cek dan bayar langsung", "body": "Link lacak menampilkan status, estimasi selesai, dan QRIS toko dengan nominal pas. Kamu cocokkan mutasi, lalu klik Lunas.", "src": "/landing/track.webp", "alt": "Link lacak order SKL-XDXAFP di toko Soklenn: status Cek kualitas, estimasi selesai Rabu 2 Desember, dan QRIS dengan nominal pas Rp30.000, QR disamarkan."},
+] %}
+
+{# Three column bento: wide, narrow / narrow, wide. The two dark tiles sit on the diagonal. #}
+{% set benefits = [
+    {"title": "Sepatu tidak tertukar lagi", "body": "Setiap pasang dapat label QR. Staf tinggal scan label QR untuk ubah status.", "img": "/landing/ilus-label-qr.webp", "wide": true},
+    {"title": "Sepatu lupa diambil tidak menumpuk di rak", "body": "Pengingat ambil terkirim otomatis ke WA, lengkap dengan biaya simpan harian kalau kamu aktifkan.", "img": "/landing/ilus-pengingat.webp", "dark": true},
+    {"title": "Tahu untung bulan ini", "body": "Omzet, pengeluaran, laba, layanan terlaris, dan order belum lunas. Bisa diekspor ke Excel.", "img": "/landing/ilus-laporan.webp", "dark": true},
+    {"title": "Pelanggan datang lagi", "body": "Kartu stempel otomatis, voucher, dan daftar pelanggan yang 60 hari tidak order untuk diajak kembali lewat WA toko.", "img": "/landing/ilus-stempel.webp", "wide": true},
+] %}
+
+{% set risk = ["Tanpa kartu kredit", "Pro tidak diperpanjang otomatis", "Data tetap tersimpan kalau Pro habis"] %}
+
+{# Every answer comes from PRD.md or the shipped app. Opens with the main objection. #}
+{% set faq = [
+    {"q": "Pelanggan saya lebih suka chat WA. Masih bisa?", "a": "Bisa. Pelanggan tetap chat seperti biasa, staf tinggal catat order dari HP, lalu link lacak dikirim balik di chat itu. Order lewat link toko hanya pilihan tambahan."},
+    {"q": "Pelanggan harus pasang aplikasi atau bikin akun?", "a": "Tidak. Link toko dan link lacak terbuka di browser HP. Link lacak memakai kode acak panjang, jadi orang lain tidak bisa menebaknya."},
+    {"q": "Uang pelanggan masuk ke mana?", "a": "Langsung ke QRIS toko kamu. Janjiyan hanya membuat QRIS dengan nominal pas per order. Kamu yang cek mutasi dan klik Lunas."},
+    {"q": "WA ke pelanggan dikirim dari nomor siapa?", "a": "Di paket Gratis, staf menekan Kirim WA dan pesan terbuka di WA toko dengan teks sudah terisi. Di Pro, update status dikirim otomatis dari nomor Janjiyan, hanya untuk pelanggan yang sudah aktifkan notif WA. Promo tidak pernah dikirim dari nomor Janjiyan."},
+    {"q": "Saya tidak jago teknologi. Ribet tidak?", "a": "Daftar, lalu isi nama toko, jam buka, layanan (atau pakai contoh layanan cuci sepatu), dan QRIS. Setelah itu link toko langsung bisa dipasang di bio."},
+    {"q": "Staf saya bisa pakai?", "a": "Bisa, dari HP sendiri. Akun staf bisa input order, ubah status, dan konfirmasi bayar, tapi tidak melihat omzet dan laba. Akun staf ada di paket Pro."},
+    {"q": "Bisa terima order jemput sepatu?", "a": "Bisa. Pelanggan pilih jemput lalu isi alamat, zona, tanggal, dan jam. Ongkir dihitung dari zona dan tarif yang kamu atur."},
+    {"q": "Kalau order bulan ini sudah 30 di paket Gratis?", "a": "Form order online berganti jadi tombol chat WA toko sampai bulan depan. Order yang sudah masuk tetap bisa diproses. Upgrade ke Pro kapan saja."},
+    {"q": "Kalau pelanggan belum puas dengan hasilnya?", "a": "Di Pro ada garansi. Selama masa yang kamu atur, pelanggan bisa klaim dari link lacak, dan klaimnya jadi order garansi Rp0."},
+    {"q": "Toko saya punya lebih dari satu cabang?", "a": "Pro dihitung per cabang. Order, staf, dan pengeluaran dipisah per cabang, dan laporan bisa digabung."},
+] %}
+
+{# Bento tiles: white on the grey page, 24px radius, 16px gutters. #}
+{% set tile = "rounded-3xl bg-background p-6 sm:p-8" %}
+{% set dark_tile = "rounded-3xl bg-foreground p-6 text-background sm:p-8" %}
+{% set section_wrap = "mx-auto max-w-6xl px-4 py-12 sm:py-16 lg:px-8" %}
+{% set h2 = "heading-4 sm:heading-3 max-w-[680px]" %}
+
+{% block landing_head %}
+    {% set ns = namespace(items=[]) %}
+    {% for f in faq %}
+        {% set ns.items = ns.items + [{"@type": "Question", "name": f.q, "acceptedAnswer": {"@type": "Answer", "text": f.a}}] %}
+    {% endfor %}
+    <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": ns.items}|tojson }}</script>
+{% endblock %}
+
+{% block landing %}
+{{ site_header("home", app_origin) }}
+<main id="isi" tabindex="-1" class="focus:outline-none">
+    {# Hero: copy tile and phone tile side by side, stacked on phones with the copy first. #}
+    <section aria-labelledby="hero-heading" class="mx-auto max-w-6xl px-4 pt-24 lg:px-8">
+        <div class="grid gap-4 lg:grid-cols-12">
+            <div class="{{ tile }} flex flex-col justify-center lg:col-span-7 lg:py-16">
+                <h1 id="hero-heading" class="max-w-[680px] heading-3 sm:heading-2">
+                    Satu link untuk toko cuci sepatumu:
+                    <span class="text-muted-foreground">pelanggan pesan, cek status, dan bayar QRIS langsung.</span>
+                </h1>
+                <p class="mt-6 max-w-[680px] body-7 text-muted-foreground">
+                    Taruh linknya di bio IG. Order yang masuk lewat chat WA juga dapat link lacak, jadi pelanggan tidak perlu
+                    tanya status lagi. Pembayaran QRIS masuk langsung ke rekening tokomu.
+                </p>
+                <div class="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
+                    {{ signup_cta(app_origin, primary_button) }}
+                    <p class="caption-2 text-muted-foreground">Gratis untuk 30 order per bulan. Tanpa kartu kredit.</p>
+                </div>
+                <p class="mt-8 border-t border-border pt-6 body-5">
+                    Dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru.
+                </p>
+            </div>
+            <figure class="relative flex flex-col items-center overflow-hidden rounded-3xl bg-foreground px-6 pt-8 lg:col-span-5">
+                <figcaption class="caption-2 text-background/70">Halaman toko Soklenn, dibuat dengan Janjiyan</figcaption>
+                {# The phone runs off the tile's bottom edge on purpose; the top half carries the story. #}
+                <div class="mt-6 -mb-24 flex w-full justify-center">
+                    {{ phone_frame("/landing/shop.webp", steps[0].alt, max_w="max-w-72", bg="bg-background/15", priority=true) }}
+                </div>
+            </figure>
         </div>
-    </div>
-</header>
+    </section>
 
-<main class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
-    <div class="max-w-2xl space-y-6">
-        <h1 class="font-heading text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
-            Satu link rapi untuk toko cuci sepatu kamu.
-        </h1>
-        <p class="type-body max-w-prose text-muted-foreground">
-            Katalog harga, order online, pembayaran QRIS langsung ke rekening toko, dan link lacak status tanpa login untuk pelanggan.
-        </p>
-        <div class="flex flex-col gap-3 sm:flex-row">
-            {% call link_button(href=app_origin ~ "/daftar", variant="primary", size="lg") %}Buat halaman toko{% endcall %}
-            {% call link_button(href=app_origin ~ "/masuk", variant="outline", size="lg") %}Masuk dashboard{% endcall %}
+    <section aria-labelledby="problem-heading">
+        <div data-reveal class="{{ section_wrap }}">
+            <h2 id="problem-heading" class="{{ h2 }}">Tiap hari, hal yang sama bikin repot di toko</h2>
+            <ul class="mt-8 grid gap-4 lg:grid-cols-3 lg:grid-rows-2">
+                {% for p in problems %}
+                    {% if loop.first %}
+                        <li class="{{ dark_tile }} flex flex-col justify-end lg:col-span-2 lg:row-span-2 lg:p-12">
+                            <p class="heading-4 sm:heading-3">{{ p.quote }}</p>
+                            <p class="mt-3 body-3 max-w-md text-background/75">{{ p.body }}</p>
+                        </li>
+                    {% else %}
+                        <li class="{{ tile }}">
+                            <p class="heading-6">{{ p.quote }}</p>
+                            <p class="mt-3 body-3 text-muted-foreground">{{ p.body }}</p>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
         </div>
-    </div>
+    </section>
 
-    <section class="mt-14 grid gap-3 sm:grid-cols-3">
-        {% call card() %}
-            <h2 class="type-title">Halaman toko siap bio IG</h2>
-            <p class="type-body-sm mt-1.5 text-muted-foreground">
-                Pelanggan langsung melihat daftar layanan, jam buka, lokasi, dan foto hasil kerja tanpa perlu tanya harga lewat chat.
+    <section aria-labelledby="habit-heading">
+        <div data-reveal class="{{ section_wrap }}">
+            <h2 id="habit-heading" class="{{ h2 }}">Pelanggan tetap bisa chat WA seperti biasa</h2>
+            <p class="mt-4 max-w-xl body-3 text-muted-foreground">
+                Tidak perlu ganti cara pesan. Bedanya, setiap order sekarang punya link untuk cek status dan bayar.
             </p>
-        {% endcall %}
-        {% call card() %}
-            <h2 class="type-title">Lacak status tanpa akun</h2>
-            <p class="type-body-sm mt-1.5 text-muted-foreground">
-                Setiap order mendapat token lacak khusus beserta QRIS dinamis sesuai nominal tagihan.
+            <div class="mt-8 grid gap-4 lg:grid-cols-3 lg:grid-rows-2">
+                <div class="{{ dark_tile }} flex flex-col lg:row-span-2">
+                    <p class="caption-3 text-background/70">Contoh dari tombol Kirim WA</p>
+                    <div class="mt-6 flex flex-1 flex-col justify-center">
+                        {# What a staff member sends from the Kirim WA button, using the real template and the SKL-XDXAFP order. #}
+                        <div class="grid gap-3" role="group" aria-label="Contoh chat WA antara pelanggan dan toko Soklenn">
+                            <p class="max-w-[85%] rounded-2xl rounded-bl-sm bg-background/10 px-4 py-3 body-6">Kak, mau cuci 1 pasang ya. Regular aja.</p>
+                            <p class="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-background px-4 py-3 body-6 text-foreground">
+                                Halo Dimas,<br>
+                                Order kamu di Soklenn sudah diterima.<br>
+                                Kode: SKL-XDXAFP<br>
+                                Layanan: 1 pasang (Regular Clean)<br>
+                                Total: Rp30.000<br>
+                                Estimasi selesai: Rabu, 2 Desember<br>
+                                Pembayaran QRIS tersedia di link lacak berikut:
+                                <span class="underline underline-offset-2 break-all">soklenn.{{ root_domain }}/t/…</span>
+                            </p>
+                            <p class="max-w-[85%] rounded-2xl rounded-bl-sm bg-background/10 px-4 py-3 body-6">Siap, makasih Kak.</p>
+                        </div>
+                    </div>
+                </div>
+                {% for h in habits %}
+                    <div class="{{ tile }}">
+                        <h3 class="heading-6">{{ h.title }}{% if h.pro %}{{ pro_tag() }}{% endif %}</h3>
+                        <p class="mt-2 body-3 text-muted-foreground">{{ h.body }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="steps-heading">
+        <div data-reveal class="{{ section_wrap }}">
+            <h2 id="steps-heading" class="{{ h2 }}">Satu order, dari masuk sampai lunas</h2>
+            <ol class="mt-8 grid gap-4 md:grid-cols-3">
+                {% for s in steps %}
+                    <li class="flex flex-col overflow-hidden rounded-3xl bg-background">
+                        <div class="p-6 sm:p-8">
+                            <p class="caption-3 text-muted-foreground tabular-nums">Langkah {{ loop.index }}</p>
+                            <h3 class="mt-2 heading-6">{{ s.title }}</h3>
+                            <p class="mt-2 body-6 text-muted-foreground">{{ s.body }}</p>
+                        </div>
+                        {# Top of each real screen only; the tile crops the rest. #}
+                        <div class="mx-4 mt-auto flex h-80 justify-center overflow-hidden rounded-t-2xl bg-muted px-4 pt-6">
+                            {{ phone_frame(s.src, s.alt, max_w="max-w-56", eager=loop.first) }}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ol>
+        </div>
+    </section>
+
+    <section aria-label="Inti Janjiyan">
+        <div class="mx-auto max-w-6xl px-4 py-24 lg:px-8">
+            <p data-tagline class="max-w-[880px] heading-3 sm:heading-1">
+                {% for line in [
+                    ["Pelanggan", "cek", "sendiri", "kapan", "sepatunya", "siap."],
+                    ["Kamu", "fokus", "merawat", "sepatu,", "bukan", "balas", "chat."],
+                ] %}
+                    <span class="block">{% for word in line %}<span><span data-word class="transition-opacity duration-500 ease-base">{{ word }}</span> </span>{% endfor %}</span>
+                {% endfor %}
             </p>
-        {% endcall %}
-        {% call card() %}
-            <h2 class="type-title">Uang langsung ke toko</h2>
-            <p class="type-body-sm mt-1.5 text-muted-foreground">
-                Janjiyan tidak menahan dana pelanggan. Pembayaran masuk langsung lewat QRIS statis milik toko sendiri.
+        </div>
+    </section>
+
+    <section aria-labelledby="benefits-heading">
+        <div data-reveal class="{{ section_wrap }}">
+            <h2 id="benefits-heading" class="{{ h2 }}">Tetap rapi waktu order makin ramai</h2>
+            <p class="mt-4 max-w-xl body-3 text-muted-foreground">
+                Fitur paket Pro, untuk toko yang punya staf atau lebih dari 30 order sebulan.
             </p>
-        {% endcall %}
+            <ul class="mt-8 grid gap-4 lg:grid-cols-3">
+                {% for b in benefits %}
+                    <li class="{{ dark_tile if b.dark else tile }} flex flex-col gap-6 {{ 'lg:col-span-2 sm:flex-row sm:items-center' if b.wide }}">
+                        {# Line art on white: multiply drops the white on light tiles, invert + screen on dark ones. #}
+                        <img src="{{ b.img }}" alt="" width="640" height="640" loading="lazy" decoding="async" class="size-40 shrink-0 {{ 'invert mix-blend-screen' if b.dark else 'mix-blend-multiply' }}">
+                        <div>
+                            <h3 class="heading-6">{{ b.title }}{{ pro_tag(dark=b.dark) }}</h3>
+                            <p class="mt-2 body-3 {{ 'text-background/75' if b.dark else 'text-muted-foreground' }}">{{ b.body }}</p>
+                        </div>
+                    </li>
+                {% endfor %}
+                <li class="{{ tile }} lg:col-span-3">
+                    <p class="body-3">
+                        <span class="font-semibold">Gratis juga:</span>
+                        <span class="text-muted-foreground">foto sebelum dan sesudah tiap order bisa dibagikan pelanggan ke IG Story, lengkap dengan nama dan link toko kamu.</span>
+                    </p>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section aria-labelledby="proof-heading">
+        <div data-reveal class="{{ section_wrap }}">
+            <div class="grid gap-4 lg:grid-cols-2">
+                <div class="{{ tile }} flex flex-col justify-center lg:p-12">
+                    <h2 id="proof-heading" class="heading-4 sm:heading-3">Dibuat di toko cuci sepatu, bukan di kantor software</h2>
+                    <p class="mt-4 body-3 text-muted-foreground">
+                        Janjiyan dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru. Setiap fitur berangkat dari
+                        masalah di meja kasir: chat yang menumpuk, nota yang hilang, dan sepatu yang lupa diambil.
+                    </p>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    {% for p in [{"src": "/landing/before.webp", "label": "Sebelum"}, {"src": "/landing/after.webp", "label": "Sesudah"}] %}
+                        <figure class="relative overflow-hidden rounded-3xl bg-background">
+                            <img src="{{ p.src }}" alt="Sepatu kanvas hitam putih, {{ p.label|lower }} dicuci di Soklenn" width="1080" height="1080" loading="lazy" decoding="async" class="h-full w-full object-cover">
+                            <figcaption class="absolute top-3 left-3 rounded-full bg-background px-3 py-1 caption-3">{{ p.label }}</figcaption>
+                        </figure>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="harga" aria-labelledby="pricing-heading" class="scroll-mt-24">
+        <div data-reveal class="{{ section_wrap }}">
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <h2 id="pricing-heading" class="{{ h2 }}">Mulai gratis dulu. Upgrade kalau order sudah ramai</h2>
+                <a href="/harga" class="inline-flex min-h-11 items-center title-3 underline underline-offset-4 {{ focus_ring }}">Bandingkan semua fitur</a>
+            </div>
+            <div class="mt-8">
+                {{ plan_cards(app_origin, pro_monthly, pro_yearly) }}
+            </div>
+            <ul class="mt-4 grid gap-4 sm:grid-cols-3">
+                {% for r in risk %}
+                    <li class="rounded-2xl bg-background px-6 py-4 body-5">{{ r }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+
+    <section aria-labelledby="faq-heading">
+        <div data-reveal class="{{ section_wrap }} grid gap-8 lg:grid-cols-12">
+            <div class="lg:col-span-4">
+                <h2 id="faq-heading" class="heading-4 sm:heading-3 lg:sticky lg:top-24">Pertanyaan pemilik toko</h2>
+            </div>
+            <div class="grid gap-3 lg:col-span-8">
+                {% for f in faq %}
+                    <details class="group rounded-2xl bg-background px-6">
+                        <summary class="-mx-6 flex min-h-14 list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 title-3 [&::-webkit-details-marker]:hidden {{ focus_ring }}">
+                            {{ f.q }}
+                            <span aria-hidden="true" class="text-xl font-normal transition-transform duration-300 ease-base group-open:rotate-45 motion-reduce:transition-none">+</span>
+                        </summary>
+                        <p class="max-w-prose pb-6 body-3 text-muted-foreground">{{ f.a }}</p>
+                    </details>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="cta-heading">
+        <div data-reveal class="mx-auto max-w-6xl px-4 pt-4 pb-16 sm:pb-24 lg:px-8">
+            <div class="{{ dark_tile }} px-6 py-16 text-center sm:px-16 lg:py-24">
+                <h2 id="cta-heading" class="mx-auto max-w-[560px] heading-4 sm:heading-2">Pasang link toko di bio IG hari ini</h2>
+                <p class="mx-auto mt-4 max-w-xl body-3 text-background/75">
+                    Isi nama toko, jam buka, layanan, dan QRIS. Setelah itu pelanggan sudah bisa order dan melacak sepatunya.
+                </p>
+                {{ signup_cta(app_origin, inverted_button ~ " mt-8") }}
+                <p class="mt-4 caption-2 text-background/70">Gratis untuk 30 order per bulan. Tanpa kartu kredit.</p>
+            </div>
+        </div>
     </section>
 </main>
+{{ site_footer(app_origin) }}
 {% endblock %}

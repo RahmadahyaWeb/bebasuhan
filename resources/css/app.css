@@ -17,6 +17,7 @@
 @theme inline {
     --font-heading: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-landing: 'Geist', ui-sans-serif, system-ui, sans-serif;
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
     --color-ring: var(--ring);
@@ -244,5 +245,84 @@ html:has([data-admin-panel]) {
 @media (min-width: 1024px) {
     html:has([data-admin-panel]) {
         scroll-padding-top: calc(env(safe-area-inset-top) + 4.5rem);
+    }
+}
+
+/* Landing type scale (bebasuhan.com), same names and sizes as the Next landing. */
+@utility heading-1 {
+    @apply text-6xl font-semibold tracking-tight text-balance;
+}
+@utility heading-2 {
+    @apply text-5xl font-semibold tracking-tight text-balance;
+}
+@utility heading-3 {
+    @apply text-4xl font-semibold tracking-tight text-balance;
+}
+@utility heading-4 {
+    @apply text-3xl font-semibold tracking-tight text-balance;
+}
+@utility heading-5 {
+    @apply text-2xl font-semibold text-balance;
+}
+@utility heading-6 {
+    @apply text-xl font-semibold text-balance;
+}
+@utility title-3 {
+    @apply text-base font-medium;
+}
+@utility title-4 {
+    @apply text-sm font-medium;
+}
+@utility body-3 {
+    @apply text-base font-normal text-pretty;
+}
+@utility body-5 {
+    @apply text-sm font-medium text-pretty;
+}
+@utility body-6 {
+    @apply text-sm font-normal text-pretty;
+}
+@utility body-7 {
+    @apply text-lg font-normal text-pretty;
+}
+@utility button-md {
+    @apply text-base font-semibold;
+}
+@utility button-sm {
+    @apply text-sm font-semibold;
+}
+@utility caption-2 {
+    @apply text-sm font-normal;
+}
+@utility caption-3 {
+    @apply text-xs font-semibold;
+}
+
+html:has([data-landing]) {
+    scroll-padding-top: calc(env(safe-area-inset-top) + 5rem);
+}
+
+/* Landing phone menu: fades in, links rise one after another. */
+.landing-menu {
+    transition: opacity 500ms var(--ease-base);
+    @starting-style {
+        opacity: 0;
+    }
+}
+.landing-menu-item {
+    transition:
+        opacity 500ms var(--ease-base),
+        transform 500ms var(--ease-base);
+    transition-delay: calc(min(var(--i, 0) * 60ms, 400ms));
+    @starting-style {
+        opacity: 0;
+        transform: translateY(1.5rem);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing-menu-item {
+        @starting-style {
+            transform: none;
+        }
     }
 }

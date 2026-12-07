@@ -81,7 +81,7 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
         .await
         .assert_ok()
         .assert_view_is("landing.index")
-        .assert_see("Satu link rapi untuk toko cuci sepatu kamu.");
+        .assert_see("Satu link untuk toko cuci sepatumu:");
 
     app.get("http://www.localhost:8000/")
         .await

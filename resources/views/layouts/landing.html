@@ -1,0 +1,19 @@
+{% extends "layouts.app" %}
+
+{% block head %}
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+    {% block landing_head %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+{# Light grey page so the white cards read as cards. #}
+<div data-landing data-app-origin="{{ app_origin }}" class="font-landing min-h-dvh bg-muted">
+    <a
+        href="#isi"
+        class="fixed top-2 left-2 z-[60] inline-flex min-h-11 -translate-y-24 items-center rounded-full bg-foreground px-4 py-2 button-sm text-background focus-visible:translate-y-0 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+        Langsung ke isi
+    </a>
+    {% block landing %}{% endblock %}
+</div>
+{% endblock %}

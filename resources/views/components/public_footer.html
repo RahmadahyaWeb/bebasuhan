@@ -1,0 +1,12 @@
+{# Footer of public shop pages: the privacy link on every shop (UU PDP), plus the "Dibuat dengan Janjiyan" badge on Gratis shops only (PRD 2.4, A1). #}
+{% macro public_footer(pro, landing) -%}
+    {% set link = "inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground" %}
+    <footer class="mt-10 flex flex-wrap items-center justify-between gap-x-6 border-t border-border pt-4">
+        {% if not pro %}
+            <a href="{{ landing }}" class="{{ link }}">
+                Dibuat dengan&nbsp;<span class="font-heading font-semibold text-foreground">Janjiyan</span>
+            </a>
+        {% endif %}
+        <a href="{{ landing }}/privasi" class="{{ link }}">Kebijakan Privasi</a>
+    </footer>
+{%- endmacro %}

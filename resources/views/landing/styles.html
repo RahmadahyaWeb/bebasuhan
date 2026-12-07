@@ -1,0 +1,15 @@
+{#
+    Shared class strings for the landing pages. Next merged conflicting classes with tailwind-merge;
+    here every combination is spelled out so no two classes fight over one property.
+#}
+{% set focus_ring = "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" %}
+{% set press = "transition-[background-color,transform] duration-300 ease-base select-none active:scale-[0.98]" %}
+{# Main buttons are 8px by 12px; min-h-11 keeps the 44px tap target. Display, wrapping and colors are added per use. #}
+{% set button_shape = "min-h-11 items-center justify-center rounded-full px-3 py-2 button-md " ~ press %}
+{% set primary_colors = "bg-primary text-primary-foreground hover:bg-primary/85 " ~ focus_ring %}
+{% set inverted_colors = "bg-background text-foreground hover:bg-background/85 focus-visible:ring-3 focus-visible:ring-background/60 focus-visible:outline-none" %}
+{% set primary_button = "inline-flex whitespace-nowrap " ~ button_shape ~ " " ~ primary_colors %}
+{% set inverted_button = "inline-flex whitespace-nowrap " ~ button_shape ~ " " ~ inverted_colors %}
+{% set secondary_button = "inline-flex whitespace-nowrap border border-foreground hover:bg-muted " ~ button_shape ~ " " ~ focus_ring %}
+{% set nav_link_shape = "min-h-11 items-center rounded-full px-3 title-4 transition-colors duration-300 ease-base hover:bg-muted " ~ focus_ring %}
+{% set nav_link = "inline-flex " ~ nav_link_shape %}

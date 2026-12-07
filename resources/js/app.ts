@@ -1,3 +1,4 @@
+import { initLanding } from './landing';
 import { initProFeatures } from './pro';
 
 document.documentElement.dataset.jsReady = '1';
@@ -1062,3 +1063,4 @@ initPaymentDialogs();
 initPrintButtons();
 initUpgradeForm();
 initProFeatures();
+initLanding();

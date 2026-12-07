@@ -1,4 +1,5 @@
 {% extends "layouts.shop" %}
+{% from "components.public_footer" import public_footer %}
 {% from "components.button" import link_button %}
 {% from "components.card" import card %}
 {% from "components.stamp_card" import stamp_card %}
@@ -394,13 +395,7 @@
                         </section>
                     {% endif %}
 
-                    {% if shop_plan == "gratis" %}
-                        <footer class="mt-10 border-t border-border pt-6">
-                            <p class="type-body-sm text-muted-foreground">
-                                Dibuat dengan <a href="{{ landing_origin }}" class="font-medium text-foreground underline underline-offset-4">Janjiyan</a>
-                            </p>
-                        </footer>
-                    {% endif %}
+                    {{ public_footer(pro=shop_plan != "gratis", landing=landing_origin) }}
                 </main>
             </div>
 
