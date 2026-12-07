@@ -3,7 +3,9 @@ mod seed_soklenn;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::{AutoCampaignsJob, CheckWaDeviceHealthJob, ExpireInvoicesJob, PickupRemindersJob, ProcessWaQueueJob};
+use crate::jobs::{
+    AutoCampaignsJob, CheckWaDeviceHealthJob, ExpireInvoicesJob, ExpireProJob, PickupRemindersJob, ProcessWaQueueJob,
+};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -33,5 +35,11 @@ fn schedule(schedule: &mut Schedule) {
         .job(ExpireInvoicesJob)
         .name("expire-invoices")
         .every_five_minutes()
+        .without_overlapping();
+    // Hourly at :00 like the Next cron; every write is conditional, so reruns change nothing.
+    schedule
+        .job(ExpireProJob)
+        .name("expire-pro")
+        .hourly()
         .without_overlapping();
 }

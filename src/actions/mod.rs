@@ -13,6 +13,7 @@ pub mod order_photos;
 pub mod orders;
 pub mod payments;
 pub mod pickup_reminders;
+pub mod plan_expiry;
 pub mod quota;
 pub mod reports;
 pub mod reviews;

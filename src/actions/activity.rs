@@ -203,6 +203,10 @@ pub fn format_audit_entry(action: &str, meta: Option<&Value>) -> (String, Option
             reason,
         ),
         "admin.shop_suspend" => ("Toko ditangguhkan oleh Janjiyan".to_owned(), reason),
+        "plan.expired" => (
+            "Masa Pro habis, toko kembali ke paket Gratis".to_owned(),
+            Some("Data tetap tersimpan. Perpanjang di Paket & tagihan.".to_owned()),
+        ),
         "admin.shop_unsuspend" => ("Toko diaktifkan lagi oleh Janjiyan".to_owned(), None),
         other => (other.to_owned(), None),
     }
