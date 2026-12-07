@@ -113,7 +113,7 @@ GRANT SELECT ON janjiyan.* TO 'janjiyan_rust'@'%';
 
 `%` karena koneksi dari host masuk lewat jaringan Docker; port tetap hanya di `127.0.0.1`. `SELECT` di `janjiyan` hanya untuk `deploy/migrate-from-next.sql`.
 
-Klien MySQL di host (untuk `migrate-from-next.sql` dan `backup.sh`): VPS sekarang memakai `mysql-client` 8.4 dari apt Ubuntu 26.04 (apt tidak punya 26.x). Cukup untuk `migrate-from-next.sql`, tapi `mysqldump` 8.4 tidak kenal `--skip-masking-policies` yang dipakai `backup.sh`: perbaiki dulu sebelum pasang cron backup, atau pasang klien 26.x dari repo APT resmi MySQL (lihat di bawah).
+Klien MySQL di host (untuk `migrate-from-next.sql` dan `backup.sh`): VPS sekarang memakai `mysql-client` 8.4 dari apt Ubuntu 26.04 (apt tidak punya 26.x). Cukup untuk `migrate-from-next.sql` dan `backup.sh` (skrip memakai `--skip-masking-policies` hanya bila `mysqldump` mengenalnya, yaitu klien 26.x).
 
 ### MySQL native (VPS baru / restore)
 

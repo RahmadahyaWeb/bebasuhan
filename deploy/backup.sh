@@ -7,8 +7,10 @@
 #   host=127.0.0.1
 #   user=janjiyan_rust
 #   password=...
-# Needs the MySQL 26.x client on the host (mysqldump), also while MySQL itself still runs in Docker.
+# Needs a MySQL client on the host (mysqldump 8.4+), also while MySQL itself still runs in Docker.
 set -euo pipefail
+# find/tar must not depend on the caller's working directory (cron, sudo -u from another home).
+cd /
 
 BACKUP_DIR=${BACKUP_DIR:-/srv/janjiyan/backups}
 DB_NAME=${DB_NAME:-janjiyan_rust}
@@ -23,7 +25,10 @@ umask 077
 mkdir -p "$BACKUP_DIR"
 
 DB_FILE="$BACKUP_DIR/db-$STAMP.sql.gz"
-mysqldump --defaults-extra-file="$DB_CNF" --single-transaction --quick --no-tablespaces --skip-masking-policies --triggers \
+# MySQL 26.x mysqldump needs this flag; the 8.4 client from Ubuntu apt doesn't know it.
+MASKING=()
+if mysqldump --help | grep -c -- --skip-masking-policies >/dev/null; then MASKING=(--skip-masking-policies); fi
+mysqldump --defaults-extra-file="$DB_CNF" --single-transaction --quick --no-tablespaces "${MASKING[@]}" --triggers \
     --set-gtid-purged=OFF "$DB_NAME" | gzip -9 > "$DB_FILE.tmp"
 mv "$DB_FILE.tmp" "$DB_FILE"
 

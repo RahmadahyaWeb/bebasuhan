@@ -1,6 +1,7 @@
 use laravel::auth::Passwords;
 use laravel::hash::Password;
 use laravel::head::{self, Head, Robots};
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::view::View;
 
@@ -82,7 +83,15 @@ pub async fn show_reset(
 }
 
 pub async fn reset(passwords: Passwords<User>, Valid(form): Valid<ResetPasswordForm>) -> laravel::Result<Redirect> {
-    passwords.reset(&form.email, &form.token, &form.password).await?;
+    let mut user = passwords.reset(&form.email, &form.token, &form.password).await?;
+
+    // The link reached this inbox, so the address is proven (users migrated from Next start unverified).
+    if user.email_verified_at.is_none() {
+        update!(user {
+            email_verified_at: laravel::now(),
+        })
+        .await?;
+    }
 
     Ok(redirect!(auth::show_login).with("status", "Password baru tersimpan. Silakan masuk."))
 }

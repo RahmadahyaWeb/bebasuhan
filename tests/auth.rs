@@ -157,6 +157,61 @@ async fn users_can_request_and_complete_password_reset(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn password_reset_verifies_an_unverified_email(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = create!(User::factory().unverified().admin() {
+        email: "migrated-admin@example.com",
+        password: None,
+    })
+    .await?;
+
+    app.post("/lupa-password")
+        .from("/lupa-password")
+        .form([("email", user.email.as_str())])
+        .await
+        .assert_redirect_back();
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+
+    app.post("/reset-password")
+        .from(&format!("/reset-password/{token}?email={}", user.email))
+        .form([
+            ("token", token.as_str()),
+            ("email", user.email.as_str()),
+            ("password", "new-password123"),
+            ("password_confirmation", "new-password123"),
+        ])
+        .await
+        .assert_redirect_to("/masuk");
+
+    assert!(User::find_or_fail(user.id).await?.email_verified_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_reset_token_leaves_email_unverified(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().unverified() {
+        email: "unverified@example.com",
+    })
+    .await?;
+
+    app.post("/reset-password")
+        .from(&format!("/reset-password/wrong?email={}", user.email))
+        .form([
+            ("token", "wrong"),
+            ("email", user.email.as_str()),
+            ("password", "new-password123"),
+            ("password_confirmation", "new-password123"),
+        ])
+        .await
+        .assert_redirect_back();
+
+    assert!(User::find_or_fail(user.id).await?.email_verified_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn auth_routes_are_not_exposed_on_shop_or_landing_hosts(app: Application) -> laravel::Result<()> {
     app.seed(seeders::soklenn).await;
 
