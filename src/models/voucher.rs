@@ -56,7 +56,7 @@ impl VoucherPolicy {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
         if !member.is_owner() {
             return Ok(Access::deny("Hanya owner yang bisa mengelola voucher."));

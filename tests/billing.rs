@@ -32,7 +32,7 @@ fn platform_qris() -> String {
         tlv("52", "7372"),
         tlv("53", "360"),
         tlv("58", "ID"),
-        tlv("59", "JANJIYAN"),
+        tlv("59", "BEBASUHAN"),
         tlv("60", "BANJARMASIN"),
     );
     format!("{body}{}", crc16(&body))
@@ -47,7 +47,7 @@ fn billing_app() -> Application {
             ("JANJIYAN_QRIS_STATIC", platform_qris().as_str()),
             ("JANJIYAN_BANK_NAME", "BCA"),
             ("JANJIYAN_BANK_ACCOUNT", "1234567890"),
-            ("JANJIYAN_BANK_HOLDER", "PT Janjiyan Digital"),
+            ("JANJIYAN_BANK_HOLDER", "PT Bebasuhan Digital"),
         ])
         .create()
 }
@@ -129,7 +129,7 @@ async fn price_and_total_come_from_the_server_never_the_form(app: Application) -
     );
     assert_eq!(monthly.period, ProPeriod::Bulanan);
     assert_eq!(monthly.created_by, Some(fx.owner.id));
-    assert!(monthly.number.starts_with("JJY-2703-"));
+    assert!(monthly.number.starts_with("BSH-2703-"));
     assert_eq!(monthly.expires_at, "2027-03-18T02:00:00Z".parse::<Timestamp>()?);
 
     // A new choice replaces the unpaid invoice; yearly is 10 × monthly per branch.
@@ -150,7 +150,7 @@ async fn price_and_total_come_from_the_server_never_the_form(app: Application) -
         .assert_see("Rp3.870.000")
         .assert_see("Rp1.290.000 × 3 cabang")
         .assert_see("Scan QRIS")
-        .assert_see("JANJIYAN · nominal sudah terisi")
+        .assert_see("BEBASUHAN · nominal sudah terisi")
         .assert_see("Atau transfer bank")
         .assert_see("1234567890")
         .assert_see("Ubah pilihan tagihan")
@@ -163,7 +163,7 @@ async fn invoice_number_uses_the_jakarta_month(app: Application) -> laravel::Res
     // 30 Nov 18:00 UTC is already 1 Dec in Jakarta.
     app.travel_to("2026-11-30T18:00:00Z".parse::<Timestamp>()?);
     let number = billing::new_invoice_number(laravel::now().into());
-    assert!(number.starts_with("JJY-2612-"), "{number}");
+    assert!(number.starts_with("BSH-2612-"), "{number}");
     assert_eq!(number.len(), 15);
     assert!(
         number[9..]
@@ -232,7 +232,7 @@ async fn proof_upload_alerts_the_super_admin_and_stays_inside_the_shop(app: Appl
             "to_phone": "6281200001111",
             "kind": "system_alert",
             "body": format!(
-                "[Janjiyan] Bukti bayar tagihan {} dari Fase Lima Clean: Rp1.290.000 (Tahunan, 1 cabang). Cek mutasi lalu aktifkan di panel admin.",
+                "[Bebasuhan] Bukti bayar tagihan {} dari Fase Lima Clean: Rp1.290.000 (Tahunan, 1 cabang). Cek mutasi lalu aktifkan di panel admin.",
                 inv.number
             ),
         }),

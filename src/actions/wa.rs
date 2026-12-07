@@ -17,7 +17,7 @@ pub const MAX_DELAY_MS: u64 = 15_000;
 const RETRY_BACKOFF_SECS: [i64; 2] = [120, 300];
 
 #[derive(Debug, thiserror::Error)]
-#[error("Jenis pesan WA \"{0}\" dilarang lewat nomor Janjiyan. Promo dan kampanye harus lewat WA toko.")]
+#[error("Jenis pesan WA \"{0}\" dilarang lewat nomor Bebasuhan. Promo dan kampanye harus lewat WA toko.")]
 pub struct DisallowedWaKindError(pub String);
 
 #[derive(Debug, thiserror::Error)]
@@ -71,7 +71,7 @@ enum ClaimResult {
     Claimed(Box<WaMessage>),
 }
 
-/// Hard code-level block rejecting `promo` and any non-transactional kind on Janjiyan's platform number.
+/// Hard code-level block rejecting `promo` and any non-transactional kind on Bebasuhan's platform number.
 pub fn validate_wa_kind(raw_kind: &str) -> Result<WaMessageKind, DisallowedWaKindError> {
     WaMessageKind::parse_allowed(raw_kind).ok_or_else(|| DisallowedWaKindError(raw_kind.to_owned()))
 }

@@ -40,7 +40,7 @@
                     </div>
                 {% endif %}
                 {% if not qris and not bank %}
-                    <p class="mt-5 border-t border-border pt-5 text-sm text-muted-foreground">Cara bayar belum tersedia. Hubungi Janjiyan lewat WA untuk menyelesaikan tagihan ini.</p>
+                    <p class="mt-5 border-t border-border pt-5 text-sm text-muted-foreground">Cara bayar belum tersedia. Hubungi Bebasuhan lewat WA untuk menyelesaikan tagihan ini.</p>
                 {% endif %}
             </div>
 
@@ -52,7 +52,7 @@
             >
                 {{ csrf_field() }}
                 <h3 class="font-heading text-lg leading-6 font-semibold">Upload bukti bayar</h3>
-                <p class="mt-1 text-sm leading-5 text-muted-foreground">Setelah bayar, unggah tangkapan layar bukti bayar. Pro aktif setelah Janjiyan mencocokkan mutasi, biasanya kurang dari 12 jam.</p>
+                <p class="mt-1 text-sm leading-5 text-muted-foreground">Setelah bayar, unggah tangkapan layar bukti bayar. Pro aktif setelah Bebasuhan mencocokkan mutasi, biasanya kurang dari 12 jam.</p>
                 <div class="mt-4 space-y-2">
                     <label for="proof-input" class="block text-sm font-medium text-foreground">Foto bukti pembayaran</label>
                     <input
@@ -79,7 +79,7 @@
         <section role="status" class="rounded-2xl border border-foreground bg-card p-5">
             <p class="font-semibold">Bukti bayar sedang dicek</p>
             <p class="mt-1 max-w-prose text-sm text-muted-foreground tabular-nums">
-                Tagihan {{ open.number }} · {{ open.total|rupiah }}{% if open.proof_uploaded_label %} · dikirim {{ open.proof_uploaded_label }}{% endif %}. Pro aktif setelah Janjiyan mencocokkan mutasi, biasanya kurang dari 12 jam.
+                Tagihan {{ open.number }} · {{ open.total|rupiah }}{% if open.proof_uploaded_label %} · dikirim {{ open.proof_uploaded_label }}{% endif %}. Pro aktif setelah Bebasuhan mencocokkan mutasi, biasanya kurang dari 12 jam.
             </p>
         </section>
     {% else %}

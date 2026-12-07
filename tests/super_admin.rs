@@ -49,7 +49,7 @@ async fn pending_invoice(
     let now: Timestamp = laravel::now().into();
     create!(SubscriptionPayment {
         shop_id: fx.shop.id,
-        number: format!("JJY-2611-{}", &n[..6].to_uppercase()),
+        number: format!("BSH-2611-{}", &n[..6].to_uppercase()),
         period,
         branch_count: 1,
         unit_price: 129_000,
@@ -471,9 +471,9 @@ async fn suspending_closes_the_shop_for_owner_staff_and_customers_but_not_tracki
         .acting_as(&fx.owner)
         .await
         .assert_ok()
-        .assert_see("Toko ditangguhkan oleh Janjiyan")
+        .assert_see("Toko ditangguhkan oleh Bebasuhan")
         .assert_see("Alasan: Laporan penipuan")
-        .assert_see("Toko diaktifkan lagi oleh Janjiyan")
+        .assert_see("Toko diaktifkan lagi oleh Bebasuhan")
         .assert_dont_see("admin.shop_suspend");
     assert_eq!(admin_logs("admin.shop_suspend").await?.len(), 1);
     assert_eq!(admin_logs("admin.shop_unsuspend").await?.len(), 1);
@@ -683,7 +683,7 @@ async fn owners_request_standees_and_the_admin_works_the_queue(app: Application)
         json!({
             "to_phone": "6281200001111",
             "kind": "system_alert",
-            "body": "[Janjiyan] Permintaan standee dari Fase Lima Clean (Pusat): 3 buah, 1 gratis (Pro tahunan). Cek panel admin.",
+            "body": "[Bebasuhan] Permintaan standee dari Fase Lima Clean (Pusat): 3 buah, 1 gratis (Pro tahunan). Cek panel admin.",
         }),
     )
     .await;

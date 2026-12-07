@@ -124,7 +124,7 @@ impl ShopPolicy {
         };
 
         if loaded_shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
 
         if member.role == ShopRole::Staf && !loaded_shop.is_pro() {
@@ -140,7 +140,7 @@ impl ShopPolicy {
         };
 
         if loaded_shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
 
         if !member.is_owner() {
@@ -163,7 +163,7 @@ impl ShopFactory {
             name: fake.company(),
             accent_color: "#16423c",
             timezone: "Asia/Jakarta",
-            order_prefix: "JJY",
+            order_prefix: "BSH",
         })
     }
 

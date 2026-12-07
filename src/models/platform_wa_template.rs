@@ -1,7 +1,7 @@
 use laravel::model::model;
 use laravel::time::Timestamp;
 
-/// Super-admin override for automated notices sent from the Janjiyan number. `template = None` means system default.
+/// Super-admin override for automated notices sent from the Bebasuhan number. `template = None` means system default.
 #[model]
 pub struct PlatformWaTemplate {
     pub id: u64,

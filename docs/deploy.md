@@ -1,4 +1,6 @@
-# Deploy Janjiyan ke VPS (tanpa Docker)
+# Deploy Bebasuhan ke VPS (tanpa Docker)
+
+Nama produk: **Bebasuhan** (dulu Janjiyan). Nama internal tetap `janjiyan`: binary, user Linux, `/srv/janjiyan`, service `janjiyan-*`, database `janjiyan_rust`, variabel `JANJIYAN_*`.
 
 VPS produksi: Tencent, Ubuntu 26.04, x86_64, RAM 1,9 GB + swap 2 GB, `ssh ubuntu@43.173.21.218`. Isi VPS:
 
@@ -162,6 +164,7 @@ Isi `shared/.env` (jangan commit, jangan kirim lewat chat):
 
 | Variabel | Nilai produksi |
 |---|---|
+| `APP_NAME` | `Bebasuhan` (dipakai juga sebagai nama pengirim email `MAIL_FROM_NAME`) |
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
 | `APP_KEY` | hasil `key:generate --show` |
 | `APP_URL` | `https://app.bebasuhan.com` |
@@ -169,7 +172,7 @@ Isi `shared/.env` (jangan commit, jangan kirim lewat chat):
 | `DATABASE_URL` | `mysql://janjiyan_rust:<PASSWORD>@127.0.0.1/janjiyan_rust` |
 | `MAIL_MAILER` + `RESEND_API_KEY` | `resend` + key Resend |
 | `GOOGLE_*` | client OAuth, redirect `https://app.bebasuhan.com/auth/google/callback` |
-| `FONNTE_*`, `JANJIYAN_*`, `SUPER_ADMIN_*` | token Fonnte, secret webhook, nomor WA, QRIS + rekening Janjiyan, email/WA super-admin |
+| `FONNTE_*`, `JANJIYAN_*`, `SUPER_ADMIN_*` | token Fonnte, secret webhook, nomor WA, QRIS + rekening Bebasuhan (nama penerima rekening/QRIS sesuai bank), email/WA super-admin |
 | `SENTRY_DSN` | opsional |
 
 ### Migrasi

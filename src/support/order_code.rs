@@ -4,7 +4,7 @@ use laravel::str;
 pub const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 pub fn new_order_code(prefix: &str) -> String {
-    let normalized = if is_valid_prefix(prefix) { prefix } else { "JJY" };
+    let normalized = if is_valid_prefix(prefix) { prefix } else { "BSH" };
     let mut suffix = String::with_capacity(6);
     // Reject values >= 248 (8 * 31) so every symbol has uniform probability.
     while suffix.len() < 6 {

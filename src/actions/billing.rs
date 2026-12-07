@@ -42,11 +42,11 @@ pub fn parse_period(raw: &str) -> Option<ProPeriod> {
     }
 }
 
-/// JJY-2612-7Q4M2X: platform prefix, year+month in Jakarta time, 6 characters without look-alikes.
+/// BSH-2612-7Q4M2X: platform prefix, year+month in Jakarta time, 6 characters without look-alikes.
 pub fn new_invoice_number(now: Timestamp) -> String {
     let date = local_date(now, "Asia/Jakarta");
-    let code = new_order_code("JJY");
-    format!("JJY-{:02}{:02}-{}", date.year() % 100, date.month(), &code[4..])
+    let code = new_order_code("BSH");
+    format!("BSH-{:02}{:02}-{}", date.year() % 100, date.month(), &code[4..])
 }
 
 pub async fn branch_count(shop_id: u64) -> laravel::Result<i32> {
@@ -171,7 +171,7 @@ pub struct InvoiceQris {
     pub qr_data_url: String,
 }
 
-/// Janjiyan's dynamic QRIS for the exact invoice total. None when not configured or invalid; bank stays.
+/// Bebasuhan's dynamic QRIS for the exact invoice total. None when not configured or invalid; bank stays.
 pub fn invoice_qris(total: i32) -> Option<InvoiceQris> {
     let cfg = laravel::config();
     let raw = cfg.section::<JanjiyanConfig>().qris_static.clone()?;
@@ -249,7 +249,7 @@ pub async fn upload_invoice_proof(
                 to_phone: phone,
                 kind: WaMessageKind::SystemAlert,
                 body: format!(
-                    "[Janjiyan] Bukti bayar tagihan {} dari {}: {} ({}, {} cabang). Cek mutasi lalu aktifkan di panel admin.",
+                    "[Bebasuhan] Bukti bayar tagihan {} dari {}: {} ({}, {} cabang). Cek mutasi lalu aktifkan di panel admin.",
                     inv.number,
                     scope.shop.name,
                     rupiah(i64::from(inv.total)),

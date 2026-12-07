@@ -115,7 +115,7 @@ pub async fn store(
     match standee::create_request(&scope, input, &admin_url).await? {
         Ok(_) => Ok(Redirect::to("/ulasan/standee").with(
             "status",
-            "Permintaan terkirim. Janjiyan akan menghubungi lewat WA untuk harga dan ongkir.",
+            "Permintaan terkirim. Bebasuhan akan menghubungi lewat WA untuk harga dan ongkir.",
         )),
         Err((key, msg)) => match key {
             "branch_id" => invalid!(branch_id => msg),

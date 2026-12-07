@@ -1,4 +1,4 @@
--- Salin data Janjiyan dari database Next (`janjiyan`) ke database Rust. Lihat docs/migrasi-produksi.md (A2).
+-- Salin data dari database Next lama (`janjiyan`) ke database Rust. Lihat docs/migrasi-produksi.md (A2).
 --
 -- Syarat:
 --   * Database tujuan baru dibuat dan sudah `./janjiyan migrate --force` (kosong, selain tabel migrations).
@@ -9,6 +9,7 @@
 --   sed 's/`janjiyan`\./`janjiyan_next_copy`./g' deploy/migrate-from-next.sql | mysql janjiyan_rust_rehearsal
 -- Gagal di tengah jalan: drop + create database tujuan, migrate --force, ulangi. Jangan jalankan dua kali.
 --
+-- Teks template WA: nama produk lama "Janjiyan" diganti "Bebasuhan" saat disalin (sumber tidak diubah).
 -- Bagian per tabel dibuat otomatis dari skema Next vs Rust (kolom yang sama, id dipertahankan).
 -- Kolom user: id UUID Next -> id bigint Rust lewat tmp_user_map (cocok per email).
 
@@ -69,7 +70,7 @@ FROM `janjiyan`.`platform_settings` s;
 INSERT INTO `platform_wa_templates` (`id`, `event`, `template`, `created_at`, `updated_at`)
 SELECT s.`id`,
        s.`event`,
-       s.`template`,
+       REPLACE(s.`template`, 'Janjiyan', 'Bebasuhan'),
        s.`created_at`,
        s.`updated_at`
 FROM `janjiyan`.`platform_wa_templates` s;
@@ -224,7 +225,7 @@ INSERT INTO `shop_wa_templates` (`id`, `shop_id`, `event`, `template`, `updated_
 SELECT s.`id`,
        s.`shop_id`,
        s.`event`,
-       s.`template`,
+       REPLACE(s.`template`, 'Janjiyan', 'Bebasuhan'),
        s.`updated_at`
 FROM `janjiyan`.`shop_wa_templates` s;
 

@@ -65,7 +65,7 @@ impl PlatformSetting {
         Self::find_or_fail(PLATFORM_SETTINGS_ID).await
     }
 
-    /// Returns the currently active Janjiyan platform WA number (primary or backup, PRD R2, T4.06).
+    /// Returns the currently active Bebasuhan platform WA number (primary or backup, PRD R2, T4.06).
     pub async fn active_wa_number() -> laravel::Result<Option<String>> {
         let settings = Self::singleton().await?;
         let cfg = laravel::config();

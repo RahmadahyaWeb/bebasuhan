@@ -49,7 +49,7 @@ impl StandeeStatus {
 
     pub fn owner_label(self) -> &'static str {
         match self {
-            Self::Baru => "Terkirim ke Janjiyan",
+            Self::Baru => "Terkirim ke Bebasuhan",
             Self::Diproses => "Sedang dibuat",
             Self::Dikirim => "Sudah dikirim",
             Self::Batal => "Dibatalkan",

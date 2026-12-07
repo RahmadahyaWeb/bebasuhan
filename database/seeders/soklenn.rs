@@ -334,9 +334,9 @@ async fn seed_phase7(shop: &Shop, owner: &User, branch: &Branch) -> laravel::Res
     // A known-password super-admin must never reach production.
     if !laravel::config().app.env.is_production() {
         User::first_or_create(
-            User::email.eq("admin@janjiyan.test"),
+            User::email.eq("admin@bebasuhan.test"),
             create!(User {
-                name: "Admin Janjiyan",
+                name: "Admin Bebasuhan",
                 email_verified_at: laravel::now(),
                 password: "password",
                 is_admin: true,

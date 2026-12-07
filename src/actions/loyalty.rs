@@ -226,7 +226,7 @@ pub async fn award_stamps_for_order(shop_id: u64, order_id: u64) -> laravel::Res
 
         let mut voucher = None;
         for attempt in 0..5 {
-            let code = new_order_code("JJY").replacen("JJY", "HADIAH", 1);
+            let code = new_order_code("BSH").replacen("BSH", "HADIAH", 1);
             match create!(Voucher {
                 shop: &shop,
                 code,

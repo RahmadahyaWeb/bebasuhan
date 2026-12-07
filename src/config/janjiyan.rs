@@ -12,7 +12,7 @@ pub struct JanjiyanConfig {
     pub super_admin_email: Option<String>,
     #[env("SUPER_ADMIN_WA_PHONE")]
     pub super_admin_wa_phone: Option<String>,
-    /// Janjiyan's own static QRIS, made dynamic per Pro invoice.
+    /// Bebasuhan's own static QRIS, made dynamic per Pro invoice.
     #[env("JANJIYAN_QRIS_STATIC")]
     pub qris_static: Option<String>,
     #[env("JANJIYAN_BANK_NAME")]

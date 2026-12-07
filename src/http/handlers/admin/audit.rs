@@ -22,7 +22,7 @@ fn action_label(action: &str) -> &str {
         "admin.shop_suspend" => "Tangguhkan toko",
         "admin.shop_unsuspend" => "Aktifkan toko lagi",
         "admin.standee_status" => "Ubah status standee",
-        "admin.wa_switch" => "Pindah nomor WA Janjiyan",
+        "admin.wa_switch" => "Pindah nomor WA Bebasuhan",
         "admin.wa_limits" => "Ubah batas kirim WA",
         "admin.wa_templates" => "Ubah template WA resmi",
         other => other,

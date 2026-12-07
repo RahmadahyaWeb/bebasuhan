@@ -252,7 +252,7 @@ pub fn render_pdf(shop: &QrShop<'_>, format: QrFormat) -> laravel::Result<Vec<u8
     let title: String = title.chars().map(|c| if c.is_ascii() { c } else { '?' }).collect();
     pdf.document_info(info_id)
         .title(pdf_writer::TextStr(&title))
-        .creator(pdf_writer::TextStr("Janjiyan"));
+        .creator(pdf_writer::TextStr("Bebasuhan"));
     pdf.catalog(catalog_id).pages(tree_id);
     pdf.pages(tree_id).kids([page_id]).count(1);
 

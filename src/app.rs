@@ -28,7 +28,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_head(|head, config| {
             head.defaults(
                 Head::new()
-                    .title_template("%s · Janjiyan")
+                    .title_template("%s · Bebasuhan")
                     .description("SaaS link toko untuk usaha cuci sepatu.")
                     .theme_color("#ffffff")
                     .canonical()

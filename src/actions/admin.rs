@@ -578,7 +578,7 @@ fn slot_key(slot: WaSlot) -> &'static str {
     }
 }
 
-/// Hourly and daily send limits for the Janjiyan number (PRD 4.3 #5).
+/// Hourly and daily send limits for the Bebasuhan number (PRD 4.3 #5).
 pub async fn update_wa_limits(admin: &User, raw_hourly: &str, raw_daily: &str) -> laravel::Result<Result<(), String>> {
     let hourly = raw_hourly.trim().parse::<i32>().ok();
     let daily = raw_daily.trim().parse::<i32>().ok();
@@ -608,7 +608,7 @@ pub async fn update_wa_limits(admin: &User, raw_hourly: &str, raw_daily: &str) -
     Ok(Ok(()))
 }
 
-/// Official texts for automated notices on the Janjiyan number; `None` puts an event back on the system text.
+/// Official texts for automated notices on the Bebasuhan number; `None` puts an event back on the system text.
 pub async fn save_wa_templates(admin: &User, entries: &[(OfficialWaEvent, Option<String>)]) -> laravel::Result<()> {
     db::transaction(async |_| {
         for (event, template) in entries {

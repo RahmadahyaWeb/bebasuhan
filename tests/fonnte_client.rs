@@ -27,7 +27,7 @@ async fn fonnte_send_message_sends_raw_token_and_extracts_provider_id(_app: Appl
         }),
     );
 
-    let mut input = FonnteSendInput::new("6281234567890", "Halo dari Janjiyan", WaSlot::Primary);
+    let mut input = FonnteSendInput::new("6281234567890", "Halo dari Bebasuhan", WaSlot::Primary);
     input.inbox_id = Some("inb-9".to_owned());
 
     let res = send_message(&input).await;
@@ -43,7 +43,7 @@ async fn fonnte_send_message_sends_raw_token_and_extracts_provider_id(_app: Appl
             && req.url() == "https://api.fonnte.com/send"
             && req.has_header("authorization", "primary-token-123")
             && req.data()["target"] == "6281234567890"
-            && req.data()["message"] == "Halo dari Janjiyan"
+            && req.data()["message"] == "Halo dari Bebasuhan"
             && req.data()["inboxid"] == "inb-9"
     });
 }

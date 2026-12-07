@@ -6,7 +6,7 @@ async fn the_design_system_preview_renders_base_components(app: Application) {
         .await
         .assert_ok()
         .assert_view_is("design.show")
-        .assert_see("Janjiyan UI Tokens")
+        .assert_see("Bebasuhan UI Tokens")
         .assert_see("Pesan sekarang")
         .assert_see("Regular Clean")
         .assert_see("Menunggu konfirmasi")

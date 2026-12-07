@@ -35,7 +35,7 @@ impl BranchPolicy {
         };
 
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
 
         if member.role == ShopRole::Staf && !shop.is_pro() {
@@ -55,7 +55,7 @@ impl BranchPolicy {
         };
 
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
 
         if !member.is_owner() {

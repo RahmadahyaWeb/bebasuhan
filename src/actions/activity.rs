@@ -196,18 +196,18 @@ pub fn format_audit_entry(action: &str, meta: Option<&Value>) -> (String, Option
         ),
         "admin.pro_manual" => (
             if meta_str(m, &["change"]) == Some("nonaktifkan") {
-                "Pro dinonaktifkan oleh Janjiyan".to_owned()
+                "Pro dinonaktifkan oleh Bebasuhan".to_owned()
             } else {
-                "Pro diperpanjang oleh Janjiyan".to_owned()
+                "Pro diperpanjang oleh Bebasuhan".to_owned()
             },
             reason,
         ),
-        "admin.shop_suspend" => ("Toko ditangguhkan oleh Janjiyan".to_owned(), reason),
+        "admin.shop_suspend" => ("Toko ditangguhkan oleh Bebasuhan".to_owned(), reason),
         "plan.expired" => (
             "Masa Pro habis, toko kembali ke paket Gratis".to_owned(),
             Some("Data tetap tersimpan. Perpanjang di Paket & tagihan.".to_owned()),
         ),
-        "admin.shop_unsuspend" => ("Toko diaktifkan lagi oleh Janjiyan".to_owned(), None),
+        "admin.shop_unsuspend" => ("Toko diaktifkan lagi oleh Bebasuhan".to_owned(), None),
         other => (other.to_owned(), None),
     }
 }
@@ -236,7 +236,7 @@ pub async fn list_feed(scope: &ShopScope, category: &str, limit: usize) -> larav
         }
         let (summary, detail) = format_audit_entry(&row.action, row.meta.as_ref());
         let actor_name = if row.action.starts_with("admin.") {
-            "Tim Janjiyan".to_owned()
+            "Tim Bebasuhan".to_owned()
         } else {
             row.actor
                 .as_ref()

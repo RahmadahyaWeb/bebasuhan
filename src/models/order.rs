@@ -127,7 +127,7 @@ impl OrderPolicy {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
         if member.role == ShopRole::Staf {
             if !shop.is_pro() {
@@ -156,7 +156,7 @@ impl OrderFactory {
             shop: Shop::factory(),
             branch: Branch::factory(),
             customer: Customer::factory(),
-            code: new_order_code("JJY"),
+            code: new_order_code("BSH"),
             track_token: new_track_token(),
             source: OrderSource::Toko,
             status: OrderStatus::Diterima,

@@ -112,7 +112,7 @@ pub async fn check_wa_device_health() -> laravel::Result<WaHealthCheckResult> {
             to_phone: phone,
             kind: WaMessageKind::SystemAlert,
             body: format!(
-                "[Janjiyan Alert] Perangkat WA Fonnte ({slot_label}) terputus ({reason}) pada {now}. Segera cek dashboard Fonnte atau alihkan ke nomor cadangan."
+                "[Bebasuhan Alert] Perangkat WA Fonnte ({slot_label}) terputus ({reason}) pada {now}. Segera cek dashboard Fonnte atau alihkan ke nomor cadangan."
             ),
         })
         .await?;

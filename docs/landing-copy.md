@@ -1,4 +1,4 @@
-# Landing Janjiyan: copy
+# Landing Bebasuhan: copy
 
 Dibuat dengan skill `landing-page-copy` (7 seksi). Aturan dari `landing-page-design`: tanpa tanda hubung di teks, sentence case, tanpa angka atau testimoni karangan.
 
@@ -8,9 +8,9 @@ Dibuat dengan skill `landing-page-copy` (7 seksi). Aturan dari `landing-page-des
 **Jawaban halaman ini:** pelanggan tidak perlu ganti kebiasaan. Mereka tetap chat WA. Linknya yang datang ke mereka, lewat chat yang sama.
 
 Celah data (sengaja tidak dikarang):
-- Belum ada testimoni pelanggan Janjiyan. Pilot baru di T7.11 sampai T7.14. Tidak ada seksi testimoni.
+- Belum ada testimoni pelanggan Bebasuhan. Pilot baru di T7.11 sampai T7.14. Tidak ada seksi testimoni.
 - Belum ada angka pemakaian (jumlah toko, order, waktu setup). Setup dijelaskan sebagai langkah, bukan menit.
-- Soklenn belum memakai Janjiyan di produksi, jadi bukti = "dibuat oleh pemilik Soklenn" + screenshot asli dari toko Soklenn di app.
+- Soklenn belum memakai Bebasuhan di produksi, jadi bukti = "dibuat oleh pemilik Soklenn" + screenshot asli dari toko Soklenn di app.
 
 ---
 
@@ -24,7 +24,7 @@ Celah data (sengaja tidak dikarang):
 
 ## SECTION: Social proof (early)
 Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (lihat di atas), dan caption visual:
-- Caption: Halaman toko Soklenn, Banjarbaru, dibuat dengan Janjiyan.
+- Caption: Halaman toko Soklenn, Banjarbaru, dibuat dengan Bebasuhan.
 
 ## SECTION: Problem
 - Headline: **Tiap hari, hal yang sama bikin repot di toko**
@@ -38,7 +38,7 @@ Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (liha
 - Poin 1: **Tetap order lewat chat.** Pelanggan chat atau datang ke toko, staf tinggal catat order dari HP. Link lacak dikirim balik di chat yang sama.
 - Poin 2: **Sekali ketuk, langsung terbuka.** Link terbuka di browser HP. Tidak ada akun, tidak ada aplikasi, tidak ada password.
 - Poin 3: **Mau order sendiri? Bisa juga.** Pelanggan baru dari IG bisa pilih layanan dan minta jemput dari link di bio, tanpa chat dulu.
-- Poin 4 (Pro): **Ketik “cek” dan kodenya.** Pelanggan yang tetap ingin bertanya lewat WA dapat jawaban status otomatis dari nomor Janjiyan.
+- Poin 4 (Pro): **Ketik “cek” dan kodenya.** Pelanggan yang tetap ingin bertanya lewat WA dapat jawaban status otomatis dari nomor Bebasuhan.
 
 ## SECTION: Solution (cara kerja, 3 langkah)
 - Headline: **Satu order, dari masuk sampai lunas**
@@ -61,7 +61,7 @@ Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (liha
 
 ## SECTION: Proof
 - Headline: **Dibuat di toko cuci sepatu, bukan di kantor software**
-- Isi: Janjiyan dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru. Setiap fitur berangkat dari masalah di meja kasir: chat yang menumpuk, nota yang hilang, dan sepatu yang lupa diambil.
+- Isi: Bebasuhan dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru. Setiap fitur berangkat dari masalah di meja kasir: chat yang menumpuk, nota yang hilang, dan sepatu yang lupa diambil.
 - Visual: foto sebelum dan sesudah asli dari Soklenn + halaman toko Soklenn di HP.
 - Catatan: kalau pemilik mau, tambahkan satu kalimat kutipan dari pemilik Soklenn dengan kata-kata sendiri. Tidak dikarang.
 
@@ -75,8 +75,8 @@ Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (liha
 **FAQ (dibuka dengan keberatan utama)**
 1. **Pelanggan saya lebih suka chat WA. Masih bisa?** Bisa. Pelanggan tetap chat seperti biasa, staf tinggal catat order dari HP, lalu link lacak dikirim balik di chat itu. Order lewat link toko hanya pilihan tambahan.
 2. **Pelanggan harus pasang aplikasi atau bikin akun?** Tidak. Link toko dan link lacak terbuka di browser HP. Link lacak memakai kode acak panjang, jadi orang lain tidak bisa menebaknya.
-3. **Uang pelanggan masuk ke mana?** Langsung ke QRIS toko kamu. Janjiyan hanya membuat QRIS dengan nominal pas per order. Kamu yang cek mutasi dan klik Lunas.
-4. **WA ke pelanggan dikirim dari nomor siapa?** Di paket Gratis, staf menekan Kirim WA dan pesan terbuka di WA toko dengan teks sudah terisi. Di Pro, update status dikirim otomatis dari nomor Janjiyan, hanya untuk pelanggan yang sudah aktifkan notif WA. Promo tidak pernah dikirim dari nomor Janjiyan.
+3. **Uang pelanggan masuk ke mana?** Langsung ke QRIS toko kamu. Bebasuhan hanya membuat QRIS dengan nominal pas per order. Kamu yang cek mutasi dan klik Lunas.
+4. **WA ke pelanggan dikirim dari nomor siapa?** Di paket Gratis, staf menekan Kirim WA dan pesan terbuka di WA toko dengan teks sudah terisi. Di Pro, update status dikirim otomatis dari nomor Bebasuhan, hanya untuk pelanggan yang sudah aktifkan notif WA. Promo tidak pernah dikirim dari nomor Bebasuhan.
 5. **Saya tidak jago teknologi. Ribet tidak?** Daftar, lalu isi nama toko, jam buka, layanan (atau pakai contoh layanan cuci sepatu), dan QRIS. Setelah itu link toko langsung bisa dipasang di bio.
 6. **Staf saya bisa pakai?** Bisa, dari HP sendiri. Akun staf bisa input order, ubah status, dan konfirmasi bayar, tapi tidak melihat omzet dan laba. Akun staf ada di paket Pro.
 7. **Bisa terima order jemput sepatu?** Bisa. Pelanggan pilih jemput lalu isi alamat, zona, tanggal, dan jam. Ongkir dihitung dari zona dan tarif yang kamu atur.
@@ -92,7 +92,7 @@ Tanpa logo dan angka (belum ada). Satu baris bukti tepat di bawah CTA hero (liha
 
 ## SEO
 - Index: ya (penawaran tetap, niat pencarian cocok).
-- Title: Janjiyan · Satu link untuk toko cuci sepatu: order, lacak, dan bayar QRIS
+- Title: Bebasuhan · Satu link untuk toko cuci sepatu: order, lacak, dan bayar QRIS
 - Meta: Pelanggan cek status sepatu dan bayar QRIS dari link yang dikirim lewat WA. Order online, label QR, pengingat ambil, dan laporan laba. Gratis untuk 30 order per bulan.
 - FAQ schema dari 10 pertanyaan di atas.
 

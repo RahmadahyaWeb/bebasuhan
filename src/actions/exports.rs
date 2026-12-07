@@ -259,7 +259,7 @@ pub async fn build(scope: &ShopScope, kind: ExportType, period: Period) -> larav
 
     let bytes = wb.save_to_buffer().map_err(xlsx)?;
     let filename = format!(
-        "janjiyan-{}-{}_{}.xlsx",
+        "bebasuhan-{}-{}_{}.xlsx",
         kind.key(),
         period.from,
         add_days(period.to, -1)

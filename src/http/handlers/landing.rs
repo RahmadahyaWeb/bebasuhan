@@ -4,7 +4,7 @@ use laravel::view::View;
 
 use crate::actions::billing::{PRO_MONTHLY, PRO_YEARLY};
 
-pub const TITLE: &str = "Janjiyan · Satu link untuk toko cuci sepatu: order, lacak, dan bayar QRIS";
+pub const TITLE: &str = "Bebasuhan · Satu link untuk toko cuci sepatu: order, lacak, dan bayar QRIS";
 const DESCRIPTION: &str = "Pelanggan cek status sepatu dan bayar QRIS dari link yang dikirim lewat WA. Order online, label QR, pengingat ambil, dan laporan laba. Gratis untuk 30 order per bulan.";
 
 pub async fn show() -> View {
@@ -13,7 +13,7 @@ pub async fn show() -> View {
             .exact_title(TITLE)
             .description(DESCRIPTION)
             .og_type(OgType::Website)
-            .og_site_name("Janjiyan"),
+            .og_site_name("Bebasuhan"),
     );
 
     view(

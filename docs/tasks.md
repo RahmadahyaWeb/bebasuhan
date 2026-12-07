@@ -1,4 +1,4 @@
-# Janjiyan MVP — Laravel for Rust Rewrite Task List
+# Bebasuhan (dulu Janjiyan) MVP — Laravel for Rust Rewrite Task List
 
 Source of truth: [PRD.md](../PRD.md) (sections 2 & 5.1) and [DESIGN.md](../DESIGN.md).
 Every PRD feature is in scope for MVP. Simplify implementation where appropriate, never cut features.

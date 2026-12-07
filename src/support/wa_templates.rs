@@ -28,7 +28,7 @@ pub const CUSTOMER_NOTICE_EVENTS: [CustomerNoticeEvent; 5] = [
     CustomerNoticeEvent::Selesai,
 ];
 
-/// Events whose text the super-admin may override on the Janjiyan number (customer notices + pickup reminder).
+/// Events whose text the super-admin may override on the Bebasuhan number (customer notices + pickup reminder).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OfficialWaEvent {
     Notice(CustomerNoticeEvent),
@@ -232,7 +232,7 @@ pub struct CustomerNoticeInput<'a> {
     pub include_stop_footer: bool,
 }
 
-/// Shared message renderer for both C2 (automated via Janjiyan WA with STOP footer)
+/// Shared message renderer for both C2 (automated via Bebasuhan WA with STOP footer)
 /// and C5 (manual via shop's own WA button without STOP footer).
 pub fn build_customer_notice_message(input: &CustomerNoticeInput<'_>) -> String {
     let greeting_name = first_name(input.customer_name);
@@ -332,7 +332,7 @@ pub fn build_manual_wa_link(
     wa_me_link(customer_phone, Some(&body))
 }
 
-/// Shop overrides for manual `wa.me` notices (PRD C5). Never used on the automated Janjiyan number.
+/// Shop overrides for manual `wa.me` notices (PRD C5). Never used on the automated Bebasuhan number.
 #[derive(Clone, Debug, Default)]
 pub struct ManualTemplates {
     pub templates: std::collections::HashMap<&'static str, String>,

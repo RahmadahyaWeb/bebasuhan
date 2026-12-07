@@ -94,7 +94,7 @@ pub fn prefix_from_name(name: &str) -> String {
         .collect();
 
     if letters.len() < 2 {
-        return "JJY".to_owned();
+        return "BSH".to_owned();
     }
 
     let first = letters[0];

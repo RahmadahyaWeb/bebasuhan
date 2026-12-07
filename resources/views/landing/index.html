@@ -14,7 +14,7 @@
     {"title": "Tetap order lewat chat", "body": "Pelanggan chat atau datang ke toko, staf tinggal catat order dari HP. Link lacak dikirim balik di chat yang sama."},
     {"title": "Sekali ketuk, langsung terbuka", "body": "Link terbuka di browser HP. Tidak ada akun, tidak ada aplikasi, tidak ada password."},
     {"title": "Mau order sendiri? Bisa juga", "body": "Pelanggan baru dari IG bisa pilih layanan dan minta jemput dari link di bio, tanpa chat dulu."},
-    {"title": "Ketik “cek” dan kodenya", "body": "Pelanggan yang tetap ingin bertanya lewat WA dapat jawaban status otomatis dari nomor Janjiyan.", "pro": true},
+    {"title": "Ketik “cek” dan kodenya", "body": "Pelanggan yang tetap ingin bertanya lewat WA dapat jawaban status otomatis dari nomor Bebasuhan.", "pro": true},
 ] %}
 
 {% set steps = [
@@ -37,8 +37,8 @@
 {% set faq = [
     {"q": "Pelanggan saya lebih suka chat WA. Masih bisa?", "a": "Bisa. Pelanggan tetap chat seperti biasa, staf tinggal catat order dari HP, lalu link lacak dikirim balik di chat itu. Order lewat link toko hanya pilihan tambahan."},
     {"q": "Pelanggan harus pasang aplikasi atau bikin akun?", "a": "Tidak. Link toko dan link lacak terbuka di browser HP. Link lacak memakai kode acak panjang, jadi orang lain tidak bisa menebaknya."},
-    {"q": "Uang pelanggan masuk ke mana?", "a": "Langsung ke QRIS toko kamu. Janjiyan hanya membuat QRIS dengan nominal pas per order. Kamu yang cek mutasi dan klik Lunas."},
-    {"q": "WA ke pelanggan dikirim dari nomor siapa?", "a": "Di paket Gratis, staf menekan Kirim WA dan pesan terbuka di WA toko dengan teks sudah terisi. Di Pro, update status dikirim otomatis dari nomor Janjiyan, hanya untuk pelanggan yang sudah aktifkan notif WA. Promo tidak pernah dikirim dari nomor Janjiyan."},
+    {"q": "Uang pelanggan masuk ke mana?", "a": "Langsung ke QRIS toko kamu. Bebasuhan hanya membuat QRIS dengan nominal pas per order. Kamu yang cek mutasi dan klik Lunas."},
+    {"q": "WA ke pelanggan dikirim dari nomor siapa?", "a": "Di paket Gratis, staf menekan Kirim WA dan pesan terbuka di WA toko dengan teks sudah terisi. Di Pro, update status dikirim otomatis dari nomor Bebasuhan, hanya untuk pelanggan yang sudah aktifkan notif WA. Promo tidak pernah dikirim dari nomor Bebasuhan."},
     {"q": "Saya tidak jago teknologi. Ribet tidak?", "a": "Daftar, lalu isi nama toko, jam buka, layanan (atau pakai contoh layanan cuci sepatu), dan QRIS. Setelah itu link toko langsung bisa dipasang di bio."},
     {"q": "Staf saya bisa pakai?", "a": "Bisa, dari HP sendiri. Akun staf bisa input order, ubah status, dan konfirmasi bayar, tapi tidak melihat omzet dan laba. Akun staf ada di paket Pro."},
     {"q": "Bisa terima order jemput sepatu?", "a": "Bisa. Pelanggan pilih jemput lalu isi alamat, zona, tanggal, dan jam. Ongkir dihitung dari zona dan tarif yang kamu atur."},
@@ -85,7 +85,7 @@
                 </p>
             </div>
             <figure class="relative flex flex-col items-center overflow-hidden rounded-3xl bg-foreground px-6 pt-8 lg:col-span-5">
-                <figcaption class="caption-2 text-background/70">Halaman toko Soklenn, dibuat dengan Janjiyan</figcaption>
+                <figcaption class="caption-2 text-background/70">Halaman toko Soklenn, dibuat dengan Bebasuhan</figcaption>
                 {# The phone runs off the tile's bottom edge on purpose; the top half carries the story. #}
                 <div class="mt-6 -mb-24 flex w-full justify-center">
                     {{ phone_frame("/landing/shop.webp", steps[0].alt, max_w="max-w-72", bg="bg-background/15", priority=true) }}
@@ -173,7 +173,7 @@
         </div>
     </section>
 
-    <section aria-label="Inti Janjiyan">
+    <section aria-label="Inti Bebasuhan">
         <div class="mx-auto max-w-6xl px-4 py-24 lg:px-8">
             <p data-tagline class="max-w-[880px] heading-3 sm:heading-1">
                 {% for line in [
@@ -219,7 +219,7 @@
                 <div class="{{ tile }} flex flex-col justify-center lg:p-12">
                     <h2 id="proof-heading" class="heading-4 sm:heading-3">Dibuat di toko cuci sepatu, bukan di kantor software</h2>
                     <p class="mt-4 body-3 text-muted-foreground">
-                        Janjiyan dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru. Setiap fitur berangkat dari
+                        Bebasuhan dibuat oleh pemilik Soklenn, toko cuci sepatu di Banjarbaru. Setiap fitur berangkat dari
                         masalah di meja kasir: chat yang menumpuk, nota yang hilang, dan sepatu yang lupa diambil.
                     </p>
                 </div>

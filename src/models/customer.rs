@@ -41,7 +41,7 @@ impl CustomerPolicy {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
         if member.role == ShopRole::Staf && !shop.is_pro() {
             return Ok(Access::deny("Akun staf hanya aktif saat toko memakai paket Pro."));

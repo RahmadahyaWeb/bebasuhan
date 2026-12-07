@@ -50,7 +50,7 @@ impl PaymentProofPolicy {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
         if member.role == ShopRole::Staf {
             if !shop.is_pro() {

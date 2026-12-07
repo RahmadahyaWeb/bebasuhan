@@ -128,7 +128,7 @@ async fn public_storefront_renders_all_sections_and_live_open_badge(app: Applica
         .assert_see("Budi")
         .assert_dont_see("Santoso")
         .assert_see("data-lightbox-dialog")
-        .assert_dont_see("Dibuat dengan Janjiyan");
+        .assert_dont_see("Dibuat dengan Bebasuhan");
 
     // 2026-12-07 14:00 UTC = 21:00 WIB -> closed now!
     app.travel_to("2026-12-07T14:00:00Z".parse::<laravel::time::Timestamp>()?);
@@ -138,7 +138,7 @@ async fn public_storefront_renders_all_sections_and_live_open_badge(app: Applica
         .assert_ok()
         .assert_see("Tutup sekarang");
 
-    // Free shop shows "Dibuat dengan Janjiyan" badge and hides Pro loyalty preview.
+    // Free shop shows "Dibuat dengan Bebasuhan" badge and hides Pro loyalty preview.
     let free_shop = create!(Shop {
         slug: "sepatu-gratis",
         name: "Sepatu Gratis",

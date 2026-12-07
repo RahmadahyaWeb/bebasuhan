@@ -11,7 +11,7 @@ pub struct SlotForm {
     pub slot: String,
 }
 
-/// Manual switch between the main and backup Janjiyan numbers.
+/// Manual switch between the main and backup Bebasuhan numbers.
 pub async fn update(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<SlotForm>,

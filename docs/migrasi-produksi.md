@@ -1,4 +1,14 @@
-# Rencana pindah produksi: Next (janjiyan.web.id) → Rust (bebasuhan.com)
+# Rencana pindah produksi: Janjiyan Next (janjiyan.web.id) → Bebasuhan Rust (bebasuhan.com)
+
+## Keputusan rebrand (pemilik, 7 Desember 2026)
+
+Nama produk sekarang **Bebasuhan**, pengganti Janjiyan. Nama Janjiyan tidak dipakai lagi di apa pun yang dilihat pengguna. `bebasuhan.com` bukan sekadar domain baru (rencana awal salah paham: hanya ganti domain).
+
+- Rebrand di kode: branch `feat/rebrand-bebasuhan`. Semua teks pengguna (judul, UI, landing, `/harga`, `/privasi`, email, notifikasi WA, nota, PDF standee, nama file ekspor Excel, seeder demo, `APP_NAME`) jadi Bebasuhan.
+- Tetap `janjiyan` (internal, tidak terlihat pengguna): repo/folder, crate + binary `janjiyan`, database `janjiyan_rust`, user Linux + `/srv/janjiyan`, service `janjiyan-*`, variabel env `JANJIYAN_*`, nama tabel/kolom, cookie/session (ganti = semua user logout), client Google "Janjiyan prod", domain lama `janjiyan.web.id` (redirect).
+- `deploy/migrate-from-next.sql` mengganti teks "Janjiyan" → "Bebasuhan" di template WA saat menyalin (`REPLACE` di `SELECT`; DB `janjiyan` tidak ditulis). Dump Fase 0: tidak ada teks "janjiyan" di kolom teks mana pun.
+- Prefix platform `JJY` → `BSH`: nomor tagihan Pro baru (`BSH-2612-XXXXXX`) dan kode order bawaan toko tanpa prefix. Nomor/kode lama yang sudah ada tetap `JJY`. Default kolom `shops.order_prefix` di migrasi lama tetap `JJY` (forward-only; kode selalu mengisi prefix sendiri).
+- **Rebrand wajib sudah di `main` dan ikut build sebelum Fase C/D.** `shared/.env` produksi: `APP_NAME=Bebasuhan`.
 
 Dokumen kerja untuk sesi berikutnya. Kerjakan fase **berurutan**. Tiap fase selesai = laporan ke pemilik, tunggu "lanjut" sebelum fase berikutnya.
 
@@ -23,7 +33,7 @@ Dokumen kerja untuk sesi berikutnya. Kerjakan fase **berurutan**. Tiap fase sele
 | Upload | `~/janjiyan/data/uploads` 812 KB |
 | Backup | **Belum ada** (`~/janjiyan/backups` kosong, T7.13 Next belum dikerjakan) |
 | Domain lama | `janjiyan.web.id` di Cloudflare (DNS only) |
-| Domain baru | `bebasuhan.com`, baru dibeli, DNS masih di **Hostinger** |
+| Domain baru | `bebasuhan.com`, NS sudah pindah ke Cloudflare (Fase B selesai) |
 | WA | Fonnte belum dibeli, WA belum jalan di versi mana pun |
 | Binary Rust | `deploy/build.sh` → ELF x86-64, butuh glibc ≥ 2.35 (cocok) |
 
@@ -138,6 +148,14 @@ Pilihan (putuskan bersama pemilik di fase ini):
 
 **Selesai bila:** NS aktif di Cloudflare, `dig` menunjuk ke VPS, token siap, Resend verified, redirect Google ditambah.
 
+**Hasil (selesai 7 Desember 2026, dikerjakan pemilik, dicek dengan `dig`):**
+- Cloudflare zona `bebasuhan.com` aktif (NS `james` / `mckinley.ns.cloudflare.com`). `A @`, `A *`, `A www` → `43.173.21.218`, DNS only. Tidak ada AAAA/CAA.
+- Token `CF_TOKEN_BEBASUHAN` (hanya zona `bebasuhan.com`, DNS Edit) disimpan pemilik.
+- Resend: `bebasuhan.com` Verified, region Tokyo, record `send.*` + `resend._domainkey`. API key baru (Sending access, hanya `bebasuhan.com`) disimpan pemilik.
+- Cloudflare Email Routing: `hello@bebasuhan.com` diteruskan ke Gmail pemilik. MX `route1-3` + SPF root.
+- Google OAuth client "Janjiyan prod": origin `https://app.bebasuhan.com`, redirect `https://app.bebasuhan.com/auth/google/callback`, authorized domain `bebasuhan.com`. Redirect lama tetap. Branding: App name "Bebasuhan", home `https://bebasuhan.com`, privasi `https://bebasuhan.com/privasi`, tanpa logo (logo memicu verifikasi). Status "In production", scope default (profile + email).
+- Fonnte: dilewati, nomor belum dibeli (langkah 8 menyusul).
+
 ## Fase C — Uji coba di VPS (Next tetap melayani pengguna)
 
 Butuh persetujuan pemilik di sesi itu.
@@ -153,7 +171,7 @@ Butuh persetujuan pemilik di sesi itu.
    ```
    (`%` karena koneksi dari host masuk lewat jaringan Docker. Port hanya terbuka di 127.0.0.1.)
 4. Siapkan host: user `janjiyan`, folder `/srv/janjiyan/{releases,shared,backups}`, `mysql-client` (untuk backup), sesuai `docs/deploy.md`.
-5. Build arsip terbaru di Mac (`deploy/build.sh`), kirim, ekstrak, symlink, isi `shared/.env` (pemilik isi rahasia; `DATABASE_URL` ke `127.0.0.1/janjiyan_rust`, `ROOT_DOMAIN=bebasuhan.com`, `APP_URL=https://app.bebasuhan.com`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` baru).
+5. Build arsip terbaru di Mac (`deploy/build.sh`), kirim, ekstrak, symlink, isi `shared/.env` (pemilik isi rahasia; `DATABASE_URL` ke `127.0.0.1/janjiyan_rust`, `ROOT_DOMAIN=bebasuhan.com`, `APP_NAME=Bebasuhan`, `APP_URL=https://app.bebasuhan.com`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` baru).
 6. `./janjiyan migrate --force` (ke `janjiyan_rust` saja), lalu `mysql ... < deploy/migrate-from-next.sql`, cek query A2.8.
 7. Salin upload: `cp -a ~/janjiyan/data/uploads/. /srv/janjiyan/shared/storage/app/uploads/` lalu `chown -R janjiyan:janjiyan`.
 8. Nyalakan `janjiyan-web` dan `janjiyan-queue` saja (scheduler **belum**, supaya tidak ada notifikasi/expiry ganda dengan cron Next).
@@ -169,7 +187,9 @@ Butuh persetujuan pemilik di sesi itu.
 
 ## Fase D — Pindah (jendela ±30 menit, jam sepi)
 
-Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya.
+Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya (nama baru Bebasuhan + domain baru).
+
+**Syarat:** rebrand Bebasuhan sudah di `main` dan ada di build yang di-deploy (cek `curl -s https://app.bebasuhan.com/login | grep -c Janjiyan` = 0 setelah pindah).
 
 1. Backup seperti Fase 0 (titik rollback).
 2. Hentikan Next yang menulis data: `docker compose --env-file ../.env stop app cron` (mysql & caddy tetap jalan).
@@ -197,6 +217,7 @@ Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya.
 - Container `app`, `cron`, `caddy` Next tetap **stopped** (jangan dihapus) selama masa pantau. Setelah aman: hapus container + image Next untuk membebaskan RAM/disk, **tanpa** menghapus volume `mysql-data`.
 - Database `janjiyan` disimpan sebagai arsip read-only. Hapus hanya atas keputusan pemilik, setelah dump arsip disimpan di luar VPS.
 - **`janjiyan.web.id` wajib tetap diperpanjang**: QR standee cetak dan link WA lama memakai domain itu.
+- Opsional: ganti nama client Google OAuth "Janjiyan prod" (internal, tidak terlihat pengguna; layar izin sudah "Bebasuhan"). Hapus redirect/origin `janjiyan.web.id` lama setelah masa pantau.
 - Opsional nanti: pindah MySQL ke native (jalur `docs/deploy.md`), Cloudflare Proxied + SSL Full (strict).
 
 ## Risiko

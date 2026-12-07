@@ -36,7 +36,7 @@ pub async fn store(
     match billing::upload_invoice_proof(&scope, id, &key, &admin_url).await? {
         Some(Ok(())) => Ok(Redirect::to("/langganan").with(
             "status",
-            "Bukti bayar terkirim. Janjiyan sedang mencocokkan pembayaran kamu. Kabar Pro aktif dikirim ke WA pemilik toko.",
+            "Bukti bayar terkirim. Bebasuhan sedang mencocokkan pembayaran kamu. Kabar Pro aktif dikirim ke WA pemilik toko.",
         )),
         outcome => {
             let _ = uploads::delete_image(Some(&key)).await;

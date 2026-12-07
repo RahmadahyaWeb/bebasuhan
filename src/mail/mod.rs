@@ -2,7 +2,7 @@ use laravel::mail::Mailable;
 
 #[derive(Mailable)]
 #[mail(
-    subject = "[Janjiyan] Perangkat WA Fonnte ({slot}) terputus",
+    subject = "[Bebasuhan] Perangkat WA Fonnte ({slot}) terputus",
     view = "mail.wa-disconnect-alert"
 )]
 pub struct WaDisconnectAlertMail {
@@ -12,7 +12,7 @@ pub struct WaDisconnectAlertMail {
 }
 
 #[derive(Mailable)]
-#[mail(subject = "Undangan staf {shop_name} di Janjiyan", view = "mail.staff-invitation")]
+#[mail(subject = "Undangan staf {shop_name} di Bebasuhan", view = "mail.staff-invitation")]
 pub struct StaffInvitationMail {
     pub shop_name: String,
     pub inviter_name: String,
@@ -22,7 +22,7 @@ pub struct StaffInvitationMail {
 
 #[derive(Mailable)]
 #[mail(
-    subject = "[Janjiyan] Bukti bayar {number} dari {shop_name}",
+    subject = "[Bebasuhan] Bukti bayar {number} dari {shop_name}",
     view = "mail.invoice-proof-alert"
 )]
 pub struct InvoiceProofAlertMail {
@@ -37,7 +37,7 @@ pub struct InvoiceProofAlertMail {
 
 #[derive(Mailable)]
 #[mail(
-    subject = "[Janjiyan] Permintaan standee dari {shop_name}",
+    subject = "[Bebasuhan] Permintaan standee dari {shop_name}",
     view = "mail.standee-request-alert"
 )]
 pub struct StandeeRequestAlertMail {

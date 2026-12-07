@@ -14,7 +14,7 @@ pub struct QueueForm {
 }
 
 /// One queue entry, owner or staff (PRD E3). "kirim" records the tap and opens wa.me in the form's new tab;
-/// the message is sent by a person from the shop's own WA, never by Janjiyan.
+/// the message is sent by a person from the shop's own WA, never by Bebasuhan.
 pub async fn update(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<u64>,

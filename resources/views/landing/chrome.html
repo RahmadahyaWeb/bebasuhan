@@ -16,7 +16,7 @@
     ] %}
     <header class="fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <nav aria-label="Utama" class="flex w-full max-w-3xl items-center gap-1 rounded-full border border-border bg-background/80 py-1 pr-1 pl-4 backdrop-blur-md">
-            <a href="/" {% if current == "home" %}aria-current="page"{% endif %} class="mr-auto inline-flex min-h-11 items-center rounded-full heading-6 tracking-tight {{ focus_ring }}">Janjiyan</a>
+            <a href="/" {% if current == "home" %}aria-current="page"{% endif %} class="mr-auto inline-flex min-h-11 items-center rounded-full heading-6 tracking-tight {{ focus_ring }}">Bebasuhan</a>
             {% for l in links %}
                 <a href="{{ l.href }}" {% if l.current %}aria-current="page"{% endif %} class="hidden sm:inline-flex {{ nav_link_shape }} aria-[current=page]:bg-muted">{{ l.label }}</a>
             {% endfor %}
@@ -45,7 +45,7 @@
         class="landing-menu font-landing fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-y-auto overscroll-contain bg-background/95 px-4 pt-[calc(env(safe-area-inset-top)+12px)] text-foreground backdrop-blur-xl open:flex backdrop:bg-transparent sm:hidden"
     >
         <div class="flex min-w-0 shrink-0 items-center gap-2 border border-transparent py-1 pr-1 pl-3">
-            <p id="menu-title" class="mr-auto min-w-0 heading-6 tracking-tight wrap-break-word">Janjiyan</p>
+            <p id="menu-title" class="mr-auto min-w-0 heading-6 tracking-tight wrap-break-word">Bebasuhan</p>
             <button
                 type="button"
                 data-menu-close
@@ -76,7 +76,7 @@
     <footer class="border-t border-border">
         <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+24px)] text-muted-foreground lg:px-8">
             <p class="w-full body-6 sm:mr-auto sm:w-auto">
-                <span class="body-5 text-foreground">Janjiyan</span> · satu link untuk toko cuci sepatu
+                <span class="body-5 text-foreground">Bebasuhan</span> · satu link untuk toko cuci sepatu
             </p>
             <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <a href="/harga" class="{{ nav_link }}">Harga</a>

@@ -91,7 +91,7 @@ impl WaMessagePolicy {
             return Ok(Access::deny_as_not_found());
         };
         if shop.is_suspended() {
-            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Janjiyan."));
+            return Ok(Access::deny("Toko ini sedang ditangguhkan oleh Bebasuhan."));
         }
         if !member.is_owner() {
             return Ok(Access::deny("Hanya owner yang bisa melihat log pesan WA toko."));
@@ -109,7 +109,7 @@ impl WaMessageFactory {
         create!(WaMessage {
             shop: Shop::factory(),
             to_phone: format!("6281{suffix}"),
-            body: "Notifikasi order Janjiyan",
+            body: "Notifikasi order Bebasuhan",
             kind: WaMessageKind::OrderNotice,
             status: WaMessageStatus::Queued,
             created_at: laravel::now(),

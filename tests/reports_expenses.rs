@@ -297,7 +297,7 @@ async fn report_math_matches_fixtures_per_branch(app: Application) -> laravel::R
                 "content-type",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
-            .assert_header_contains("content-disposition", &format!("janjiyan-{kind}-"));
+            .assert_header_contains("content-disposition", &format!("bebasuhan-{kind}-"));
         assert!(res.text().starts_with("PK\u{3}\u{4}"), "{kind} is a zip");
     }
     app.get("/laporan/ekspor?type=gaji")

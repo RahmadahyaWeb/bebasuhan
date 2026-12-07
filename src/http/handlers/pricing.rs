@@ -6,7 +6,7 @@ use crate::actions::billing::{PRO_MONTHLY, PRO_YEARLY};
 use crate::support::format::rupiah;
 
 pub async fn show() -> View {
-    head::merge(Head::new().exact_title("Harga · Janjiyan").description(format!(
+    head::merge(Head::new().exact_title("Harga · Bebasuhan").description(format!(
         "Gratis untuk 1 cabang dan 30 order per bulan. Pro {} per cabang per bulan atau {} per cabang per tahun.",
         rupiah(i64::from(PRO_MONTHLY)),
         rupiah(i64::from(PRO_YEARLY)),

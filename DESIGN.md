@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Janjiyan
+name: Bebasuhan
 description: SaaS toko cuci sepatu. Terang, hitam-putih, dengan satu warna aksen per toko di halaman publik.
 colors:
   background: "#ffffff"
@@ -126,11 +126,11 @@ components:
     height: 24px
 ---
 
-# DESIGN — Janjiyan
+# DESIGN — Bebasuhan
 
 ## Overview
 
-Janjiyan dipakai pemilik dan staf toko cuci sepatu untuk mengelola order, dan dipakai pelanggan untuk melihat toko, memesan, dan melacak sepatu dari HP. Arahnya terang, hitam-putih, dan bersih, dengan rasa aplikasi toko sneaker: latar putih, teks hitam, tombol pil, kartu datar bergaris tipis. Hanya ada mode terang.
+Bebasuhan dipakai pemilik dan staf toko cuci sepatu untuk mengelola order, dan dipakai pelanggan untuk melihat toko, memesan, dan melacak sepatu dari HP. Arahnya terang, hitam-putih, dan bersih, dengan rasa aplikasi toko sneaker: latar putih, teks hitam, tombol pil, kartu datar bergaris tipis. Hanya ada mode terang.
 
 Nada bahasa memakai "kamu", santai tapi sopan, dengan huruf kalimat biasa. Label tidak memakai huruf kapital semua.
 

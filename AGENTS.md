@@ -1,4 +1,4 @@
-# Janjiyan — Laravel for Rust Application
+# Bebasuhan — Laravel for Rust Application
 
 This is a full-stack Laravel for Rust application using **MiniJinja** server-rendered views, **Tailwind CSS v4** (via Vite Plus), and **MySQL** (with database-backed sessions, cache, and queues).
 

@@ -149,7 +149,7 @@ pub async fn create_request(
                 to_phone: admin_phone,
                 kind: WaMessageKind::SystemAlert,
                 body: format!(
-                    "[Janjiyan] Permintaan standee dari {} ({}): {quantity} buah{free}. Cek panel admin.",
+                    "[Bebasuhan] Permintaan standee dari {} ({}): {quantity} buah{free}. Cek panel admin.",
                     shop.name, branch.name
                 ),
             })
