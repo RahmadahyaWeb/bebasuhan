@@ -19,6 +19,8 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, config| {
             let root_domain = config.section::<JanjiyanConfig>().root_domain.clone();
             middleware.trust_hosts([root_domain.clone(), format!("*.{root_domain}")]);
+            // Caddy terminates TLS on the same VPS; without this every cross-subdomain link would be http://.
+            middleware.trust_proxies(["127.0.0.1/32", "::1/128"]);
             middleware.web(|web| {
                 web.append(resolve_site);
             });

@@ -1,0 +1,24 @@
+[Unit]
+Description=Janjiyan queue worker (wa + default)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=janjiyan
+Group=janjiyan
+WorkingDirectory=/srv/janjiyan/current
+# All WA jobs live on the "wa" queue; without --queue the worker only drains "default".
+ExecStart=/srv/janjiyan/current/janjiyan queue:work --queue=wa,default --concurrency=4
+Restart=always
+RestartSec=3
+# Over 2x the longest job timeout (auto campaigns: 5 min) so a running job can finish on stop.
+TimeoutStopSec=660
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/janjiyan/shared
+
+[Install]
+WantedBy=multi-user.target

@@ -335,13 +335,13 @@ Tidak berlaku. Janjiyan tidak memakai model AI. Bot WA berbasis kata kunci (C3) 
 |---|---|
 | Frontend + backend | **Next.js** (App Router, TypeScript) |
 | UI | **shadcn/ui** + Tailwind CSS |
-| Database | **MySQL 26.10** (sama di Mac dan VPS) di VPS milik sendiri |
+| Database | **MySQL 26.10** (sama di Mac dan VPS), terpasang langsung di VPS, hanya listen `127.0.0.1` |
 | ORM & migrasi | **Drizzle ORM** + drizzle-kit |
 | Auth | **Better Auth** (email + password, Google OAuth), sesi di MySQL |
 | Penyimpanan file | Disk VPS, folder privat di luar `public/` (foto sepatu, bukti bayar, logo, galeri) |
 | QRIS dinamis | Logika dari `verssache/qris-dinamis` (MIT, TypeScript): parse TLV, tag 01 → `12`, sisip tag 54, hitung ulang CRC16 |
-| Job terjadwal | System cron di VPS memanggil `/api/cron/*` (dilindungi secret) tiap 1 menit |
-| Hosting | VPS yang sama, Docker Compose (Next.js + MySQL + Caddy) |
+| Job terjadwal | Scheduler bawaan aplikasi (`schedule:run`) dipicu systemd timer tiap 1 menit; job berat jalan di queue worker (`queue:work --queue=wa,default`) |
+| Hosting | VPS Linux x86_64, tanpa Docker: satu binary release + 3 unit systemd (web, queue worker, scheduler) + Caddy + MySQL native. Runbook: `docs/deploy.md` |
 | Reverse proxy + SSL | Caddy dengan wildcard SSL `*.bebasuhan.com` lewat DNS-01 (DNS di Cloudflare) |
 | WhatsApp | **Fonnte**, satu nomor platform Janjiyan + satu nomor cadangan. Kirim lewat API, terima lewat webhook pesan masuk (untuk bot dan opt-in). |
 | Tagihan langganan | QRIS dinamis + rekening milik Janjiyan, upload bukti, konfirmasi manual super-admin |
@@ -355,17 +355,20 @@ Tidak berlaku. Janjiyan tidak memakai model AI. Bot WA berbasis kata kunci (C3) 
 ```
                 ┌────────── Cloudflare DNS: *.bebasuhan.com → IP VPS ──────────┐
 Browser ───────►│ Caddy (wildcard SSL)                                            │
-                │   ├─ bebasuhan.com / www   → Next.js (landing + harga)        │
-                │   ├─ app.bebasuhan.com     → Next.js (dashboard owner/staf)   │
-                │   ├─ admin.bebasuhan.com   → Next.js (super-admin)            │
-                │   └─ {slug}.bebasuhan.com  → Next.js (halaman toko, /t/<token> lacak, /r/<token> ulasan) │
-                │   MySQL → hanya jaringan internal Docker                        │
+                │   ├─ www.bebasuhan.com     → 301 ke bebasuhan.com             │
+                │   ├─ bebasuhan.com         → binary (landing + harga)         │
+                │   ├─ app.bebasuhan.com     → binary (dashboard owner/staf)    │
+                │   ├─ admin.bebasuhan.com   → binary (super-admin)             │
+                │   └─ {slug}.bebasuhan.com  → binary (halaman toko, /t/<token> lacak, /r/<token> ulasan) │
+                │   binary = systemd janjiyan-web di 127.0.0.1:8000               │
+                │   MySQL → native, hanya 127.0.0.1                               │
                 └─────────────────────────────────────────────────────────────────┘
 Fonnte  ──webhook pesan masuk──►  /api/webhooks/fonnte  (opt-in, bot, STOP)
-Cron    ──tiap 1 menit──►         /api/cron/wa-queue, /api/cron/reminders, /api/cron/campaigns, /api/cron/plan-expiry (+ tagihan kedaluwarsa)
+systemd timer ──tiap 1 menit──►  schedule:run → antrean WA, pengingat, cek perangkat WA, kampanye, Pro & tagihan kedaluwarsa
+                                   (job dikerjakan janjiyan-queue: queue:work --queue=wa,default)
 ```
 
-- Next.js middleware membaca header Host untuk menentukan mode (landing/app/admin/toko).
+- Middleware aplikasi membaca header Host untuk menentukan mode (landing/app/admin/toko).
 - Halaman toko dan link lacak tidak butuh login. Cookie auth hanya berlaku di `app.` dan `admin.`.
 
 ### 4.3 Aturan Kunci
@@ -401,7 +404,7 @@ Cron    ──tiap 1 menit──►         /api/cron/wa-queue, /api/cron/remind
 - **Upload:** hanya tipe gambar, divalidasi di server, ≤ 5 MB, nama file acak. Bukti bayar hanya bisa dibuka owner/staf toko itu. Foto order bisa dibuka lewat token lacak.
 - **Audit log:** konfirmasi bayar, ubah harga order, batal oleh toko, hapus pelanggan, dan semua aksi super-admin.
 - **Backup:** `mysqldump` harian + salinan folder upload ke penyimpanan di luar VPS, simpan 14 hari. Uji restore sebulan sekali.
-- **Secret** (token Fonnte, password MySQL, secret Better Auth, secret cron) hanya ada di environment server.
+- **Secret** (token Fonnte, password MySQL, `APP_KEY`, token Cloudflare) hanya ada di environment server (`.env` mode 600 / drop-in systemd).
 
 ### 4.6 Target Non-Fungsional
 
@@ -441,7 +444,7 @@ Cron    ──tiap 1 menit──►         /api/cron/wa-queue, /api/cron/remind
 | 4 | WhatsApp | Fonnte kirim + webhook, opt-in, notif otomatis, bot C3, kabar owner, tombol `wa.me` manual, nomor cadangan + alert. Pemanasan nomor 2–4 minggu dengan volume kecil. |
 | 5 | Operasional Pro | Akun staf, label QR + scan, foto after + share, garansi, cuci lagi, pengingat ambil + biaya simpan, multi cabang. |
 | 6 | CRM & laporan | Pelanggan, segmen, tag, antrean kampanye, voucher, stempel loyalti, ulasan + QR Google Maps + bingkai, laporan + pengeluaran + laba + ekspor. |
-| 7 | Monetisasi, deploy & launch | Paket + batas, badge, tagihan Pro (QRIS Janjiyan + bukti + aktivasi manual), panel super-admin, permintaan standee, landing page + harga, Kebijakan Privasi. Lalu deploy: VPS + Docker Compose + Caddy wildcard SSL + backup. **Pilot di toko milik sendiri + 2–3 toko kenalan**, lalu **launch publik.** |
+| 7 | Monetisasi, deploy & launch | Paket + batas, badge, tagihan Pro (QRIS Janjiyan + bukti + aktivasi manual), panel super-admin, permintaan standee, landing page + harga, Kebijakan Privasi. Lalu deploy: VPS + binary release + systemd + MySQL native + Caddy wildcard SSL + backup. **Pilot di toko milik sendiri + 2–3 toko kenalan**, lalu **launch publik.** |
 
 **v1.1, pemicu: 50 toko Pro.** Pindah nomor Janjiyan ke **WA Cloud API resmi**:
 - Verifikasi bisnis di Meta Business Suite (NIB/akta + NPWP, alamat dan website yang sama dengan dokumen), daftarkan nomor, ajukan nama tampilan dan template.

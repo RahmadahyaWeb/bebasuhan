@@ -1,0 +1,15 @@
+[Unit]
+Description=Janjiyan scheduler (schedule:run, one tick)
+After=network-online.target mysql.service
+
+[Service]
+Type=oneshot
+User=janjiyan
+Group=janjiyan
+WorkingDirectory=/srv/janjiyan/current
+ExecStart=/srv/janjiyan/current/janjiyan schedule:run
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/janjiyan/shared

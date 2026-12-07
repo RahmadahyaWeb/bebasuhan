@@ -1,0 +1,35 @@
+# /etc/caddy/Caddyfile
+# Needs Caddy built with the Cloudflare DNS plugin (wildcard certs need DNS-01):
+#   xcaddy build --with github.com/caddy-dns/cloudflare
+# CLOUDFLARE_API_TOKEN (Zone:DNS:Edit on bebasuhan.com) comes from a systemd drop-in, see docs/deploy.md.
+
+{
+	email admin@bebasuhan.com
+}
+
+(cloudflare_tls) {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+}
+
+(app) {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+}
+
+www.bebasuhan.com {
+	import cloudflare_tls
+	redir https://bebasuhan.com{uri} permanent
+}
+
+bebasuhan.com, admin.bebasuhan.com {
+	import cloudflare_tls
+	import app
+}
+
+# app.bebasuhan.com and every shop subdomain ({slug}.bebasuhan.com).
+*.bebasuhan.com {
+	import cloudflare_tls
+	import app
+}

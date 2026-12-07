@@ -195,3 +195,25 @@ async fn all_four_host_modes_render_and_unknown_or_reserved_slugs_return_404(app
 
     Ok(())
 }
+
+#[laravel::test]
+async fn links_follow_https_only_from_the_local_reverse_proxy(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::soklenn).await;
+
+    app.get("/")
+        .header("host", "soklenn.localhost:8000")
+        .header("x-forwarded-proto", "https")
+        .with_ip([127, 0, 0, 1])
+        .await
+        .assert_ok()
+        .assert_see("href=\"https://www.localhost:8000/privasi\"");
+
+    app.get("/")
+        .header("host", "soklenn.localhost:8000")
+        .header("x-forwarded-proto", "https")
+        .with_ip([203, 0, 113, 7])
+        .await
+        .assert_ok()
+        .assert_see("href=\"http://www.localhost:8000/privasi\"");
+    Ok(())
+}

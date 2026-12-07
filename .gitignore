@@ -19,3 +19,6 @@
 
 # Local uploads
 /storage/app/uploads
+
+# Release archives (deploy/build.sh)
+/dist

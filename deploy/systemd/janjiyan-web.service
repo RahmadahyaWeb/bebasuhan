@@ -1,0 +1,26 @@
+[Unit]
+Description=Janjiyan web server
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=janjiyan
+Group=janjiyan
+WorkingDirectory=/srv/janjiyan/current
+ExecStart=/srv/janjiyan/current/janjiyan
+Environment=SERVER_HOST=127.0.0.1
+Environment=SERVER_PORT=8000
+Environment=SERVER_SHUTDOWN_TIMEOUT=20
+Restart=always
+RestartSec=3
+# Longer than SERVER_SHUTDOWN_TIMEOUT so in-flight requests finish before SIGKILL.
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/janjiyan/shared
+
+[Install]
+WantedBy=multi-user.target

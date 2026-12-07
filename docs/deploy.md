@@ -1,0 +1,280 @@
+# Deploy Janjiyan ke VPS (tanpa Docker)
+
+Satu VPS Linux x86_64 (Ubuntu 24.04 LTS, RAM ≥ 2 GB). Isi VPS:
+
+- binary `janjiyan` (dijalankan systemd: web, queue worker, scheduler);
+- MySQL native, hanya `127.0.0.1`;
+- Caddy (build dengan plugin `caddy-dns/cloudflare`) untuk HTTPS + wildcard `*.bebasuhan.com`.
+
+```
+Cloudflare DNS (bebasuhan.com, *.bebasuhan.com → IP VPS, DNS only / awan abu-abu)
+        │
+Caddy :443 ── reverse_proxy ──► janjiyan-web 127.0.0.1:8000
+                                janjiyan-queue (queue:work --queue=wa,default)
+                                janjiyan-scheduler.timer (schedule:run tiap menit)
+                                MySQL 127.0.0.1:3306
+```
+
+## Struktur folder di VPS
+
+```
+/srv/janjiyan/
+├── releases/janjiyan-<versi>/   # isi arsip build (binary, public/, resources/views/, deploy/)
+├── current -> releases/janjiyan-<versi>
+├── shared/
+│   ├── .env                     # rahasia produksi (mode 600)
+│   └── storage/                 # app/uploads (foto, bukti bayar, logo) + logs
+└── backups/                     # hasil backup.sh, 14 hari
+```
+
+Tiap rilis punya symlink `current/.env → shared/.env` dan `current/storage → shared/storage`. Binary jalan dari `current/`, jadi upload tetap aman saat ganti versi.
+
+## 1. Build arsip (di Mac)
+
+Sekali saja:
+
+```bash
+brew install zig
+```
+
+```bash
+cargo install cargo-zigbuild
+```
+
+```bash
+rustup target add x86_64-unknown-linux-gnu
+```
+
+Tiap rilis:
+
+```bash
+deploy/build.sh
+```
+
+Hasil: `dist/janjiyan-<commit>.tar.gz` + `.sha256`. Script cross-compile ke glibc 2.35, jadi jalan di Ubuntu 22.04+/Debian 12.
+Kalau cross-compile gagal di Mac, jalankan `deploy/build.sh` langsung di VPS (butuh `build-essential`, `rustup`, Node 22): di Linux x86_64 script build native.
+
+Kirim ke VPS:
+
+```bash
+scp dist/janjiyan-<commit>.tar.gz* janjiyan-vps:/tmp/
+```
+
+## 2. Siapkan VPS kosong (sekali)
+
+Sebagai root:
+
+```bash
+apt update && apt upgrade -y
+apt install -y rsync ca-certificates curl ufw
+ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable
+timedatectl set-timezone UTC
+useradd --system --create-home --home-dir /srv/janjiyan --shell /usr/sbin/nologin janjiyan
+install -d -o janjiyan -g janjiyan -m 750 /srv/janjiyan/releases /srv/janjiyan/shared /srv/janjiyan/backups
+install -d -o janjiyan -g janjiyan -m 750 /srv/janjiyan/shared/storage/app/uploads /srv/janjiyan/shared/storage/logs
+```
+
+Server jalan di UTC. Aplikasi menyimpan waktu dalam UTC dan menampilkan per zona waktu toko.
+
+### MySQL
+
+Pakai seri yang sama dengan lokal (MySQL 26.10, lihat PRD). `mysql-server` bawaan Ubuntu masih 8.x, jadi pasang dari repo APT resmi MySQL (https://dev.mysql.com/downloads/repo/apt/): unduh `mysql-apt-config_*.deb`, `dpkg -i`, pilih seri 26.x, lalu:
+
+```bash
+apt update && apt install -y mysql-server
+```
+
+```bash
+cp deploy/mysql/janjiyan.cnf /etc/mysql/mysql.conf.d/zz-janjiyan.cnf
+systemctl restart mysql
+mysql_secure_installation
+```
+
+Buat database dan user (ganti `<PASSWORD>` dengan password acak panjang):
+
+```sql
+CREATE DATABASE janjiyan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'janjiyan'@'localhost' IDENTIFIED BY '<PASSWORD>';
+GRANT ALL PRIVILEGES ON janjiyan.* TO 'janjiyan'@'localhost';
+```
+
+Cek MySQL hanya di localhost: `ss -ltnp | grep 3306` harus menunjukkan `127.0.0.1:3306`.
+
+## 3. Pasang rilis pertama
+
+```bash
+cd /srv/janjiyan/releases
+tar -xzf /tmp/janjiyan-<commit>.tar.gz
+sha256sum -c /tmp/janjiyan-<commit>.tar.gz.sha256   # jalankan di /tmp
+R=/srv/janjiyan/releases/janjiyan-<commit>
+ln -sfn /srv/janjiyan/shared/.env "$R/.env"
+ln -sfn /srv/janjiyan/shared/storage "$R/storage"
+ln -sfn "$R" /srv/janjiyan/current
+chown -R janjiyan:janjiyan /srv/janjiyan
+```
+
+### .env produksi
+
+```bash
+cp /srv/janjiyan/current/.env.example /srv/janjiyan/shared/.env
+chown janjiyan:janjiyan /srv/janjiyan/shared/.env && chmod 600 /srv/janjiyan/shared/.env
+sudo -u janjiyan /srv/janjiyan/current/janjiyan key:generate --show
+```
+
+Isi `shared/.env` (jangan commit, jangan kirim lewat chat):
+
+| Variabel | Nilai produksi |
+|---|---|
+| `APP_ENV` / `APP_DEBUG` | `production` / `false` |
+| `APP_KEY` | hasil `key:generate --show` |
+| `APP_URL` | `https://app.bebasuhan.com` |
+| `ROOT_DOMAIN` | `bebasuhan.com` |
+| `DATABASE_URL` | `mysql://janjiyan:<PASSWORD>@127.0.0.1/janjiyan` |
+| `MAIL_MAILER` + `RESEND_API_KEY` | `resend` + key Resend |
+| `GOOGLE_*` | client OAuth, redirect `https://app.bebasuhan.com/auth/google/callback` |
+| `FONNTE_*`, `JANJIYAN_*`, `SUPER_ADMIN_*` | token Fonnte, secret webhook, nomor WA, QRIS + rekening Janjiyan, email/WA super-admin |
+| `SENTRY_DSN` | opsional |
+
+### Migrasi
+
+```bash
+cd /srv/janjiyan/current && sudo -u janjiyan ./janjiyan migrate --force
+```
+
+Super-admin: daftar akun biasa di `app.bebasuhan.com`, verifikasi email, lalu:
+
+```sql
+UPDATE users SET is_admin = 1 WHERE email = '<email super-admin>';
+```
+
+## 4. systemd
+
+```bash
+cp /srv/janjiyan/current/deploy/systemd/janjiyan-* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now janjiyan-web janjiyan-queue janjiyan-scheduler.timer
+systemctl status janjiyan-web janjiyan-queue janjiyan-scheduler.timer
+curl -fsS http://127.0.0.1:8000/up
+```
+
+- `janjiyan-web`: server HTTP di `127.0.0.1:8000`, restart otomatis.
+- `janjiyan-queue`: `queue:work --queue=wa,default --concurrency=4`. Semua job WA ada di antrean `wa`; tanpa `--queue` worker hanya ambil `default`.
+- `janjiyan-scheduler.timer`: `schedule:run` tiap menit (antrean WA, pengingat ambil, cek perangkat WA, kampanye, tagihan kedaluwarsa, Pro kedaluwarsa).
+- Semua jalan sebagai user `janjiyan` (bukan root), hanya bisa menulis ke `/srv/janjiyan/shared`.
+
+Log: `journalctl -u janjiyan-web -f` (juga `janjiyan-queue`, `janjiyan-scheduler`).
+
+## 5. Caddy + Cloudflare
+
+DNS di Cloudflare (proxy **mati**, awan abu-abu, supaya Caddy yang pegang SSL):
+
+| Tipe | Nama | Isi |
+|---|---|---|
+| A | `bebasuhan.com` | IP VPS |
+| A | `*` | IP VPS |
+| A | `www` | IP VPS |
+
+Buat API token Cloudflare: *Zone → DNS → Edit*, hanya zona `bebasuhan.com`.
+
+Caddy harus punya plugin DNS Cloudflare (Caddy dari apt tidak punya):
+
+```bash
+# 1) pasang paket caddy dari repo resmi (https://caddyserver.com/docs/install#debian-ubuntu-raspbian) untuk unit systemd + user caddy
+# 2) ganti binarinya dengan build ber-plugin:
+apt install -y golang-go
+go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+~/go/bin/xcaddy build --with github.com/caddy-dns/cloudflare
+dpkg-divert --divert /usr/bin/caddy.default --rename /usr/bin/caddy
+install -m 755 caddy /usr/bin/caddy
+caddy list-modules | grep dns.providers.cloudflare
+```
+
+Token lewat drop-in systemd (bukan di Caddyfile):
+
+```bash
+systemctl edit caddy
+```
+
+```ini
+[Service]
+Environment=CLOUDFLARE_API_TOKEN=<token>
+```
+
+```bash
+cp /srv/janjiyan/current/deploy/Caddyfile /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile
+systemctl restart caddy
+```
+
+Isi Caddyfile: `www` → 301 ke `bebasuhan.com`; `bebasuhan.com`, `admin.`, dan `*.bebasuhan.com` (termasuk `app.` dan subdomain toko) → `127.0.0.1:8000`. Aplikasi mempercayai header `X-Forwarded-*` hanya dari `127.0.0.1`/`::1`, jadi link antar subdomain tetap `https://`.
+
+Webhook Fonnte: `https://app.bebasuhan.com/api/webhooks/fonnte?secret=<FONNTE_WEBHOOK_SECRET>`. Secret juga boleh lewat header, lihat `verify_webhook_secret`.
+
+Cek dari luar: `https://bebasuhan.com`, `https://app.bebasuhan.com/up`, `https://admin.bebasuhan.com`, `https://soklenn.bebasuhan.com` (setelah toko dibuat).
+
+## 6. Backup
+
+```bash
+install -d -m 750 -o root -g janjiyan /etc/janjiyan
+cat > /etc/janjiyan/backup.cnf <<'CNF'
+[client]
+user=janjiyan
+password=<PASSWORD>
+CNF
+chown janjiyan:janjiyan /etc/janjiyan/backup.cnf && chmod 600 /etc/janjiyan/backup.cnf
+echo '30 19 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1' > /etc/cron.d/janjiyan-backup
+sudo -u janjiyan /srv/janjiyan/current/deploy/backup.sh
+```
+
+- Jam 19:30 UTC = 02:30 WIB. Hasil: `db-<waktu>.sql.gz` + `uploads-<waktu>.tar.gz` di `/srv/janjiyan/backups`, dihapus setelah 14 hari.
+- Salinan di luar VPS (wajib menurut PRD): set `OFFSITE=user@host:/backups/janjiyan` di baris cron (butuh SSH key user `janjiyan` ke host itu), atau tarik dari mesin lain dengan `rsync`.
+
+### Uji restore (sebulan sekali)
+
+```bash
+B=/srv/janjiyan/backups; D=$(ls -t $B/db-*.sql.gz | head -1); U=$(ls -t $B/uploads-*.tar.gz | head -1)
+mysql -e "CREATE DATABASE janjiyan_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+gunzip -c "$D" | mysql janjiyan_restore_test
+mysql -e "SELECT COUNT(*) FROM janjiyan_restore_test.shops; SELECT COUNT(*) FROM janjiyan_restore_test.orders"
+mkdir -p /tmp/restore-test && tar -C /tmp/restore-test -xzf "$U" && find /tmp/restore-test -type f | wc -l
+mysql -e "DROP DATABASE janjiyan_restore_test" && rm -rf /tmp/restore-test
+```
+
+Jumlah toko/order harus sama dengan produksi (selisih order sejak jam backup wajar).
+
+## 7. Update versi
+
+```bash
+# di Mac
+deploy/build.sh && scp dist/janjiyan-<commit>.tar.gz* janjiyan-vps:/tmp/
+# di VPS (root)
+cd /srv/janjiyan/releases && tar -xzf /tmp/janjiyan-<commit>.tar.gz
+R=/srv/janjiyan/releases/janjiyan-<commit>
+ln -sfn /srv/janjiyan/shared/.env "$R/.env" && ln -sfn /srv/janjiyan/shared/storage "$R/storage"
+chown -R janjiyan:janjiyan "$R"
+sudo -u janjiyan /srv/janjiyan/current/deploy/backup.sh
+cd "$R" && sudo -u janjiyan ./janjiyan migrate --force
+ln -sfn "$R" /srv/janjiyan/current
+cp "$R"/deploy/systemd/janjiyan-* /etc/systemd/system/ && systemctl daemon-reload
+systemctl restart janjiyan-web janjiyan-queue
+curl -fsS http://127.0.0.1:8000/up
+```
+
+Rollback: arahkan `current` ke rilis lama, `systemctl restart janjiyan-web janjiyan-queue`. Migrasi hanya maju (forward-only), jadi rilis lama harus tahan dengan skema baru; kalau tidak, restore DB dari backup sebelum update.
+Simpan 3 rilis terakhir di `releases/`, hapus sisanya.
+
+## 8. Restore ke VPS baru (< 2 jam)
+
+| Langkah | Perkiraan |
+|---|---|
+| Buat VPS, langkah 2 (paket, user, folder, MySQL, database + user) | 20 menit |
+| Salin arsip rilis terakhir + backup terbaru (`db-*.sql.gz`, `uploads-*.tar.gz`) dari off-site | 10 menit |
+| Langkah 3 tanpa migrasi; salin `.env` dari catatan rahasia (password manager) | 10 menit |
+| `gunzip -c db-*.sql.gz \| mysql janjiyan`; `tar -C /srv/janjiyan/shared/storage/app -xzf uploads-*.tar.gz`; `chown -R janjiyan:janjiyan /srv/janjiyan/shared` | 15 menit |
+| `./janjiyan migrate --force` (aman, hanya migrasi yang belum jalan) | 2 menit |
+| Langkah 4 (systemd) + 5 (Caddy, token Cloudflare) | 20 menit |
+| Ganti A record `bebasuhan.com`, `*`, `www` ke IP baru (TTL rendah, 1–5 menit) | 5 menit |
+| Cek `/up`, landing, login app, halaman toko, link lacak, kirim WA uji, panel admin | 15 menit |
+| Pasang cron backup (langkah 6) | 5 menit |
+
+Total sekitar 1 jam 45 menit. Syarat: backup off-site jalan, `.env` produksi tersimpan di password manager, dan arsip rilis terakhir tersimpan di luar VPS.
