@@ -1,7 +1,7 @@
 use app::actions::{orders, payments};
 use app::models::{
-    Branch, Customer, DeliveryKind, OpeningHours, Order, OrderItem, OrderSource, PayStatus, PaymentProof, ProofStatus,
-    Shop, ShopMember, ShopRole, User, WaMessage, WaMessageKind, WaOptin, WaOptinStatus,
+    Branch, Customer, DeliveryKind, LoyaltyProgram, OpeningHours, Order, OrderItem, OrderSource, PayStatus,
+    PaymentProof, ProofStatus, Shop, ShopMember, ShopRole, User, WaMessage, WaMessageKind, WaOptin, WaOptinStatus,
 };
 use app::support::order_rules::ItemServiceSnapshot;
 use app::support::order_status::OrderStatus;
@@ -472,6 +472,94 @@ async fn free_shop_dashboard_uses_manual_wa_me_buttons_without_stop_footer(app: 
         .assert_ok()
         .assert_see("Kirim WA")
         .assert_see("https://wa.me/6281234567333?text=");
+
+    Ok(())
+}
+
+#[laravel::test(app = app_with_wa)]
+async fn notice_that_earns_a_stamp_reports_the_stamp_count(app: Application) -> laravel::Result<()> {
+    let (user, shop, branch, customer, order) =
+        setup_shop_with_order(true, OrderStatus::Dicuci, "6281234567555").await?;
+    app.post("/api/webhooks/fonnte")
+        .header("x-fonnte-secret", "bot-hook-secret")
+        .json(json!({ "id": "stamp-optin", "sender": &customer.phone, "message": format!("cek {}", order.code) }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "action": "cek_pro_optin" }));
+    create!(LoyaltyProgram {
+        shop: &shop,
+        active: true,
+        target_stamps: 10,
+        card_title: "Kartu Setia".to_owned(),
+    })
+    .await?;
+    let scope = ShopScope::resolve(&user, Some(shop.id)).await?.unwrap();
+
+    // Paid first, finished later: only the Selesai notice earns the stamp.
+    payments::confirm_cash_payment(&scope, order.id).await?;
+    assert_eq!(
+        orders::update_order_statuses(&scope, &[order.id], OrderStatus::SiapDiambil)
+            .await?
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        orders::update_order_statuses(&scope, &[order.id], OrderStatus::Selesai)
+            .await?
+            .unwrap(),
+        1
+    );
+
+    // Finished first, paid later: only the Lunas notice earns the stamp.
+    let second = create!(Order {
+        shop: &shop,
+        branch: &branch,
+        customer: &customer,
+        code: "TST-STAMP2",
+        track_token: "tok_stamp2222222222222",
+        source: OrderSource::Toko,
+        status: OrderStatus::SiapDiambil,
+        delivery: DeliveryKind::AntarSendiri,
+        subtotal: 30_000,
+        total: 30_000,
+    })
+    .await?;
+    create!(OrderItem {
+        shop: &shop,
+        order: &second,
+        pair_no: 1,
+        services: Json(vec![ItemServiceSnapshot {
+            service_id: 1,
+            name: "Fast Clean".to_owned(),
+            price: 30_000,
+            est_days: 1,
+        }]),
+        price: 30_000,
+    })
+    .await?;
+    assert_eq!(
+        orders::update_order_statuses(&scope, &[second.id], OrderStatus::Selesai)
+            .await?
+            .unwrap(),
+        1
+    );
+    payments::confirm_cash_payment(&scope, second.id).await?;
+
+    let notices: Vec<String> = WaMessage::query()
+        .filter(WaMessage::shop_id.eq(Some(shop.id)) & WaMessage::kind.eq(WaMessageKind::OrderNotice))
+        .order_by(WaMessage::id.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|m| m.body)
+        .collect();
+    let with_stamp: Vec<&String> = notices.iter().filter(|b| b.contains("Kartu stempel kamu")).collect();
+    assert_eq!(with_stamp.len(), 2, "{notices:#?}");
+    assert!(with_stamp[0].contains("sudah selesai") && with_stamp[0].contains("1/10"));
+    assert!(with_stamp[1].contains("sudah lunas") && with_stamp[1].contains("2/10"));
+    for body in with_stamp {
+        assert!(body.ends_with(STOP_FOOTER));
+    }
 
     Ok(())
 }

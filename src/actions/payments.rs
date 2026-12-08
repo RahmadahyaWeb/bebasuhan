@@ -281,8 +281,8 @@ pub async fn confirm_payment_proof(scope: &ShopScope, order_id: u64) -> laravel:
         )
         .await?;
 
-        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
         loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
+        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
 
         Ok(PaymentOutcome::Ok {
             code: order.code,
@@ -407,8 +407,8 @@ pub async fn confirm_cash_payment(scope: &ShopScope, order_id: u64) -> laravel::
         )
         .await?;
 
-        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
         loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
+        wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, CustomerNoticeEvent::Lunas).await?;
 
         Ok(PaymentOutcome::Ok {
             code: order.code,

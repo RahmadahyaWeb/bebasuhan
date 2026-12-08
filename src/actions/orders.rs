@@ -534,11 +534,12 @@ pub async fn update_order_statuses(
                 .await?;
             }
 
-            if let Some(event) = CustomerNoticeEvent::from_order_status(to_status) {
-                wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, event).await?;
-            }
+            // Award first so the Selesai notice can report the new stamp count.
             if to_status == OrderStatus::Selesai {
                 loyalty::award_stamps_for_order(scope.shop_id, order.id).await?;
+            }
+            if let Some(event) = CustomerNoticeEvent::from_order_status(to_status) {
+                wa_customer::enqueue_customer_order_notice(scope.shop_id, order.id, event).await?;
             }
 
             count += 1;

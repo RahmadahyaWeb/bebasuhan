@@ -1,10 +1,12 @@
+use crate::actions::loyalty;
 use crate::actions::wa::{self, EnqueueWaInput};
 use crate::actions::wa_optins;
 use crate::models::{
-    Customer, Order, OrderItem, Plan, PlatformSetting, PlatformWaTemplate, Shop, WaMessage, WaMessageKind,
+    Customer, Order, OrderItem, PayStatus, Plan, PlatformSetting, PlatformWaTemplate, Shop, WaMessage, WaMessageKind,
 };
+use crate::support::order_status::OrderStatus;
 use crate::support::wa_templates::{
-    CustomerNoticeEvent, CustomerNoticeInput, build_official_notice_message, summarize_order_items,
+    CustomerNoticeEvent, CustomerNoticeInput, STOP_FOOTER, build_official_notice_message, summarize_order_items,
 };
 
 pub async fn enqueue_customer_order_notice(
@@ -59,7 +61,18 @@ pub async fn enqueue_customer_order_notice(
         est_ready_date: order.est_ready_date,
         include_stop_footer: true,
     };
-    let body = build_official_notice_message(&input, custom.as_deref(), &shop.timezone);
+    let mut body = build_official_notice_message(&input, custom.as_deref(), &shop.timezone);
+
+    // Same condition that earns a stamp, so the line shows only on the notice that just added one.
+    let earned_stamp =
+        order.status == OrderStatus::Selesai && order.pay_status == PayStatus::Lunas && order.parent_order_id.is_none();
+    if earned_stamp && let Some(card) = loyalty::customer_summary(shop.id, customer.id).await? {
+        let main = body.strip_suffix(STOP_FOOTER).unwrap_or(&body).trim_end();
+        body = format!(
+            "{main}\nKartu stempel kamu: {}/{}. Lihat kartu dan hadiahnya di link di atas.\n{STOP_FOOTER}",
+            card.stamps, card.target
+        );
+    }
 
     let msg = wa::enqueue(EnqueueWaInput {
         shop_id: Some(shop.id),
