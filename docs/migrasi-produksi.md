@@ -5,9 +5,10 @@
 Nama produk sekarang **Bebasuhan**, pengganti Janjiyan. Nama Janjiyan tidak dipakai lagi di apa pun yang dilihat pengguna. `bebasuhan.com` bukan sekadar domain baru (rencana awal salah paham: hanya ganti domain).
 
 - Rebrand di kode: branch `feat/rebrand-bebasuhan`. Semua teks pengguna (judul, UI, landing, `/harga`, `/privasi`, email, notifikasi WA, nota, PDF standee, nama file ekspor Excel, seeder demo, `APP_NAME`) jadi Bebasuhan.
-- Tetap `janjiyan` (internal, tidak terlihat pengguna): repo/folder, crate + binary `janjiyan`, database `janjiyan_rust`, user Linux + `/srv/janjiyan`, service `janjiyan-*`, variabel env `JANJIYAN_*`, nama tabel/kolom, cookie/session (ganti = semua user logout), client Google "Janjiyan prod", domain lama `janjiyan.web.id` (redirect).
+- Tetap `janjiyan` (internal, tidak terlihat pengguna): repo/folder, crate + binary `janjiyan`, database `janjiyan_rust`, user Linux + `/srv/janjiyan`, service `janjiyan-*`, variabel env `JANJIYAN_*`, nama tabel/kolom, client Google "Janjiyan prod", domain lama `janjiyan.web.id` (redirect).
 - `deploy/migrate-from-next.sql` mengganti teks "Janjiyan" → "Bebasuhan" di template WA saat menyalin (`REPLACE` di `SELECT`; DB `janjiyan` tidak ditulis). Dump Fase 0: tidak ada teks "janjiyan" di kolom teks mana pun.
 - Prefix platform `JJY` → `BSH`: nomor tagihan Pro baru (`BSH-2612-XXXXXX`) dan kode order bawaan toko tanpa prefix. Nomor/kode lama yang sudah ada tetap `JJY`. Default kolom `shops.order_prefix` di migrasi lama tetap `JJY` (forward-only; kode selalu mengisi prefix sendiri).
+- Cookie session ikut `APP_NAME`: sekarang `bebasuhan_session` (semua user memang login ulang saat pindah). Jangan ganti `APP_NAME`/`SESSION_COOKIE` lagi tanpa alasan: semua user logout.
 - **Rebrand wajib sudah di `main` dan ikut build sebelum Fase C/D.** `shared/.env` produksi: `APP_NAME=Bebasuhan`.
 
 Dokumen kerja untuk sesi berikutnya. Kerjakan fase **berurutan**. Tiap fase selesai = laporan ke pemilik, tunggu "lanjut" sebelum fase berikutnya.
@@ -240,9 +241,41 @@ Butuh persetujuan pemilik di sesi itu. Umumkan ke toko pilot sebelumnya (nama ba
 
 **Selesai bila:** semua smoke test lolos, backup harian terpasang.
 
+**Hasil (8 Desember 2026, rilis `janjiyan-c4bcb23`; jam VPS UTC+8, jadi 08.xx di journal = 07.xx WIB):**
+
+Persiapan (7–8 Des, sebelum jendela):
+- `deploy/build.sh` pakai `COPYFILE_DISABLE=1` (tar macOS menyelipkan 160 file `._*`). Rilis dikirim, sha256 OK, `._*` dihapus.
+- **Caddy native:** repo apt resmi Caddy (Cloudsmith) ditambah, paket `caddy` 2.11.9 dipasang dengan `policy-rc.d` sementara (tidak langsung jalan, 80/443 tetap milik Caddy Docker). `dpkg-divert --local /usr/bin/caddy → /usr/bin/caddy.default`, binari build xcaddy di Mac (`CGO_ENABLED=0`, linux/amd64) dengan `dns.providers.cloudflare`, sha256 `d46ee78e…c8e4`.
+- **Token Caddy:** di `/etc/caddy/cf.env` (600 root), dimuat lewat `EnvironmentFile=` di drop-in. Drop-in menimpa `ExecStart` **tanpa `--environ`** (unit resmi memakai `--environ`, yang mencetak token ke journal). Tidak memakai `Environment=` di drop-in: file 644 dan `systemctl show` membocorkannya. Detail: docs/deploy.md bagian 5.
+- **Blok B, sertifikat sebelum jendela** (07.35–07.40 WIB): Caddy sementara `systemd-run --unit caddy-preissue -p User=caddy -p Environment=HOME=/var/lib/caddy -p EnvironmentFile=/etc/caddy/cf.env caddy run --adapter caddyfile --config Caddyfile.preissue` (Caddyfile + `http_port 8080`, `https_port 8443`, `auto_https disable_redirects`). Terbit 4 sertifikat Let's Encrypt DNS-01 dalam 17 detik: `bebasuhan.com`, `*.bebasuhan.com`, `janjiyan.web.id`, `*.janjiyan.web.id`. `www.`/`admin.` ditanggung wildcard (Caddy 2.11 tidak menerbitkan per nama), jadi bukan 7. Unit dihentikan, file preissue dihapus, Caddy tetap mati. Email ACME tetap `admin@bebasuhan.com` (belum ada routing `admin@`; tidak menghalangi terbit).
+- Pengumuman ke toko pilot dilewati: satu-satunya toko aktif milik pemilik sendiri, website belum dipublikasikan.
+
+Jendela pindah: **mulai 07.54 WIB, live 07.55, cron + RAM 07.56, login owner + admin selesai ±08.15 WIB.** Skrip dikirim sebagai file (`scp`), dijalankan `bash file < /dev/null`, berhenti di error pertama.
+1. Next `app` + `cron` dihentikan **dulu**, baru hitung + dump (supaya hitungan = A2.8). `mysql` + `caddy` tetap jalan.
+2. Backup `*-fase-d-20261208-0054` (dump root `--single-transaction`, arsip upload, `SHA256SUMS`, `counts-before/after`) di `~/janjiyan/backups` (VPS) dan `~/janjiyan-backups` (Mac). Dump berakhir `Dump completed`, 43 `CREATE TABLE` = 43 tabel dihitung, 12 file upload, sha256 + `gzip -t` + `tar -tzf` lolos di Mac. Hitungan sebelum = sesudah dump = Fase C (tidak ada data baru sejak 7 Des).
+3. `DROP` + `CREATE DATABASE janjiyan_rust` (`utf8mb4_unicode_ci`) **sebagai user `janjiyan_rust`**, bukan root container: user ini hanya `SELECT` di `janjiyan`, jadi DB Next tidak bisa tersentuh. `current → janjiyan-c4bcb23`, sisa `._janjiyan-*` di `releases/` dihapus. `migrate --force` 44 migrasi (46 tabel). `migrate-from-next.sql`: semua A2.8 `ok`, `SUM(total)` 1.464.000 = 1.464.000, `MIGRASI OK`. Jumlah baris tiap tabel Rust = hitungan backup (dicek skrip). Upload 12 = 12 file, semua milik `janjiyan`.
+4. `MAIL_MAILER=resend` (sed, tanpa mencetak isi). `.env` tetap `600 janjiyan:janjiyan`.
+5. `docker compose stop caddy`, `systemctl enable --now caddy`: 80/443 dipegang Caddy native, 0 "obtaining certificate", tidak ada error (hanya warn biasa: Caddyfile belum `caddy fmt`, HTTP/2-3 dilewati di port 80).
+6. Unit dari rilis dipasang, `enable --now janjiyan-web janjiyan-queue janjiyan-scheduler.timer`, `/up` 200.
+7. Smoke test (dari Mac): `bebasuhan.com`, `/harga`, `/privasi`, `app./up`, `app./masuk`, `soklenn.` → 200; `www.` → 301; `http://` → 308 https; `admin.` → 302 `/masuk`; `/t/<token>` (`SKL-VYX6UK`) + `/nota` → 200, `/r/<token>` → 302; `janjiyan.web.id`, `www.`, `app.`, `soklenn.janjiyan.web.id/t/<token>` → 301 ke alamat yang sama di `bebasuhan.com`, diikuti → 200. "janjiyan" di `/masuk` dan halaman toko: 0. `og:site_name` = Bebasuhan. Sertifikat `admin.` = `*.bebasuhan.com`. Login owner lewat Google: dashboard Soklenn 7 aktif + 12 selesai = 19 order. Admin (`is_admin`, akun Google, sudah terverifikasi) lewat "Lupa password": email Resend nyata sampai, reset berhasil → `admin.bebasuhan.com` panel super-admin 200. Subjek email masih default framework Inggris "Reset your password" (Next: "Atur ulang password …"): masuk pekerjaan penyamaan UI/UX. Journal web/queue/scheduler: 0 error. Scheduler tiap menit (`pickup-reminders`, `wa-queue`), `jobs`/`failed_jobs` 0.
+8. Cron `/etc/cron.d/janjiyan-backup` = `30 3 * * *` **jam host** (VPS UTC+8 → 02.30 WIB). `30 19` dari dokumen lama salah untuk host ini (= 18.30 WIB, jam ramai); docs/deploy.md + `backup.sh` sudah dibetulkan. Dijalankan sekali sebagai `janjiyan`: `backup ok`, 46 tabel, 12 file.
+9. RAM: available 814–879 MB, swap turun 1,2 GB → 980 MB (Next app + cron + caddy mati), `si/so` ±0.
+
+Catatan setelah pindah:
+- Session per host (cookie tanpa `Domain`): login/logout di `admin.` terpisah dari `app.`. **Sama dengan Next** (Better Auth host-only, `lib/auth.ts`), bukan regresi. Akun super-admin tanpa toko yang masuk di `app.` diarahkan ke `/mulai` (Next juga: `app/dash/page.tsx`). Jangan buat toko dengan akun admin.
+- Pemilik minta UI/UX sama 100% dengan Next: dikerjakan di sesi/branch terpisah (bukan bagian Fase D).
+- `sessions` cepat bertambah (52 baris dalam ±20 menit: setiap kunjungan tanpa cookie membuat baris, driver `database`, termasuk crawler). Baris kedaluwarsa dihapus otomatis lewat lottery 2/100 request (docs framework `session.md`), tanpa job terjadwal. Pantau ukurannya di Fase E.
+- Rollback tidak dipakai. `/tmp/rb.sh` di VPS tetap ada sampai Fase E.
+
 ## Fase E — Setelah pindah
 
 - 1–2 minggu: pantau log, disk (`df -h`), RAM (`free -h`), backup harian + tarik ke luar VPS.
+- **Ganti password user MySQL `janjiyan` (Next)**: pernah tercetak ke transkrip lewat `docker compose config` (Fase C). Lakukan setelah Next pasti tidak dipakai lagi (ubah juga `~/janjiyan/.env` supaya rollback tetap bisa, atau terima rollback butuh langkah ekstra).
+- Opsional: `usermod -u <uid lain> janjiyan` + `chown -R` (`/srv/janjiyan`, `/etc/janjiyan`) saat semua service `janjiyan-*` mati, karena UID 999 = UID `mysql` di container.
+- Hapus sisa `/tmp` VPS: `janjiyan-c4bcb23.tar.gz(.sha256)`, `caddy`, `p3a.sh`, `p3b.sh`, `pb.sh`, `w1.sh`–`w4.sh`, `rb.sh`, `w2-migrate.log`.
+- Repo apt Caddy (Cloudsmith) + `dpkg-divert /usr/bin/caddy`: `apt upgrade` aman (binari paket ke `caddy.default`). Upgrade Caddy = build xcaddy ulang di Mac + `install` (docs/deploy.md bagian 5). Hapus `/etc/caddy/Caddyfile.orig` bila tidak perlu.
+- Opsional: rule Email Routing `admin@bebasuhan.com` → Gmail (email ACME Let's Encrypt), atau ganti email di `deploy/Caddyfile` ke `hello@`.
+- Rapikan `deploy/Caddyfile` dengan `caddy fmt` (warn di journal).
 - Uji restore sekali (docs/deploy.md bagian 6) ke database scratch.
 - Container `app`, `cron`, `caddy` Next tetap **stopped** (jangan dihapus) selama masa pantau. Setelah aman: hapus container + image Next untuk membebaskan RAM/disk, **tanpa** menghapus volume `mysql-data`.
 - Database `janjiyan` disimpan sebagai arsip read-only. Hapus hanya atas keputusan pemilik, setelah dump arsip disimpan di luar VPS.

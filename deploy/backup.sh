@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Daily backup: mysqldump + uploads, kept 14 days, optional off-site copy.
-# Cron: /etc/cron.d/janjiyan-backup
-#   30 19 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1
+# Cron: /etc/cron.d/janjiyan-backup (host clock; this VPS is UTC+8, so 03:30 = 02:30 WIB)
+#   30 3 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1
 # DB credentials live in /etc/janjiyan/backup.cnf (mode 600, owner janjiyan), never on the command line:
 #   [client]
 #   host=127.0.0.1

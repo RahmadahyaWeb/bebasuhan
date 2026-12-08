@@ -38,7 +38,8 @@ cp -R deploy/systemd deploy/mysql deploy/Caddyfile deploy/backup.sh deploy/migra
 cp .env.example "$STAGE/.env.example"
 echo "$VERSION" > "$STAGE/VERSION"
 
-tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
+# macOS tar otherwise adds ._* AppleDouble files to the archive.
+COPYFILE_DISABLE=1 tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
 (cd "$OUT" && shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 rm -rf "$STAGE"
 echo "Archive: $OUT/$NAME.tar.gz"

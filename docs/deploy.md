@@ -222,36 +222,47 @@ Dua API token Cloudflare (*Zone → DNS → Edit*), satu per zona:
 - `CF_TOKEN_BEBASUHAN`: hanya zona `bebasuhan.com`.
 - `CF_TOKEN_JANJIYAN`: hanya zona `janjiyan.web.id` (token lama Next, `CLOUDFLARE_API_TOKEN` di `~/janjiyan/.env`). Dipakai untuk sertifikat redirect domain lama.
 
-Caddy harus punya plugin DNS Cloudflare (Caddy dari apt tidak punya):
+Caddy harus punya plugin DNS Cloudflare (Caddy dari apt tidak punya). Build di Mac (VPS RAM kecil), lalu pasang:
 
 ```bash
-# 1) pasang paket caddy dari repo resmi (https://caddyserver.com/docs/install#debian-ubuntu-raspbian) untuk unit systemd + user caddy
-# 2) ganti binarinya dengan build ber-plugin:
-apt install -y golang-go
-go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
-~/go/bin/xcaddy build --with github.com/caddy-dns/cloudflare
-dpkg-divert --divert /usr/bin/caddy.default --rename /usr/bin/caddy
-install -m 755 caddy /usr/bin/caddy
+# di Mac (Go + xcaddy terpasang)
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 xcaddy build --with github.com/caddy-dns/cloudflare
+scp caddy janjiyan-vps:/tmp/
+# di VPS (root): paket resmi dari repo apt Caddy (https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
+# untuk unit systemd + user caddy, lalu binari paket dialihkan (divert) dan diganti build ber-plugin
+apt install -y caddy
+dpkg-divert --local --divert /usr/bin/caddy.default --rename /usr/bin/caddy
+install -m 755 /tmp/caddy /usr/bin/caddy
 caddy list-modules | grep dns.providers.cloudflare
 ```
 
-Token lewat drop-in systemd (bukan di Caddyfile):
+`dpkg-divert` membuat `apt upgrade caddy` menaruh binari baru di `/usr/bin/caddy.default`, bukan menimpa build ber-plugin. Upgrade Caddy = build ulang di Mac + `install` lagi.
+
+Token di file sendiri, **bukan** `Environment=` di drop-in (drop-in hak 644 dan `systemctl show caddy` mencetak isinya):
 
 ```bash
-systemctl edit caddy
+install -m 600 -o root -g root /dev/null /etc/caddy/cf.env
+nano /etc/caddy/cf.env   # CF_TOKEN_BEBASUHAN=...  dan  CF_TOKEN_JANJIYAN=...  (tanpa spasi/kutip)
+mkdir -p /etc/systemd/system/caddy.service.d
+cat > /etc/systemd/system/caddy.service.d/override.conf <<'INI'
+[Service]
+EnvironmentFile=/etc/caddy/cf.env
+# no --environ: it would print the Cloudflare tokens to the journal
+ExecStart=
+ExecStart=/usr/bin/caddy run --config /etc/caddy/Caddyfile
+INI
+systemctl daemon-reload
 ```
 
-```ini
-[Service]
-Environment=CF_TOKEN_BEBASUHAN=<token bebasuhan.com>
-Environment=CF_TOKEN_JANJIYAN=<token janjiyan.web.id>
-```
+Unit resmi memakai `caddy run --environ`, yang mencetak semua env (termasuk token) ke journal; karena itu `ExecStart` ditimpa. Cek tanpa mencetak token: `awk -F= '{print $1, length($2)}' /etc/caddy/cf.env`.
+
+Sertifikat disimpan di `/var/lib/caddy/.local/share/caddy` (HOME user `caddy`). Caddy memakai sertifikat wildcard untuk `www.`/`admin.`/`app.`, jadi hanya 4 yang terbit: `bebasuhan.com`, `*.bebasuhan.com`, `janjiyan.web.id`, `*.janjiyan.web.id`. Sertifikat bisa diterbitkan dulu tanpa menyentuh 80/443 (lihat migrasi-produksi.md Fase D blok B).
 
 Caddy Docker Next memegang port 80/443, jadi hentikan dulu (saat pindah, lihat migrasi-produksi.md fase D). Volume `caddy-data` jangan dihapus.
 
 ```bash
 cp /srv/janjiyan/current/deploy/Caddyfile /etc/caddy/Caddyfile
-caddy validate --config /etc/caddy/Caddyfile
+sh -c 'set -a; . /etc/caddy/cf.env; caddy validate --config /etc/caddy/Caddyfile'
 caddy adapt --config /etc/caddy/Caddyfile | grep -c labels.3   # redirect domain lama ada
 cd ~ubuntu/janjiyan/src && sudo -u ubuntu docker compose --env-file ../.env stop caddy
 systemctl restart caddy
@@ -276,12 +287,13 @@ user=janjiyan_rust
 password=<PASSWORD>
 CNF
 chown janjiyan:janjiyan /etc/janjiyan/backup.cnf && chmod 600 /etc/janjiyan/backup.cnf
-echo '30 19 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1' > /etc/cron.d/janjiyan-backup
+# jam host VPS = UTC+8 (Asia/Shanghai): 03:30 host = 02:30 WIB
+echo '30 3 * * * janjiyan /srv/janjiyan/current/deploy/backup.sh >> /srv/janjiyan/shared/storage/logs/backup.log 2>&1' > /etc/cron.d/janjiyan-backup
 sudo -u janjiyan /srv/janjiyan/current/deploy/backup.sh
 ```
 
 - Butuh `mysqldump` 26.x di host (bagian 2). Database default `janjiyan_rust` (`DB_NAME` untuk mengganti).
-- Jam 19:30 UTC = 02:30 WIB. Hasil: `db-<waktu>.sql.gz` + `uploads-<waktu>.tar.gz` di `/srv/janjiyan/backups`, dihapus setelah 14 hari.
+- Cron memakai jam host. VPS sekarang UTC+8, jadi `30 3` = 02:30 WIB (host UTC: pakai `30 19`). Hasil: `db-<waktu>.sql.gz` + `uploads-<waktu>.tar.gz` di `/srv/janjiyan/backups`, dihapus setelah 14 hari.
 - Salinan di luar VPS (wajib menurut PRD): set `OFFSITE=user@host:/backups/janjiyan` di baris cron (butuh SSH key user `janjiyan` ke host itu), atau tarik dari mesin lain dengan `rsync`.
 
 ### Uji restore (sebulan sekali)
