@@ -1,11 +1,9 @@
 {% extends "layouts.wizard" %}
 {% from "components.wizard_progress" import wizard_progress %}
 {% from "components.button" import link_button %}
-{% from "components.card" import card %}
-{% from "components.badge" import status_badge %}
 
 {% block header_left %}
-    <a href="/mulai/maps" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+    <a href="/mulai/maps" class="inline-flex min-h-11 items-center px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
         Kembali
     </a>
 {% endblock %}
@@ -21,44 +19,44 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="flex flex-col gap-6">
     {% if connected_phone %}
-        {% call card() %}
+        <div class="rounded-2xl border border-border bg-card p-4">
             <div class="flex items-center justify-between gap-3">
-                <p class="type-body-sm font-medium text-foreground">Status kabar WA</p>
-                {{ status_badge("Sudah terhubung", tone="active") }}
+                <p class="text-sm font-medium text-foreground">Status kabar WA</p>
+                <span class="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 text-[13px] font-medium text-background">Sudah terhubung</span>
             </div>
-            <p class="type-body-sm mt-1.5 text-muted-foreground tabular-nums">
+            <p class="mt-1 text-sm text-muted-foreground tabular-nums">
                 Nomor penerima aktif: {{ connected_phone }}. Untuk mengganti nomor, kirim kode di bawah dari HP baru.
             </p>
-        {% endcall %}
+        </div>
     {% endif %}
 
-    <ol class="list-decimal space-y-2 pl-5 text-base text-foreground">
+    <ol class="flex list-decimal flex-col gap-2 pl-5">
         <li>Buka halaman ini di HP yang mau menerima kabar.</li>
         <li>Tekan tombol di bawah. WhatsApp terbuka dengan pesan yang sudah terisi.</li>
         <li>Tekan kirim. Nomor itu jadi penerima kabar toko.</li>
     </ol>
 
     <div class="rounded-xl bg-muted p-4">
-        <p class="type-body-sm text-muted-foreground">Pesan yang terkirim</p>
-        <p class="mt-0.5 select-all font-mono text-base text-foreground">daftar {{ code }}</p>
-        <p class="type-body-sm mt-1 text-muted-foreground">
+        <p class="text-sm text-muted-foreground">Pesan yang terkirim</p>
+        <p class="mt-0.5 font-mono select-all">daftar {{ code }}</p>
+        <p class="mt-1 text-sm text-muted-foreground">
             Kode berlaku 24 jam. Buka lagi halaman ini kalau sudah lewat.
         </p>
     </div>
 
     {% if opt_in_url %}
-        {% call link_button(href=opt_in_url, variant="primary", size="touch", attrs={"class": "w-full", "target": "_blank", "rel": "noreferrer"}) %}
+        {% call link_button(href=opt_in_url, variant="primary", size="touch", attrs={"target": "_blank", "rel": "noreferrer"}) %}
             Buka WhatsApp
         {% endcall %}
     {% else %}
-        <p role="status" class="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+        <p role="status" class="rounded-xl border border-border p-4 text-muted-foreground">
             Kabar WA belum bisa disambungkan sekarang. Lewati dulu, nanti sambungkan dari Beranda di bagian Lengkapi pengaturan toko.
         </p>
     {% endif %}
 
-    {% call link_button(href="/", variant="ghost", size="touch", attrs={"class": "w-full"}) %}
+    {% call link_button(href="/", variant="ghost", size="touch") %}
         Selesai, ke dashboard
     {% endcall %}
 </div>

@@ -16,23 +16,17 @@ use crate::support::tenant::ShopScope;
 #[laravel::input]
 #[validate(authenticated)]
 pub struct ProfileForm {
-    #[validate(
-        required.message("Isi nama toko."),
-        min_length(2).message("Nama toko 2–100 karakter."),
-        max_length(100).message("Nama toko 2–100 karakter.")
-    )]
-    pub name: String,
-    #[validate(max_length(500).message("Deskripsi maksimal 500 karakter."))]
+    pub name: Option<String>,
+    #[validate(max_length(500).message("Maksimal 500 karakter."))]
     pub description: Option<String>,
     #[transform(lowercase)]
-    #[validate(required.message("Pilih warna toko."))]
-    pub accent_color: String,
+    pub accent_color: Option<String>,
     #[transform(uppercase)]
-    #[validate(required.message("Isi awalan kode order."))]
+    #[validate(required.message("Pakai 2–5 huruf, misal SKL."))]
     pub order_prefix: String,
     #[validate(max_length(500).message("Alamat terlalu panjang."))]
     pub address: Option<String>,
-    #[validate(required.message("Isi nomor WA toko."))]
+    #[validate(required.message("Isi nomor WA toko, misal 0812 3456 7890."))]
     pub whatsapp: String,
     pub instagram: Option<String>,
     pub tiktok: Option<String>,
@@ -114,15 +108,25 @@ pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) ->
     let session = request.session()?;
     let scope = ShopScope::resolve_owner(&user, session).await?;
     dashboard::share_chrome(&request, &user, &scope, "profile").await?;
-    head::merge(Head::new().title("Profil & banner toko").robots(Robots::None));
+    head::merge(Head::new().title("Profil toko").robots(Robots::None));
 
     let primary_branch = Branch::for_shop(&scope).order_by(Branch::id.asc()).first().await?;
+    let whatsapp_value = primary_branch
+        .as_ref()
+        .and_then(|b| b.whatsapp.as_deref())
+        .map(|w| {
+            w.strip_prefix("62")
+                .map(|rest| format!("0{rest}"))
+                .unwrap_or_else(|| w.to_owned())
+        })
+        .unwrap_or_default();
 
     Ok(view(
         "dashboard.profile.edit",
         data! {
             shop => scope.shop,
             branch => primary_branch,
+            whatsapp_value,
         },
     ))
 }
@@ -134,16 +138,34 @@ pub async fn update_profile(
 ) -> laravel::Result<Redirect> {
     let scope = ShopScope::resolve_owner(&user, &session).await?;
 
-    if let Some(msg) = accent_error(&form.accent_color) {
-        invalid!(accent_color => msg);
-    }
+    let target_name = match form.name.as_deref().map(str::trim) {
+        Some(raw) => {
+            let len = raw.chars().count();
+            if !(2..=100).contains(&len) {
+                invalid!(name => "Nama toko 2–100 karakter.");
+            }
+            raw.to_owned()
+        }
+        None => scope.shop.name.clone(),
+    };
+
+    let target_accent = match form.accent_color.as_deref().map(str::trim) {
+        Some(raw) if !raw.is_empty() => {
+            if let Some(msg) = accent_error(raw) {
+                invalid!(accent_color => msg);
+            }
+            raw.to_owned()
+        }
+        Some(_) => invalid!(accent_color => "Pilih warna toko."),
+        None => scope.shop.accent_color.clone(),
+    };
 
     if !is_valid_order_prefix(&form.order_prefix) {
-        invalid!(order_prefix => "Pakai 2–5 huruf kapital, misal SKL.");
+        invalid!(order_prefix => "Pakai 2–5 huruf, misal SKL.");
     }
 
     let Some(wa) = normalize_whatsapp(&form.whatsapp) else {
-        invalid!(whatsapp => "Isi nomor WA toko yang valid, misal 0812 3456 7890.");
+        invalid!(whatsapp => "Isi nomor WA toko, misal 0812 3456 7890.");
     };
 
     let instagram = match form.instagram.as_deref() {
@@ -209,13 +231,13 @@ pub async fn update_profile(
     };
 
     let mut changed_fields: Vec<&'static str> = Vec::new();
-    if shop.name != form.name {
+    if shop.name != target_name {
         changed_fields.push("name");
     }
     if shop.description != form.description {
         changed_fields.push("description");
     }
-    if shop.accent_color != form.accent_color {
+    if shop.accent_color != target_accent {
         changed_fields.push("accent_color");
     }
     if shop.order_prefix != form.order_prefix {
@@ -254,9 +276,9 @@ pub async fn update_profile(
     }
 
     update!(shop {
-        name: form.name,
+        name: target_name,
         description: form.description,
-        accent_color: form.accent_color,
+        accent_color: target_accent,
         order_prefix: form.order_prefix,
         instagram,
         tiktok,

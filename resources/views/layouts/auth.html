@@ -2,19 +2,15 @@
 {% from "components.banner" import flash_banner %}
 
 {% block body %}
-<main class="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)]">
-    <div class="mb-8">
-        <a href="{{ landing_origin|default('/') }}" class="font-heading text-xl font-semibold tracking-tight text-foreground">
-            Bebasuhan
-        </a>
-    </div>
+<main class="mx-auto flex min-h-svh w-full max-w-sm flex-col px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+    <p class="font-heading text-xl font-semibold">Bebasuhan</p>
 
-    <div class="space-y-2">
-        <h1 class="type-display sm:text-[32px] sm:leading-[40px]">{% block heading %}{% endblock %}</h1>
+    <div class="mt-12 flex flex-col gap-2">
+        <h1 class="font-heading text-3xl font-semibold tracking-tight">{% block heading %}{% endblock %}</h1>
         {% block subheading %}{% endblock %}
     </div>
 
-    <div class="mt-6 space-y-6">
+    <div class="mt-8 flex flex-col gap-6">
         {{ flash_banner() }}
         {% block content %}{% endblock %}
     </div>

@@ -1,9 +1,9 @@
 {% macro status_badge(label, tone="active", attrs={}) -%}
     <span {{ attributes(attrs).merge(
         class=[
-            "inline-flex h-6 items-center rounded-full border px-2.5 text-[13px] font-medium whitespace-nowrap",
+            "inline-flex h-6 items-center rounded-full border px-2.5 text-[13px] leading-4 font-medium whitespace-nowrap",
             {
-                "border-foreground bg-foreground text-background": tone == "active",
+                "border-transparent bg-foreground text-background": tone == "active",
                 "border-foreground bg-background text-foreground": tone == "pending",
                 "border-border bg-muted text-muted-foreground": tone == "muted" or tone == "done",
                 "border-destructive/40 bg-destructive/10 text-destructive": tone == "destructive"

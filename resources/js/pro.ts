@@ -51,9 +51,46 @@ function initCopyButtons(): void {
 }
 
 function initConfirmForms(): void {
+    const dialog = document.querySelector<HTMLDialogElement>('[data-confirm-dialog]');
+    const okBtn = dialog?.querySelector<HTMLButtonElement>('[data-confirm-ok]');
+    let pending: { form: HTMLFormElement; submitter: HTMLElement | null } | null = null;
+    dialog?.addEventListener('click', (ev) => {
+        if (ev.target === dialog || (ev.target as HTMLElement).closest('[data-dialog-close]')) dialog.close();
+    });
+    okBtn?.addEventListener('click', () => {
+        dialog?.close();
+        if (!pending) return;
+        pending.form.dataset.confirmed = '';
+        pending.form.requestSubmit(pending.submitter);
+    });
+
     document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (ev) => {
-            if (!window.confirm(form.dataset.confirm ?? 'Lanjutkan?')) ev.preventDefault();
+            if (form.dataset.confirmed !== undefined) {
+                delete form.dataset.confirmed;
+                return;
+            }
+            ev.preventDefault();
+            // "Title? Description" in one attribute, or data-confirm-body for the description.
+            const text = form.dataset.confirm ?? 'Lanjutkan?';
+            const split = text.indexOf('? ');
+            const title = split >= 0 && !form.dataset.confirmBody ? text.slice(0, split + 1) : text;
+            const body = form.dataset.confirmBody ?? (split >= 0 ? text.slice(split + 2) : '');
+            const submitter = ev.submitter instanceof HTMLElement ? ev.submitter : null;
+            if (!dialog || !okBtn) {
+                if (window.confirm(text)) {
+                    form.dataset.confirmed = '';
+                    form.requestSubmit(submitter);
+                }
+                return;
+            }
+            pending = { form, submitter };
+            dialog.querySelector('[data-confirm-title]')!.textContent = title;
+            const desc = dialog.querySelector<HTMLElement>('[data-confirm-desc]')!;
+            desc.textContent = body;
+            desc.hidden = !body;
+            okBtn.textContent = form.dataset.confirmLabel ?? submitter?.textContent?.trim() ?? 'Hapus';
+            dialog.showModal();
         });
     });
     document

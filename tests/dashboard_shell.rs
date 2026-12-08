@@ -144,7 +144,7 @@ async fn dashboard_shell_badges_home_metrics_owner_vs_staff_and_tabs(app: Applic
         .assert_see("Andi Online")
         .assert_see("Lengkapi pengaturan toko")
         .assert_see("2 dari 6 selesai")
-        .assert_see("Kelola toko")
+        .assert_see("Pengaturan toko")
         .assert_see("Pengaturan")
         .assert_see("data-dash-menu-open")
         .assert_see("data-dash-menu-dialog");
@@ -159,7 +159,7 @@ async fn dashboard_shell_badges_home_metrics_owner_vs_staff_and_tabs(app: Applic
         .assert_dont_see("Omzet lunas hari ini")
         .assert_dont_see("Rp85.000")
         .assert_dont_see("Lengkapi pengaturan toko")
-        .assert_dont_see("Kelola toko")
+        .assert_dont_see("Pengaturan toko")
         .assert_see("1 bukti bayar perlu dicek")
         .assert_see(&waiting_order.code);
 

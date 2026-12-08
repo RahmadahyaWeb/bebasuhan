@@ -1,6 +1,7 @@
 use laravel::auth::{Auth, MustVerifyEmail};
 use laravel::head::{self, Head, Robots};
 use laravel::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::view;
 
 use crate::actions::dashboard::{DashQueueCounts, DashSetupStatus, load_chrome_data, load_home_summary};
@@ -8,6 +9,7 @@ use crate::actions::quota::{self, FREE_ORDER_LIMIT};
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::{auth as auth_handler, verification, wizard};
 use crate::models::User;
+use crate::support::format::format_datetime_tz;
 use crate::support::host::shop_origin;
 use crate::support::tenant::ShopScope;
 
@@ -61,7 +63,7 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
 
     let Some(scope) = ShopScope::resolve(&user, preferred_shop_id).await? else {
         if ShopScope::is_suspended_member(&user).await? {
-            return Err(laravel::abort(403));
+            return Ok(Redirect::to("/ditangguhkan").into_response());
         }
         if ShopScope::is_locked_staff(&user).await? {
             return Ok(redirect!(crate::http::handlers::staff::locked).into_response());
@@ -78,6 +80,13 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     let root_domain = &config.section::<JanjiyanConfig>().root_domain;
     let public_url = shop_origin(&request.origin(), root_domain, &scope.shop.slug);
     let summary = load_home_summary(&scope, &user.name, &counts, &setup).await?;
+    let now: Timestamp = laravel::now().into();
+    let pro_ends_label = match scope.shop.pro_until {
+        Some(until) if scope.is_owner() && scope.shop.is_pro() && until > now && until <= now + (24 * 7).hours() => {
+            Some(format_datetime_tz(until, &scope.shop.timezone))
+        }
+        _ => None,
+    };
     let quota = if scope.is_owner() {
         quota::scope_quota(&scope).await?
     } else {
@@ -91,9 +100,21 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Respons
             shop => Some(scope.shop),
             summary,
             quota,
+            pro_ends_label,
             free_order_limit => FREE_ORDER_LIMIT,
             public_url => Some(public_url),
         },
     )
     .into_response())
+}
+
+pub async fn suspended(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Response> {
+    let preferred_shop_id: Option<u64> = request.session()?.get("current_shop_id");
+    if ShopScope::resolve(&user, preferred_shop_id).await?.is_some() || !ShopScope::is_suspended_member(&user).await? {
+        return Ok(Redirect::to("/").into_response());
+    }
+
+    head::merge(Head::new().title("Toko ditangguhkan").robots(Robots::None));
+
+    Ok(view("auth.suspended", ()).into_response())
 }

@@ -1,29 +1,23 @@
-<nav aria-label="Kategori order" class="flex gap-1.5 overflow-x-auto pb-1">
-    <a
-        href="/order"
-        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'aktif' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
-    >
-        <span>Aktif</span>
-        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'aktif' else 'bg-muted text-muted-foreground' }}">
-            {{ tabs.active }}
-        </span>
+{%- set _seg = "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm transition-[background-color,color] duration-150 ease-out select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" -%}
+{%- set _on = "bg-background font-semibold text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06)]" -%}
+{%- set _off = "font-medium text-muted-foreground hover:text-foreground" -%}
+<nav aria-label="Jenis daftar order" class="mb-5 grid max-w-xl grid-cols-3 gap-1.5 rounded-2xl bg-muted p-1">
+    <a href="/order" {{ 'aria-current="page"'|safe if active_tab == 'aktif' }} class="{{ _seg }} {{ _on if active_tab == 'aktif' else _off }}">
+        <span class="sm:hidden">Aktif</span>
+        <span class="hidden sm:inline">Order aktif</span>
+        <span class="tabular-nums text-xs text-muted-foreground">({{ tabs.active }})</span>
     </a>
-    <a
-        href="/order/masuk"
-        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'masuk' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
-    >
-        <span>Masuk</span>
-        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'masuk' else 'bg-muted text-muted-foreground' }}">
-            {{ tabs.waiting }}
-        </span>
+    <a href="/order/masuk" {{ 'aria-current="page"'|safe if active_tab == 'masuk' }} class="{{ _seg }} {{ _on if active_tab == 'masuk' else _off }}">
+        <span class="sm:hidden">Masuk</span>
+        <span class="hidden sm:inline">Order masuk</span>
+        {%- if tabs.waiting > 0 %}
+        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1.5 text-xs font-semibold text-background tabular-nums">{{ tabs.waiting }}</span>
+        {%- else %}
+        <span class="tabular-nums text-xs text-muted-foreground">(0)</span>
+        {%- endif %}
     </a>
-    <a
-        href="/order/selesai"
-        class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ 'border-foreground bg-foreground font-semibold text-background' if active_tab == 'selesai' else 'border-border bg-background font-medium text-foreground hover:bg-muted' }}"
-    >
+    <a href="/order/selesai" {{ 'aria-current="page"'|safe if active_tab == 'selesai' }} class="{{ _seg }} {{ _on if active_tab == 'selesai' else _off }}">
         <span>Selesai</span>
-        <span class="rounded-full px-1.5 py-0.5 text-[12px] tabular-nums {{ 'bg-background/20 text-background' if active_tab == 'selesai' else 'bg-muted text-muted-foreground' }}">
-            {{ tabs.closed }}
-        </span>
+        <span class="tabular-nums text-xs text-muted-foreground">({{ tabs.closed }})</span>
     </a>
 </nav>

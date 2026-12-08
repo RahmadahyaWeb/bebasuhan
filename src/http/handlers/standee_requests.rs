@@ -18,6 +18,7 @@ use crate::support::tenant::ShopScope;
 struct BranchOption {
     id: u64,
     name: String,
+    address: String,
     free_left: i32,
 }
 
@@ -50,8 +51,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             free_left: free_left.get(&b.id).copied().unwrap_or(0),
             id: b.id,
             name: b.name,
+            address: b.address.unwrap_or_default(),
         })
         .collect();
+    let default_address = branches.first().map(|b| b.address.clone()).unwrap_or_default();
     let requests: Vec<RequestView> = standee::requests_for_shop(&scope)
         .await?
         .into_iter()
@@ -68,7 +71,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 
     Ok(view(
         "dashboard.reviews.standee",
-        data! { branches, requests, has_place_id, default_name => user.name.clone() },
+        data! { branches, requests, has_place_id, default_name => user.name.clone(), default_address },
     ))
 }
 

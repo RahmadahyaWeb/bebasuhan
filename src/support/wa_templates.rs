@@ -4,7 +4,7 @@ use laravel::time::civil::Date;
 
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::models::{OrderItem, PayStatus};
-use crate::support::format::{format_date_id, rupiah};
+use crate::support::format::{format_date_short_id, rupiah};
 use crate::support::order_status::OrderStatus;
 use crate::support::privacy::first_name;
 
@@ -253,7 +253,7 @@ pub fn build_customer_notice_message(input: &CustomerNoticeInput<'_>) -> String 
             lines.push(format!("Layanan: {}", input.items_summary));
             lines.push(format!("Total: {amount}"));
             if let Some(d) = input.est_ready_date {
-                lines.push(format!("Estimasi selesai: {}", format_date_id(d)));
+                lines.push(format!("Estimasi selesai: {}", format_date_short_id(d)));
             }
             if input.pay_status != PayStatus::Lunas {
                 lines.push(format!("Pembayaran QRIS tersedia di link lacak berikut: {track_url}"));
@@ -414,7 +414,9 @@ pub fn render_custom_notice(template: &str, input: &CustomerNoticeInput<'_>, tim
         ("{status_bayar}", pay_status_label(input.pay_status).to_owned()),
         (
             "{estimasi}",
-            input.est_ready_date.map_or_else(|| "-".to_owned(), format_date_id),
+            input
+                .est_ready_date
+                .map_or_else(|| "-".to_owned(), format_date_short_id),
         ),
         ("{link_lacak}", shop_track_url(input.shop_slug, input.track_token)),
     ];

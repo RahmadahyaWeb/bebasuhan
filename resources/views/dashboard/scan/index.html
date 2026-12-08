@@ -1,21 +1,30 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, pro_locked %}
 {% from "components.badge" import status_badge %}
+{% from "components.button" import button, link_button %}
+{% from "components.icon" import icon %}
+{% from "components.input" import input %}
 
 {% block content %}
-{{ page_header("Scan QR sepatu", "Pindai label QR di sepatu untuk langsung membuka item, ubah status, dan unggah foto sesudah.") }}
-
 {% if not is_pro %}
+    {{ page_header("Scan QR") }}
     {{ pro_locked("Label QR dan scan tersedia di paket Pro", "Tempel label QR di tiap pasang sepatu, lalu scan dari HP untuk ubah status. Sepatu tidak tertukar.") }}
 {% else %}
+{{ page_header("Scan QR sepatu", "Pindai label QR di sepatu untuk langsung membuka item, ubah status, dan unggah foto sesudah.") }}
 <section data-qr-scanner aria-labelledby="scanner-heading" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
             <h2 id="scanner-heading" class="font-heading text-lg font-semibold tracking-tight">Arahkan ke label QR sepatu</h2>
             <p class="mt-0.5 text-sm text-muted-foreground">Scan kamera belakang atau ketik kode di bawah label (contoh: SKL-7Q4M2X-1).</p>
         </div>
-        <button type="button" data-qr-start class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">Buka kamera</button>
-        <button type="button" data-qr-stop hidden class="inline-flex h-11 items-center justify-center rounded-full border border-border px-5 text-sm font-medium">Tutup kamera</button>
+        {% call button(variant="primary", size="touch", type="button", attrs={"data-qr-start": ""}) %}
+            {{ icon("camera", "size-4") }}
+            Buka kamera
+        {% endcall %}
+        {% call button(variant="outline", size="touch", type="button", attrs={"data-qr-stop": "", "hidden": true}) %}
+            {{ icon("camera-off", "size-4") }}
+            Tutup kamera
+        {% endcall %}
     </div>
 
     <div data-qr-viewport hidden class="relative mx-auto mt-4 aspect-[4/3] max-w-md overflow-hidden rounded-2xl bg-foreground">
@@ -30,8 +39,11 @@
 
     <form method="GET" action="/scan" data-qr-form class="mt-4 flex flex-col gap-2 sm:flex-row">
         <label for="manual-qr-code" class="sr-only">Kode label atau order</label>
-        <input id="manual-qr-code" name="code" value="{{ query }}" placeholder="Ketik atau tempel kode, misal SKL-7Q4M2X-1" autocapitalize="characters" autocorrect="off" enterkeyhint="search" class="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-base uppercase placeholder:normal-case">
-        <button type="submit" class="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-border px-5 text-sm font-medium hover:bg-muted">Cari item</button>
+        {{ input("code", value=query, id="manual-qr-code", attrs={"placeholder": "Ketik atau tempel kode, misal SKL-7Q4M2X-1", "autocapitalize": "characters", "autocorrect": "off", "enterkeyhint": "search", "class": "flex-1 uppercase placeholder:normal-case"}) }}
+        {% call button(variant="outline", size="touch", type="submit", attrs={"class": "shrink-0"}) %}
+            {{ icon("search", "size-4") }}
+            Cari item
+        {% endcall %}
     </form>
 
     <p data-qr-scan-error role="alert" {% if not not_found %}hidden{% endif %} class="mt-3 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
@@ -87,7 +99,7 @@
                 <select id="scan-next-status" name="status" class="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base">
                     {% for st in scanned.options %}<option value="{{ st.key }}">{{ st.label }}</option>{% endfor %}
                 </select>
-                <button type="submit" class="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">Simpan status</button>
+                {% call button(variant="primary", size="touch", type="submit", attrs={"class": "shrink-0"}) %}Simpan status{% endcall %}
             </div>
         </form>
     {% else %}
@@ -95,10 +107,13 @@
     {% endif %}
 
     <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <a href="/order/{{ scanned.order_id }}/foto" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Foto sesudah</a>
-        <a href="/order/{{ scanned.order_id }}/label" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Label QR</a>
-        <a href="/order/{{ scanned.order_id }}/nota" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Lihat nota</a>
-        <a href="/scan" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Scan item lain</a>
+        {% call link_button("/order/" ~ scanned.order_id ~ "/foto", variant="outline", size="touch") %}Foto sesudah{% endcall %}
+        {% call link_button("/order/" ~ scanned.order_id ~ "/label", variant="outline", size="touch") %}
+            {{ icon("qr-code", "size-4") }}
+            Label QR
+        {% endcall %}
+        {% call link_button("/order/" ~ scanned.order_id ~ "/nota", variant="outline", size="touch") %}Lihat nota{% endcall %}
+        {% call link_button("/scan", variant="outline", size="touch") %}Scan item lain{% endcall %}
     </div>
 </section>
 {% endif %}

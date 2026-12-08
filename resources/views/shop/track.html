@@ -3,6 +3,7 @@
 {% from "components.badge" import status_badge %}
 {% from "components.banner" import flash_banner, error_summary %}
 {% from "components.stamp_card" import stamp_card %}
+{% from "components.icon" import icon %}
 
 {% block theme_color %}#ffffff{% endblock %}
 
@@ -449,7 +450,7 @@
                         <fieldset>
                             <legend class="text-sm text-muted-foreground">Ulasanmu tampil di halaman toko dengan nama depan saja.</legend>
                             {# DOM order 5→1 shown reversed, so ":checked ~ label" fills the chosen star and every star before it. #}
-                            <div class="mt-2 flex flex-row-reverse justify-end gap-1">
+                            <div class="mt-2 flex flex-row-reverse justify-end gap-1" role="radiogroup" aria-label="Rating">
                                 {% for n in [5, 4, 3, 2, 1] %}
                                     <input type="radio" id="rating-{{ n }}" name="rating" value="{{ n }}" class="sr-only" {{ 'checked' if old('rating', '')|string == n|string }} required>
                                     <label for="rating-{{ n }}" class="cursor-pointer rounded-full p-1.5 text-input [:checked~&]:text-brand [:focus-visible+&]:ring-3 [:focus-visible+&]:ring-ring/50 hover:text-brand/70">
@@ -506,8 +507,9 @@
                     href="{{ wa_href }}"
                     target="_blank"
                     rel="noreferrer"
-                    class="flex h-12 w-full items-center justify-center rounded-full bg-brand px-5 text-base font-medium text-brand-foreground transition-colors hover:bg-brand/90"
+                    class="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-base font-medium text-brand-foreground transition-colors hover:bg-brand/90"
                 >
+                    {{ icon("message-circle", "size-4") }}
                     Chat toko
                 </a>
             </div>

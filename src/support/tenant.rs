@@ -1,6 +1,20 @@
+use laravel::errors::Status;
 use laravel::prelude::*;
 
 use crate::models::{Branch, Shop, ShopMember, ShopRole, User};
+
+#[derive(Debug, thiserror::Error, Status)]
+pub enum TenantAccessError {
+    #[error("Hanya pemilik toko yang bisa mengakses halaman ini.")]
+    #[status(403)]
+    OwnerRequired,
+    #[error("Toko ini sedang ditangguhkan oleh Bebasuhan.")]
+    #[status(403)]
+    ShopSuspended,
+    #[error("Akun staf terkunci pada paket Gratis.")]
+    #[status(403)]
+    StaffLocked,
+}
 
 /// Verified proof that `user_id` is an active member of `shop_id`.
 /// Can only be constructed by `ShopScope::for_user` or `ShopScope::resolve`.
@@ -130,7 +144,7 @@ impl ShopScope {
 
     pub fn require_owner(&self) -> laravel::Result<()> {
         if !self.is_owner() {
-            return Err(laravel::abort(403));
+            return Err(TenantAccessError::OwnerRequired.into());
         }
 
         Ok(())
@@ -159,6 +173,12 @@ impl ShopScope {
     pub async fn resolve_active(user: &User, session: &Session) -> laravel::Result<Self> {
         let preferred_shop_id: Option<u64> = session.get("current_shop_id");
         let Some(scope) = Self::resolve(user, preferred_shop_id).await? else {
+            if Self::is_suspended_member(user).await? {
+                return Err(TenantAccessError::ShopSuspended.into());
+            }
+            if Self::is_locked_staff(user).await? {
+                return Err(TenantAccessError::StaffLocked.into());
+            }
             return Err(laravel::abort(403));
         };
         scope.with_active_branch(session).await

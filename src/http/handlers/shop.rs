@@ -10,6 +10,7 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::actions::{payments, reviews, wa_optins, warranty};
+use crate::http::handlers;
 use crate::models::{
     Branch, DeliveryKind, GalleryPhoto, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderStatusLog, PayStatus, Plan,
     PlatformSetting, ProofStatus, Review, Service, Shop, ShopPhoto, WarrantyClaim,
@@ -18,7 +19,7 @@ use crate::services::{
     qris,
     uploads::{self, UploadKind},
 };
-use crate::support::format::{OpenStatus, format_date_id, format_datetime_tz, open_now};
+use crate::support::format::{OpenStatus, format_date_short_id, format_datetime_tz, open_now};
 use crate::support::host::Site;
 use crate::support::order_code::is_valid_track_token;
 use crate::support::order_rules::{ItemServiceSnapshot, slot_label};
@@ -479,16 +480,16 @@ pub async fn review_link(Params(token): Params<String>) -> Redirect {
 
 pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
     let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     // Tracking links keep working while a shop is suspended (Next parity).
     if !is_valid_track_token(&token) {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     }
 
     let Some(order) = Order::query()
@@ -498,7 +499,7 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         .first()
         .await?
     else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     let stages = load_shop_stages(shop.id).await?;
@@ -599,7 +600,7 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
         .filter(|s| !s.is_empty());
 
     let est_ready_text = if let Some(d) = order.est_ready_date {
-        format_date_id(d)
+        format_date_short_id(d)
     } else if order.est_days > 0 {
         format!("{} hari setelah diterima", order.est_days)
     } else {
@@ -755,7 +756,7 @@ pub async fn track(Params(token): Params<String>) -> laravel::Result<View> {
             rejected_reason,
             is_pickup => order.delivery == DeliveryKind::Pickup,
             pickup_zone_name => order.pickup_zone_name,
-            pickup_date_label => order.pickup_date.map(format_date_id),
+            pickup_date_label => order.pickup_date.map(format_date_short_id),
             pickup_slot_label => order.pickup_slot.as_deref().map(slot_label),
             masked_address,
             subtotal => order.subtotal,
@@ -822,15 +823,15 @@ pub async fn store_proof(
 
 pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
     let Site::Shop { slug } = crate::http::middleware::site::current_site() else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     let Some(shop) = Shop::first_where(Shop::slug.eq(&slug)).await? else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     if !is_valid_track_token(&token) {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     }
 
     let Some(order) = Order::query()
@@ -840,7 +841,7 @@ pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
         .first()
         .await?
     else {
-        return Err(laravel::abort(404));
+        return Ok(handlers::not_found_page("track", "Order tidak ditemukan"));
     };
 
     let stages = load_shop_stages(shop.id).await?;
@@ -851,10 +852,11 @@ pub async fn nota(Params(token): Params<String>) -> laravel::Result<View> {
         .await?;
 
     let mut receipt = build_receipt_data(&shop, &order, &items, &stages, ReceiptAudience::Public);
-    if shop.plan == Plan::Pro && !matches!(order.status, OrderStatus::Ditolak | OrderStatus::Batal) {
-        receipt.wa_opt_in_href = PlatformSetting::active_wa_number()
-            .await?
-            .map(|num| customer_opt_in_link(&num, &order.code));
+    if shop.plan == Plan::Pro
+        && let Some(num) = PlatformSetting::active_wa_number().await?
+    {
+        receipt.wa_opt_in_href = Some(customer_opt_in_link(&num, &order.code));
+        receipt.wa_opt_in_phone_display = Some(crate::support::format::phone_display(&num));
     }
 
     head::merge(

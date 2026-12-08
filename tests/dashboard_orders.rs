@@ -113,6 +113,23 @@ async fn incoming_orders_can_be_accepted_with_price_adjustment_or_rejected(app: 
         .await
         .assert_not_found();
 
+    // A too-short reason bounces back with the Next field message and leaves the order waiting.
+    app.post(format!("/order/{}/terima", ord1.id))
+        .header("host", "app.localhost:8000")
+        .acting_as(&owner_a)
+        .form([
+            ("card", ord1.id.to_string().as_str()),
+            ("change_price", "true"),
+            ("subtotal", "55000"),
+            ("reason", "x"),
+        ])
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Order::find_or_fail(ord1.id).await?.status,
+        OrderStatus::MenungguKonfirmasi
+    );
+
     // Accept ord1 with price adjustment + reason.
     app.post(format!("/order/{}/terima", ord1.id))
         .header("host", "app.localhost:8000")
@@ -123,7 +140,12 @@ async fn incoming_orders_can_be_accepted_with_price_adjustment_or_rejected(app: 
             ("reason", "Tambah perawatan suede"),
         ])
         .await
-        .assert_redirect_to("/order/masuk");
+        .assert_redirect_to("/order/masuk")
+        .assert_session_has(
+            "status",
+            format!("Order {} diterima dan dipindahkan ke Order aktif.", ord1.code),
+        )
+        .assert_session_present("toast_links");
 
     let updated1 = Order::find_or_fail(ord1.id).await?;
     assert_eq!(updated1.status, OrderStatus::Diterima);
@@ -138,7 +160,8 @@ async fn incoming_orders_can_be_accepted_with_price_adjustment_or_rejected(app: 
         .acting_as(&owner_a)
         .form([("reason", "Slot penuh minggu ini")])
         .await
-        .assert_redirect_to("/order/masuk");
+        .assert_redirect_to("/order/masuk")
+        .assert_session_has("status", format!("Order {} ditolak.", ord2.code));
 
     let updated2 = Order::find_or_fail(ord2.id).await?;
     assert_eq!(updated2.status, OrderStatus::Ditolak);
@@ -208,13 +231,28 @@ async fn staff_walk_in_order_lookup_multi_pair_before_photo_and_starts_diterima(
         .filter(Order::shop_id.eq(shop.id))
         .first_or_fail()
         .await?;
-    res.assert_redirect_to(format!("/order/{}", order.id));
+    res.assert_redirect_to("/order/baru")
+        .assert_session_present("staff_order_done");
 
     assert_eq!(order.status, OrderStatus::Diterima);
     assert_eq!(order.subtotal, 40_000 + 35_000 + 40_000);
     assert_eq!(order.total, 115_000);
     assert_eq!(order.est_days, 5);
     assert!(order.est_ready_date.is_some());
+
+    app.get("/order/baru")
+        .header("host", "app.localhost:8000")
+        .acting_as(&owner)
+        .with_session(serde_json::json!({
+            "staff_order_done": { "code": order.code, "total": order.total, "est_ready_label": "Sen, 7 Des" }
+        }))
+        .await
+        .assert_ok()
+        .assert_see("Order diterima")
+        .assert_see(&order.code)
+        .assert_see("Rp115.000")
+        .assert_see("Estimasi selesai Sen, 7 Des")
+        .assert_see("Input order lagi");
 
     let items = OrderItem::query()
         .filter(OrderItem::order_id.eq(order.id))
@@ -309,7 +347,8 @@ async fn single_and_bulk_status_transitions_update_3_orders_and_respect_disabled
         .acting_as(&owner_a)
         .form([("status", "dicuci")])
         .await
-        .assert_redirect_to("/order");
+        .assert_redirect_to("/order")
+        .assert_session_has("status", "1 order dipindahkan ke Dicuci.");
     assert_eq!(Order::find_or_fail(created_ids[0]).await?.status, OrderStatus::Dicuci);
 
     // Cross-tenant bulk probe returns 404.
@@ -338,7 +377,8 @@ async fn single_and_bulk_status_transitions_update_3_orders_and_respect_disabled
             ("status", "qc"),
         ])
         .await
-        .assert_redirect_to("/order");
+        .assert_redirect_to("/order")
+        .assert_session_has("status", "3 order dipindahkan ke Cek kualitas.");
 
     for oid in created_ids {
         let updated = Order::find_or_fail(oid).await?;
@@ -349,6 +389,15 @@ async fn single_and_bulk_status_transitions_update_3_orders_and_respect_disabled
             .await?;
         assert!(qc_log.is_some());
     }
+
+    // A customer-notice stage flashes a "Kirim WA" link per order, like the Next toast.
+    app.post(format!("/order/{id0}/status"))
+        .header("host", "app.localhost:8000")
+        .acting_as(&owner_a)
+        .form([("status", "siap_diambil")])
+        .await
+        .assert_redirect_to("/order")
+        .assert_session_present("toast_links");
 
     Ok(())
 }

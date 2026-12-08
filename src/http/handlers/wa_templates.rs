@@ -82,7 +82,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) ->
         "{total}": rupiah(70_000),
         "{status_bayar}": "Belum bayar",
         "{status_bayar_lunas}": "Lunas",
-        "{estimasi}": "5 Des 2026",
+        "{estimasi}": "Sab, 5 Des",
         "{link_lacak}": shop_track_url(&scope.shop.slug, "CONTOH-TOKEN-LACAK"),
     });
 

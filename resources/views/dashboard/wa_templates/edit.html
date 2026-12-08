@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.button" import button %}
 {% from "components.page" import page_header %}
+{% from "components.icon" import icon %}
 {% from "components.wa_template" import event_section %}
 
 {% block content %}
@@ -12,10 +13,16 @@
     <section aria-labelledby="preset-heading" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-                <h2 id="preset-heading" class="text-base font-semibold">Gaya bahasa cepat</h2>
+                <h2 id="preset-heading" class="flex items-center gap-1.5 text-base font-semibold text-foreground">
+                    {{ icon("sparkles", "size-4 text-muted-foreground") }}
+                    Gaya bahasa cepat
+                </h2>
                 <p class="mt-0.5 text-sm text-muted-foreground">Pilih nada pesan siap pakai untuk semua kejadian, lalu ubah seperlunya sebelum menyimpan.</p>
             </div>
-            <button type="button" data-wa-reset-all class="hidden h-11 items-center gap-2 rounded-full border border-input bg-background px-5 text-base font-medium hover:bg-accent active:scale-[0.97]">↺ Reset semua</button>
+            {% call button(variant="outline", size="touch", type="button", attrs={"data-wa-reset-all": "", "class": "hidden"}) %}
+                {{ icon("rotate-ccw", "size-4") }}
+                Reset semua
+            {% endcall %}
         </div>
         <div class="mt-3 grid gap-2 sm:grid-cols-3">
             {% for p in [
@@ -32,7 +39,7 @@
     </section>
 
     {% for ev in events %}
-        {{ event_section(ev, error("tpl_" ~ ev.key), old("tpl_" ~ ev.key, ev.draft), max_len, "Pratinjau dari " ~ shop_name) }}
+        {{ event_section(ev, error("tpl_" ~ ev.key), old("tpl_" ~ ev.key, ev.draft), max_len, shop_name) }}
     {% endfor %}
 
     <div class="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-10 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">

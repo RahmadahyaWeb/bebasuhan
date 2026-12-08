@@ -332,18 +332,23 @@ async fn report_math_matches_fixtures_per_branch(app: Application) -> laravel::R
 }
 
 #[laravel::test]
-async fn staff_gets_403_on_every_phase_six_owner_route(app: Application) -> laravel::Result<()> {
+async fn staff_gets_redirected_on_owner_pages_and_403_on_actions(app: Application) -> laravel::Result<()> {
     let fx = shop_fixture("p6-staff", "PSS", Plan::Pro).await?;
     for path in [
         "/laporan",
-        "/laporan/ekspor?type=orders",
         "/pengeluaran",
         "/langganan",
         "/voucher",
         "/loyalti",
         "/ulasan",
-        "/ulasan/qr?format=png",
     ] {
+        app.get(path)
+            .header("host", APP_HOST)
+            .acting_as(&fx.staff)
+            .await
+            .assert_redirect_to("/");
+    }
+    for path in ["/laporan/ekspor?type=orders", "/ulasan/qr?format=png"] {
         app.get(path)
             .header("host", APP_HOST)
             .acting_as(&fx.staff)

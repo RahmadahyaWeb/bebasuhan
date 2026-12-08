@@ -1,11 +1,13 @@
 use laravel::foundation::ApplicationBuilder;
-use laravel::head::{Head, OgType, TwitterCard};
+use laravel::head::{Head, OgType, Robots, TwitterCard};
+use laravel::http::{IntoResponse, Method, Redirect};
 use laravel::{Application, model};
 
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::middleware::site::resolve_site;
 use crate::models::User;
 use crate::routes;
+use crate::support::tenant::TenantAccessError;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -36,6 +38,8 @@ pub fn configure() -> ApplicationBuilder {
                     .og_site_name(&config.app.name)
                     .twitter_card(TwitterCard::SummaryLargeImage),
             );
+            head.errors(Head::new().robots(Robots::None));
+            head.error(404, Head::new().title("Halaman tidak ditemukan"));
         })
         .with_views(|views, _| {
             views.minijinja(|env| {
@@ -50,6 +54,21 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+        })
+        .with_errors(|errors, _| {
+            errors.render(|error: &TenantAccessError, request, _status| {
+                if request.wants_json()
+                    || !matches!(*request.method(), Method::GET | Method::HEAD)
+                    || matches!(request.path(), "/laporan/ekspor" | "/ulasan/qr")
+                {
+                    return None;
+                }
+                match error {
+                    TenantAccessError::OwnerRequired => Some(Redirect::to("/").into_response()),
+                    TenantAccessError::ShopSuspended => Some(Redirect::to("/ditangguhkan").into_response()),
+                    TenantAccessError::StaffLocked => Some(Redirect::to("/staf-terkunci").into_response()),
+                }
+            });
         })
 }
 

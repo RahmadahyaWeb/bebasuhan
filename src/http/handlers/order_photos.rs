@@ -49,7 +49,7 @@ pub async fn index(
         .first_or_fail()
         .await?;
     user.authorize(OrderPolicy::view, &order).await?;
-    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
+    dashboard::share_chrome(&request, &user, &scope, "").await?;
     head::merge(Head::new().title(format!("Foto {}", order.code)).robots(Robots::None));
 
     let photos = OrderPhoto::query()

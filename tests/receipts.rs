@@ -129,6 +129,7 @@ async fn public_and_dashboard_receipts_render_and_enforce_privacy_and_isolation(
         .assert_see("Rp55.000")
         .assert_dont_see("Santoso")
         .assert_dont_see("081234569988")
+        .assert_dont_see("0812-3456-9988")
         .assert_dont_see("Hati-hati bagian midsole");
 
     // Wrong shop or bare order code -> 404.
@@ -161,7 +162,7 @@ async fn public_and_dashboard_receipts_render_and_enforce_privacy_and_isolation(
         .assert_see("receipt-sheet")
         .assert_see(&ord.code)
         .assert_see("Budi Santoso")
-        .assert_see("081234569988")
+        .assert_see("0812-3456-9988")
         .assert_see("Jl. A. Yani Km 35 No. 42 Banjarbaru")
         .assert_see("Hati-hati bagian midsole");
 

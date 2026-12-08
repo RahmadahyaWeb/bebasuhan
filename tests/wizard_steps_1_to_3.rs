@@ -121,7 +121,7 @@ async fn onboarding_steps_1_to_3_validate_and_activate_shop_subdomain(app: Appli
         .assert_ok()
         .assert_view_is("shop.show")
         .assert_see("Sepatu Bersih")
-        .assert_see("Cabang Kemuning")
+        .assert_see("Jl. Kemuning No. 12")
         .assert_see("Regular Clean")
         .assert_see("Deep Clean")
         .assert_see_html("--brand: #16423c;");

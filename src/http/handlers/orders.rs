@@ -16,11 +16,11 @@ use crate::actions::quota::{self, FREE_ORDER_LIMIT};
 use crate::config::janjiyan::JanjiyanConfig;
 use crate::http::handlers::dashboard;
 use crate::models::{
-    Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderPolicy, OrderStatusLog, Plan,
-    Service, Shop, User,
+    Branch, Customer, DeliveryKind, Order, OrderItem, OrderPhoto, OrderPhotoKind, OrderPolicy, OrderStatusLog,
+    PayStatus, Plan, Service, Shop, User,
 };
 use crate::services::uploads::{self, UploadKind};
-use crate::support::format::{add_days, format_date_id, format_datetime_tz, today_in};
+use crate::support::format::{add_days, format_date_short_id, format_datetime_tz, today_in};
 use crate::support::host::shop_origin;
 use crate::support::order_rules::{MAX_PAIRS, PairInput, price_pairs, slot_label};
 use crate::support::order_status::{
@@ -32,7 +32,7 @@ use crate::support::receipt::{ReceiptAudience, build_receipt_data};
 use crate::support::shop_rules::normalize_whatsapp;
 use crate::support::tenant::ShopScope;
 use crate::support::wa_templates::{
-    CustomerNoticeInput, ManualTemplates, build_manual_wa_link, manual_notice_event_for_order,
+    CustomerNoticeEvent, CustomerNoticeInput, ManualTemplates, build_manual_wa_link, manual_notice_event_for_order,
     summarize_order_items as wa_summarize_items,
 };
 
@@ -97,14 +97,14 @@ pub struct StaffPairForm {
 #[validate(authenticated)]
 pub struct StaffOrderForm {
     #[validate(
-        required.message("Isi nama pelanggan."),
-        min_length(2).message("Nama minimal 2 karakter."),
-        max_length(80).message("Nama maksimal 80 karakter.")
+        required.message("Isi nama pelanggan (2–100 karakter)."),
+        min_length(2).message("Isi nama pelanggan (2–100 karakter)."),
+        max_length(100).message("Isi nama pelanggan (2–100 karakter).")
     )]
     pub name: String,
     #[validate(
-        required.message("Isi nomor WA pelanggan."),
-        max_length(30).message("Nomor WA terlalu panjang.")
+        required.message("Isi nomor WA pelanggan yang valid, misal 0812 3456 7890."),
+        max_length(30).message("Isi nomor WA pelanggan yang valid, misal 0812 3456 7890.")
     )]
     pub phone: String,
     #[validate(max_length(500).message("Catatan maksimal 500 karakter."))]
@@ -187,6 +187,33 @@ struct OrderRowView {
     wa_href: String,
     next_stage: Option<StageOptionView>,
     transitions: Vec<StageOptionView>,
+    est_ready_iso: Option<String>,
+    overdue: bool,
+    urgency_kind: &'static str,
+    urgency_label: String,
+    pickup_schedule_label: Option<String>,
+    pickup_date_short: Option<String>,
+    items_brief: String,
+    voucher_code: Option<String>,
+    has_voucher: bool,
+    done_at_label: String,
+    lines: Vec<ItemLineView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct StageChipView {
+    key_str: &'static str,
+    label: String,
+    count: usize,
+    active: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct ItemLineView {
+    pair_no: i32,
+    services_label: String,
+    price: i32,
+    condition_note: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -279,7 +306,7 @@ fn waiting_age_label(created_at: Timestamp) -> String {
     let now: Timestamp = laravel::now().into();
     let secs = now.as_second().saturating_sub(created_at.as_second());
     if secs < 60 {
-        return "Baru saja".to_owned();
+        return "Baru masuk".to_owned();
     }
     let mins = secs / 60;
     if mins < 60 {
@@ -312,23 +339,27 @@ fn build_row_view(
         } else if d == add_days(today, 1) {
             ("Pickup besok".to_owned(), false)
         } else {
-            (format!("Pickup {}", format_date_id(d)), false)
+            (format!("Pickup {}", format_date_short_id(d)), false)
         }
     } else {
         ("Pickup".to_owned(), false)
     };
 
     let (deadline_label, deadline_overdue, deadline_today) = if order.status.is_closed() {
-        (order.est_ready_date.map(format_date_id), false, false)
+        (order.est_ready_date.map(format_date_short_id), false, false)
     } else if let Some(d) = order.est_ready_date {
         if d < today {
-            (Some(format!("Lewat deadline · {}", format_date_id(d))), true, false)
+            (
+                Some(format!("Lewat deadline · {}", format_date_short_id(d))),
+                true,
+                false,
+            )
         } else if d == today {
             (Some("Deadline hari ini".to_owned()), false, true)
         } else if d == add_days(today, 1) {
             (Some("Deadline besok".to_owned()), false, false)
         } else {
-            (Some(format!("Est. {}", format_date_id(d))), false, false)
+            (Some(format!("Est. {}", format_date_short_id(d))), false, false)
         }
     } else {
         (None, false, false)
@@ -370,10 +401,55 @@ fn build_row_view(
         wa_templates,
     );
 
+    // Same wording as Next estReadyState / itemsSummary.
+    let (urgency_kind, urgency_label) = match order.est_ready_date {
+        None => ("none", String::new()),
+        Some(d) if d < today => {
+            let days = d.until(today).map_or(1, |s| s.get_days()).max(1);
+            ("overdue", format!("Lewat {days} hari"))
+        }
+        Some(d) if d == today => ("today", "Target hari ini".to_owned()),
+        Some(d) => ("upcoming", format!("Est. {}", format_date_short_id(d))),
+    };
+    let pickup_schedule_label = order.pickup_date.filter(|_| is_pickup).map(|d| {
+        let slot = order
+            .pickup_slot
+            .as_deref()
+            .map(|s| format!(", {}", slot_label(s)))
+            .unwrap_or_default();
+        format!("Pickup {}{slot}", format_date_short_id(d))
+    });
+    let lines: Vec<ItemLineView> = items
+        .iter()
+        .map(|i| ItemLineView {
+            pair_no: i.pair_no,
+            services_label: i
+                .services
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>()
+                .join(" + "),
+            price: i.price,
+            condition_note: i.condition_note.clone(),
+        })
+        .collect();
+    let mut brief: Vec<(String, usize)> = Vec::new();
+    for line in &lines {
+        match brief.iter_mut().find(|(k, _)| *k == line.services_label) {
+            Some((_, n)) => *n += 1,
+            None => brief.push((line.services_label.clone(), 1)),
+        }
+    }
+    let items_brief = brief
+        .iter()
+        .map(|(k, n)| format!("{n}× {k}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+
     let pay_status_str = match order.pay_status {
-        crate::models::PayStatus::BelumBayar => "belum_bayar",
-        crate::models::PayStatus::MenungguVerifikasi => "menunggu_verifikasi",
-        crate::models::PayStatus::Lunas => "lunas",
+        PayStatus::BelumBayar => "belum_bayar",
+        PayStatus::MenungguVerifikasi => "menunggu_verifikasi",
+        PayStatus::Lunas => "lunas",
     };
 
     OrderRowView {
@@ -404,7 +480,7 @@ fn build_row_view(
         price_note: order.price_note.clone(),
         customer_note: order.customer_note.clone(),
         est_days: order.est_days,
-        est_ready_label: order.est_ready_date.map(format_date_id),
+        est_ready_label: order.est_ready_date.map(format_date_short_id),
         deadline_label,
         deadline_overdue,
         deadline_today,
@@ -413,6 +489,17 @@ fn build_row_view(
         wa_href,
         next_stage,
         transitions,
+        est_ready_iso: order.est_ready_date.map(|d| d.to_string()),
+        overdue: order.est_ready_date.is_some_and(|d| d < today),
+        urgency_kind,
+        urgency_label,
+        pickup_schedule_label,
+        pickup_date_short: order.pickup_date.map(format_date_short_id),
+        items_brief,
+        voucher_code: order.voucher_code.clone(),
+        has_voucher: order.voucher_id.is_some(),
+        done_at_label: format_datetime_tz(order.completed_at.unwrap_or(order.created_at), tz),
+        lines,
     }
 }
 
@@ -496,14 +583,29 @@ pub async fn index(
         })
         .collect();
 
-    let stage_filters: Vec<StageOptionView> = stages
+    // Chips: active pipeline stages, plus any stage that still holds orders (Next activeStageTabs).
+    let stage_filters: Vec<StageChipView> = stages
         .iter()
-        .filter(|s| s.active && ACTIVE_STATUSES.contains(&s.key))
-        .map(|s| StageOptionView {
+        .filter(|s| ACTIVE_STATUSES.contains(&s.key))
+        .map(|s| StageChipView {
             key_str: s.key_str,
             label: s.label.clone(),
+            count: orders.iter().filter(|o| o.status_key == s.key_str).count(),
+            active: s.active,
         })
+        .filter(|c| c.active || c.count > 0)
         .collect();
+    let overdue_count = orders.iter().filter(|o| o.overdue).count();
+    let default_bulk = bulk_options
+        .iter()
+        .find(|s| s.key_str == "dicuci")
+        .or_else(|| {
+            bulk_options
+                .iter()
+                .find(|s| s.key_str != "diterima" && s.key_str != "batal")
+        })
+        .or(bulk_options.first())
+        .map_or("selesai", |s| s.key_str);
 
     Ok(view(
         "dashboard.orders.index",
@@ -512,7 +614,10 @@ pub async fn index(
             tabs,
             orders,
             bulk_options,
+            default_bulk,
             stage_filters,
+            overdue_count,
+            is_pro => scope.shop.is_pro(),
             filter_q => filter.q.unwrap_or_default(),
             filter_status => status_filter.map_or("", OrderStatus::key),
         },
@@ -601,12 +706,24 @@ pub async fn closed(Authenticated(user): Authenticated<User>, request: Request) 
         })
         .collect();
 
+    let closed_filters: Vec<StageChipView> = [OrderStatus::Selesai, OrderStatus::Ditolak, OrderStatus::Batal]
+        .into_iter()
+        .map(|st| StageChipView {
+            key_str: st.key(),
+            label: label_of(&stages, st),
+            count: orders.iter().filter(|o| o.status_key == st.key()).count(),
+            active: true,
+        })
+        .collect();
+
     Ok(view(
         "dashboard.orders.closed",
         data! {
             active_tab => "selesai",
             tabs,
             orders,
+            closed_filters,
+            is_pro => scope.shop.is_pro(),
         },
     ))
 }
@@ -623,7 +740,7 @@ pub async fn accept(
 
     let adjustment = if form.change_price.unwrap_or(false) {
         let Some(subtotal) = form.subtotal.filter(|v| (0..=100_000_000).contains(v)) else {
-            invalid!(subtotal => "Isi harga baru dalam rupiah (0 – 100.000.000).");
+            invalid!(subtotal => "Isi harga baru dalam rupiah.");
         };
         let reason = form.reason.as_deref().map(str::trim).unwrap_or("");
         let len = reason.chars().count();
@@ -642,7 +759,21 @@ pub async fn accept(
         return Ok(redirect!(incoming).with("error", "Order ini sudah diproses sebelumnya."));
     }
 
-    Ok(redirect!(incoming).with("status", format!("Order {} diterima.", order.code)))
+    let mut links = wa_toast_links(&scope, &[order.id], CustomerNoticeEvent::Diterima).await?;
+    for link in &mut links {
+        link.label = format!("Kirim WA {}", order.code);
+    }
+    links.push(ToastLink {
+        label: "Lihat di Order aktif".to_owned(),
+        href: "/order".to_owned(),
+        external: false,
+    });
+    Ok(redirect!(incoming)
+        .with(
+            "status",
+            format!("Order {} diterima dan dipindahkan ke Order aktif.", order.code),
+        )
+        .with("toast_links", links))
 }
 
 pub async fn reject(
@@ -666,7 +797,15 @@ pub async fn reject(
         return Ok(redirect!(incoming).with("error", "Order ini sudah diproses sebelumnya."));
     }
 
-    Ok(redirect!(incoming).with("status", format!("Order {} ditolak.", order.code)))
+    let customer = Customer::find_or_fail(order.customer_id).await?;
+    let links = [ToastLink {
+        label: format!("Chat {}", customer.name),
+        href: format!("https://wa.me/{}", customer.phone),
+        external: true,
+    }];
+    Ok(redirect!(incoming)
+        .with("status", format!("Order {} ditolak.", order.code))
+        .with("toast_links", links))
 }
 
 pub async fn update_status(
@@ -709,21 +848,102 @@ pub async fn update_status(
         };
     }
 
+    let back = if form.from.as_deref() == Some("detail") {
+        redirect!(show, id = order.id)
+    } else {
+        redirect!(index)
+    };
     match orders::update_order_statuses(&scope, &[order.id], to_status).await? {
-        Ok(0) => {
-            if form.from.as_deref() == Some("detail") {
-                return Ok(redirect!(show, id = order.id).with("status", "Status order tidak berubah."));
-            }
-            Ok(redirect!(index).with("status", "Status order tidak berubah."))
-        }
-        Ok(_) => {
-            let msg = format!("Order {} diperbarui.", order.code);
-            if form.from.as_deref() == Some("detail") {
-                return Ok(redirect!(show, id = order.id).with("status", msg));
-            }
-            Ok(redirect!(index).with("status", msg))
-        }
-        Err(msg) => invalid!(status => msg),
+        Ok(updated) => moved_redirect(back, &scope, &[order.id], to_status, updated).await,
+        Err(msg) => Ok(back.with("error", msg)),
+    }
+}
+
+#[derive(Serialize)]
+pub struct ToastLink {
+    pub label: String,
+    pub href: String,
+    pub external: bool,
+}
+
+fn notice_event_for_move(status: OrderStatus) -> Option<CustomerNoticeEvent> {
+    match status {
+        OrderStatus::Diterima => Some(CustomerNoticeEvent::Diterima),
+        OrderStatus::SiapDiambil => Some(CustomerNoticeEvent::SiapDiambil),
+        OrderStatus::Diantar => Some(CustomerNoticeEvent::Diantar),
+        OrderStatus::Selesai => Some(CustomerNoticeEvent::Selesai),
+        _ => None,
+    }
+}
+
+fn order_wa_link(order: &Order, shop: &Shop, templates: &ManualTemplates, event: CustomerNoticeEvent) -> String {
+    let mut items: Vec<OrderItem> = order.items.iter().cloned().collect();
+    items.sort_by_key(|i| i.pair_no);
+    build_manual_wa_link(
+        &order.customer.phone,
+        &CustomerNoticeInput {
+            event,
+            shop_name: &shop.name,
+            shop_slug: &shop.slug,
+            customer_name: &order.customer.name,
+            order_code: &order.code,
+            track_token: &order.track_token,
+            items_summary: &wa_summarize_items(&items),
+            total: order.total,
+            pay_status: if event == CustomerNoticeEvent::Lunas {
+                PayStatus::Lunas
+            } else {
+                order.pay_status
+            },
+            est_ready_date: order.est_ready_date,
+            include_stop_footer: false,
+        },
+        templates,
+    )
+}
+
+/// "Kirim WA" buttons for the toast after an action, one per order (Next toaster links).
+pub async fn wa_toast_links(
+    scope: &ShopScope,
+    ids: &[u64],
+    event: CustomerNoticeEvent,
+) -> laravel::Result<Vec<ToastLink>> {
+    let affected = Order::for_shop(scope)
+        .with(Order::customer)
+        .with(Order::items)
+        .filter(Order::id.is_in(ids.to_vec()))
+        .get()
+        .await?;
+    let templates = ManualTemplates::load(&scope.shop).await?;
+    Ok(affected
+        .iter()
+        .map(|o| ToastLink {
+            label: if affected.len() > 1 {
+                format!("Kirim WA {}", o.code)
+            } else {
+                "Kirim WA".to_owned()
+            },
+            href: order_wa_link(o, &scope.shop, &templates, event),
+            external: true,
+        })
+        .collect())
+}
+
+async fn moved_redirect(
+    back: Redirect,
+    scope: &ShopScope,
+    ids: &[u64],
+    to_status: OrderStatus,
+    updated: usize,
+) -> laravel::Result<Redirect> {
+    let label = label_of(&load_shop_stages(scope.shop_id).await?, to_status);
+    if updated == 0 {
+        return Ok(back.with("status", format!("Order terpilih sudah berstatus {label}.")));
+    }
+    let back = back.with("status", format!("{updated} order dipindahkan ke {label}."));
+    match notice_event_for_move(to_status) {
+        Some(event) => Ok(back.with("toast_links", wa_toast_links(scope, ids, event).await?)),
+        None => Ok(back),
     }
 }
 
@@ -755,15 +975,15 @@ pub async fn bulk_status(
     }
 
     match orders::update_order_statuses(&scope, &id_vec, to_status).await? {
-        Ok(updated) => Ok(redirect!(index).with("status", format!("{updated} order diperbarui."))),
-        Err(msg) => invalid!(status => msg),
+        Ok(updated) => moved_redirect(redirect!(index), &scope, &id_vec, to_status, updated).await,
+        Err(msg) => Ok(redirect!(index).with("error", msg)),
     }
 }
 
 pub async fn create_form(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<View> {
     let session = request.session()?;
     let scope = ShopScope::resolve_active(&user, session).await?;
-    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
+    dashboard::share_chrome(&request, &user, &scope, "").await?;
     head::merge(Head::new().title("Input order").robots(Robots::None));
 
     let services = Service::query()
@@ -797,13 +1017,13 @@ pub async fn store(
         scope.find_branch_or_fail(bid).await?
     } else {
         let Some(first) = Branch::for_shop(&scope).order_by(Branch::id.asc()).first().await? else {
-            invalid!(pairs => "Cabang toko belum tersedia.");
+            invalid!(form => "Cabang toko belum tersedia.");
         };
         first
     };
 
     let Some(normalized_phone) = normalize_whatsapp(&form.phone) else {
-        invalid!(phone => "Isi nomor WA aktif, misal 0812 3456 7890.");
+        invalid!(phone => "Isi nomor WA pelanggan yang valid, misal 0812 3456 7890.");
     };
 
     let services = Service::query()
@@ -876,18 +1096,32 @@ pub async fn store(
     };
 
     match created {
-        Ok(order) => Ok(redirect!(show, id = order.id)
-            .with("status", format!("Order {} dibuat dan langsung diterima.", order.code))),
+        // Next shows the result card in place of the form, with "Input order lagi".
+        Ok(order) => Ok(redirect!(create_form).with(
+            "staff_order_done",
+            StaffOrderDone {
+                code: order.code,
+                total: order.total,
+                est_ready_label: order.est_ready_date.map(format_date_short_id).unwrap_or_default(),
+            },
+        )),
         Err(rejected) => {
             cleanup_uploaded(&before_photos).await;
             match rejected {
                 OrderRejected::Voucher(msg) => invalid!(voucher_code => msg),
-                OrderRejected::QuotaFull => invalid!(pairs => format!(
+                OrderRejected::QuotaFull => invalid!(form => format!(
                     "Batas {FREE_ORDER_LIMIT} order bulan ini untuk cabang ini sudah tercapai. Upgrade ke Pro untuk order tanpa batas."
                 )),
             }
         }
     }
+}
+
+#[derive(Serialize)]
+struct StaffOrderDone {
+    code: String,
+    total: i32,
+    est_ready_label: String,
 }
 
 async fn cleanup_uploaded(paths: &[Option<String>]) {
@@ -984,7 +1218,7 @@ pub async fn show(
         .await?;
     user.authorize(OrderPolicy::view, &order).await?;
 
-    dashboard::share_chrome(&request, &user, &scope, "orders").await?;
+    dashboard::share_chrome(&request, &user, &scope, "").await?;
     head::merge(Head::new().title(format!("Order {}", order.code)).robots(Robots::None));
 
     let stages = load_shop_stages(scope.shop_id).await?;

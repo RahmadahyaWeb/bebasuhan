@@ -1,55 +1,46 @@
 {% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
 {% from "components.button" import button, link_button %}
-{% from "components.badge" import status_badge %}
+{% from "components.icon" import icon %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <h1 class="type-display">Layanan &amp; harga</h1>
-        <p class="type-body-sm mt-1 text-muted-foreground">
-            Urutan di sini sama dengan urutan di halaman toko.
-        </p>
-    </div>
-    {% call link_button(href="/layanan/baru", variant="primary", size="touch") %}
-        Tambah layanan
-    {% endcall %}
-</div>
+{% call page_header("Layanan", "Urutan di sini sama dengan urutan di halaman toko.", back_href="/pengaturan", back_label="Pengaturan") %}
+    {% call link_button(href="/layanan/baru", variant="primary", size="touch") %}Tambah layanan{% endcall %}
+{% endcall %}
 
 {% if services|length == 0 %}
-    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
-        <p class="type-title">Belum ada layanan</p>
-        <p class="type-body-sm mt-1 text-muted-foreground">Tambahkan layanan supaya pelanggan bisa pesan.</p>
+    <div class="rounded-xl bg-muted p-6 text-center">
+        <p class="font-medium">Belum ada layanan</p>
+        <p class="mt-1 text-muted-foreground">Tambahkan layanan supaya pelanggan bisa order.</p>
     </div>
 {% else %}
-    <ol class="divide-y divide-border rounded-2xl border border-border bg-card">
+    <ol class="divide-y divide-border border-y border-border">
         {% for s in services %}
-            <li class="flex items-center gap-3 p-4">
-                <a href="/layanan/{{ s.id }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                    <div class="size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+            <li class="flex items-center gap-3 py-3">
+                <a href="/layanan/{{ s.id }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <div class="size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
                         {% if s.photo %}
                             <img src="{{ image_url(s.photo) }}" alt="" width="56" height="56" class="size-full object-cover" loading="lazy">
                         {% endif %}
                     </div>
                     <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="truncate type-title">{{ s.name }}</p>
-                            {% if not s.active %}
-                                {{ status_badge("Nonaktif", tone="muted") }}
-                            {% endif %}
-                        </div>
-                        <p class="type-body-sm mt-0.5 text-muted-foreground tabular-nums">
+                        <p class="truncate font-medium">{{ s.name }}</p>
+                        <p class="text-sm text-muted-foreground tabular-nums">
                             {{ s.price|rupiah }} · {{ s.est_days }} hari
+                            {%- if not s.active %}
+                                <span class="ml-2 rounded-full border border-border px-2 py-0.5 text-foreground">Nonaktif</span>
+                            {%- endif %}
                         </p>
                     </div>
                 </a>
                 <form method="POST" action="/layanan/{{ s.id }}/urutan" class="flex shrink-0 gap-1">
                     {{ csrf_field() }}
-                    <button type="submit" name="dir" value="up" {% if loop.first %}disabled{% endif %} aria-label="Naikkan {{ s.name }}" class="inline-flex size-11 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">
-                        ↑
-                    </button>
-                    <button type="submit" name="dir" value="down" {% if loop.last %}disabled{% endif %} aria-label="Turunkan {{ s.name }}" class="inline-flex size-11 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">
-                        ↓
-                    </button>
+                    {% call button(variant="ghost", size="icon-touch", type="submit", attrs={"name": "dir", "value": "up", "disabled": (true if loop.first else false), "aria-label": "Naikkan " ~ s.name}) %}
+                        {{ icon("chevron-up", "size-4") }}
+                    {% endcall %}
+                    {% call button(variant="ghost", size="icon-touch", type="submit", attrs={"name": "dir", "value": "down", "disabled": (true if loop.last else false), "aria-label": "Turunkan " ~ s.name}) %}
+                        {{ icon("chevron-down", "size-4") }}
+                    {% endcall %}
                 </form>
             </li>
         {% endfor %}

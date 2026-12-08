@@ -1,51 +1,40 @@
 {% extends "layouts.dashboard" %}
-{% from "components.button" import link_button %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button, link_button %}
+{% from "components.icon" import icon %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <h1 class="type-display">Galeri before-after</h1>
-        <p class="type-body-sm mt-1 text-muted-foreground">
-            Pasangan foto sebelum dan sesudah untuk meyakinkan calon pelanggan.
-        </p>
-    </div>
-    {% call link_button(href="/galeri/baru", variant="primary", size="touch") %}
-        Tambah pasangan foto
-    {% endcall %}
-</div>
+{% call page_header("Galeri", "Foto sebelum dan sesudah dari toko kamu sendiri. Tampil di halaman toko dengan urutan ini.", back_href="/pengaturan", back_label="Pengaturan") %}
+    {% call link_button(href="/galeri/baru", variant="primary", size="touch") %}Tambah foto{% endcall %}
+{% endcall %}
 
 {% if items|length == 0 %}
-    <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
-        <p class="type-title">Belum ada foto before-after</p>
-        <p class="type-body-sm mt-1 text-muted-foreground">Unggah hasil kerja terbaikmu supaya tampil di halaman toko.</p>
+    <div class="rounded-xl bg-muted p-6 text-center">
+        <p class="font-medium">Galeri masih kosong</p>
+        <p class="mt-1 text-muted-foreground">Foto hasil cuci bikin pelanggan lebih yakin order.</p>
     </div>
 {% else %}
-    <ol class="grid gap-4 sm:grid-cols-2">
+    <ol class="divide-y divide-border border-y border-border">
         {% for g in items %}
-            <li class="space-y-3 rounded-2xl border border-border bg-card p-3">
-                <a href="/galeri/{{ g.id }}" class="block space-y-2 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <div class="relative">
-                            <img src="{{ image_url(g.before_photo) }}" alt="Sebelum" class="aspect-square w-full rounded-xl bg-muted object-cover" loading="lazy">
-                            <span class="absolute top-2 left-2 rounded-full bg-background/90 px-2 py-0.5 text-[12px] font-medium">Sebelum</span>
-                        </div>
-                        <div class="relative">
-                            <img src="{{ image_url(g.after_photo) }}" alt="Sesudah" class="aspect-square w-full rounded-xl bg-muted object-cover" loading="lazy">
-                            <span class="absolute top-2 left-2 rounded-full bg-background/90 px-2 py-0.5 text-[12px] font-medium">Sesudah</span>
-                        </div>
+            <li class="flex items-center gap-3 py-3">
+                <a href="/galeri/{{ g.id }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <div class="flex shrink-0 gap-1">
+                        <img src="{{ image_url(g.before_photo) }}" alt="" loading="lazy" class="size-14 rounded-lg bg-muted object-cover">
+                        <img src="{{ image_url(g.after_photo) }}" alt="" loading="lazy" class="size-14 rounded-lg bg-muted object-cover">
                     </div>
-                    {% if g.caption %}
-                        <p class="type-body-sm text-foreground">{{ g.caption }}</p>
-                    {% endif %}
+                    <p class="min-w-0 truncate">
+                        {% if g.caption %}{{ g.caption }}{% else %}<span class="text-muted-foreground">Tanpa keterangan</span>{% endif %}
+                    </p>
                 </a>
-                <div class="flex items-center justify-between border-t border-border pt-2">
-                    <a href="/galeri/{{ g.id }}" class="type-body-sm font-medium underline underline-offset-4">Edit</a>
-                    <form method="POST" action="/galeri/{{ g.id }}/urutan" class="flex gap-1">
-                        {{ csrf_field() }}
-                        <button type="submit" name="dir" value="up" {% if loop.first %}disabled{% endif %} aria-label="Naikkan" class="inline-flex size-10 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">↑</button>
-                        <button type="submit" name="dir" value="down" {% if loop.last %}disabled{% endif %} aria-label="Turunkan" class="inline-flex size-10 items-center justify-center rounded-full border border-border text-sm hover:bg-muted disabled:opacity-40">↓</button>
-                    </form>
-                </div>
+                <form method="POST" action="/galeri/{{ g.id }}/urutan" class="flex shrink-0 gap-1">
+                    {{ csrf_field() }}
+                    {% call button(variant="ghost", size="icon-touch", type="submit", attrs={"name": "dir", "value": "up", "disabled": (true if loop.first else false), "aria-label": "Naikkan foto " ~ loop.index}) %}
+                        {{ icon("chevron-up", "size-4") }}
+                    {% endcall %}
+                    {% call button(variant="ghost", size="icon-touch", type="submit", attrs={"name": "dir", "value": "down", "disabled": (true if loop.last else false), "aria-label": "Turunkan foto " ~ loop.index}) %}
+                        {{ icon("chevron-down", "size-4") }}
+                    {% endcall %}
+                </form>
             </li>
         {% endfor %}
     </ol>

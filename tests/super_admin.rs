@@ -410,25 +410,31 @@ async fn suspending_closes_the_shop_for_owner_staff_and_customers_but_not_tracki
             .header("host", APP_HOST)
             .acting_as(user)
             .await
-            .assert_forbidden();
+            .assert_redirect_to("/ditangguhkan");
     }
     app.get("/pengaturan")
         .header("host", APP_HOST)
         .acting_as(&fx.owner)
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/ditangguhkan");
     // No way around it through the new-shop wizard either.
     for user in [&fx.owner, &fx.staff] {
         app.get("/")
             .header("host", APP_HOST)
             .acting_as(user)
             .await
-            .assert_forbidden();
+            .assert_redirect_to("/ditangguhkan");
         app.get("/mulai")
             .header("host", APP_HOST)
             .acting_as(user)
             .await
-            .assert_forbidden();
+            .assert_redirect_to("/ditangguhkan");
+        app.get("/ditangguhkan")
+            .header("host", APP_HOST)
+            .acting_as(user)
+            .await
+            .assert_ok()
+            .assert_see("Toko sedang ditangguhkan");
     }
     app.post("/mulai")
         .header("host", APP_HOST)
@@ -642,7 +648,7 @@ async fn owners_request_standees_and_the_admin_works_the_queue(app: Application)
         .header("host", APP_HOST)
         .acting_as(&fx.staff)
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/");
     app.post("/ulasan/standee")
         .header("host", APP_HOST)
         .acting_as(&fx.owner)

@@ -1,0 +1,14 @@
+{% extends "layouts.auth" %}
+{% from "components.button" import button %}
+
+{% block heading %}Toko sedang ditangguhkan{% endblock %}
+{% block subheading %}
+<p class="text-muted-foreground">Bebasuhan menangguhkan toko ini, jadi dashboard, halaman toko, dan order online sedang tutup. Link lacak pelanggan tetap jalan. Hubungi Bebasuhan lewat WA untuk penjelasan.</p>
+{% endblock %}
+
+{% block content %}
+<form method="POST" action="/keluar">
+    {{ csrf_field() }}
+    {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full"}) %}Keluar{% endcall %}
+</form>
+{% endblock %}

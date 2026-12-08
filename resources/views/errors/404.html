@@ -1,0 +1,24 @@
+{% extends "layouts.app" %}
+{% from "components.button" import button_class, link_button %}
+
+{#- Mirrors the Next app's not-found pages; handlers::not_found_page picks a variant. -#}
+{% block body %}
+{% if variant is defined and variant == "label" %}
+    <main class="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 class="font-heading text-2xl font-semibold">Label tidak ditemukan</h1>
+        <p class="text-sm text-muted-foreground">Order ini tidak ada, atau fitur cetak label QR hanya tersedia di paket Pro.</p>
+        {% call link_button(href="/order", attrs={"class": "mt-2"}) %}Kembali ke daftar order{% endcall %}
+    </main>
+{% elif variant is defined and variant == "track" %}
+    <main class="flex min-h-svh flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 class="font-heading text-3xl font-semibold">Order tidak ditemukan</h1>
+        <p class="max-w-sm text-muted-foreground">Link lacak ini mungkin salah ketik atau sudah tidak berlaku.</p>
+        <a href="/" data-slot="button" class="{{ button_class("primary", "") }} mt-2 h-12 gap-2 px-6 text-base!">Kembali ke halaman toko</a>
+    </main>
+{% else %}
+    <main class="flex min-h-svh flex-col items-center justify-center gap-2 px-4 text-center">
+        <h1 class="font-heading text-3xl font-semibold">Halaman tidak ditemukan</h1>
+        <p class="max-w-sm text-muted-foreground">Alamatnya mungkin salah ketik, atau tokonya belum terdaftar di Bebasuhan.</p>
+    </main>
+{% endif %}
+{% endblock %}

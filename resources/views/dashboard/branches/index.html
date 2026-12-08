@@ -1,55 +1,92 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header %}
+{% from "components.button" import button %}
+{% from "components.icon" import icon %}
 {% from "components.input" import field %}
 
 {% block content %}
-{{ page_header("Cabang", "Kelola cabang toko, alamat, dan nomor WhatsApp masing-masing outlet.", "/pengaturan", "Pengaturan") }}
+{{ page_header("Cabang", "Kelola cabang toko, alamat, dan nomor WhatsApp masing-masing outlet.", back_href="/pengaturan", back_label="Pengaturan") }}
 
-<ul class="grid gap-3">
-    {% for b in branches %}
-        <li class="rounded-2xl border border-border bg-card p-4">
-            <details>
-                <summary class="flex cursor-pointer list-none flex-wrap items-start justify-between gap-2">
-                    <span class="min-w-0">
-                        <span class="block font-semibold">{{ b.name }}</span>
-                        <span class="block text-sm text-muted-foreground">{{ b.address or "Alamat belum diisi" }}</span>
-                        <span class="block text-xs text-muted-foreground tabular-nums">{{ b.order_count }} order{% if b.whatsapp %} · WA {{ b.whatsapp }}{% endif %}</span>
-                    </span>
-                    <span class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium">Ubah</span>
-                </summary>
-                <form method="POST" action="/cabang/{{ b.id }}" class="mt-4 grid gap-4 border-t border-border pt-4">
-                    {{ csrf_field() }}
-                    {{ field(name="name", id="name-" ~ b.id, label="Nama cabang", value=b.name, attrs={"required": true, "maxlength": "100"}) }}
-                    {{ field(name="address", id="address-" ~ b.id, label="Alamat (opsional)", value=(b.address or ""), attrs={"maxlength": "300"}) }}
-                    {{ field(name="whatsapp", id="whatsapp-" ~ b.id, label="Nomor WhatsApp (opsional)", type="tel", value=(b.whatsapp or ""), attrs={"inputmode": "tel", "placeholder": "081234567890"}) }}
-                    <div class="flex flex-wrap gap-2">
-                        <button type="submit" class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">Simpan cabang</button>
+<div class="grid gap-8">
+    <section aria-labelledby="branch-list-heading">
+        <div class="flex items-baseline justify-between gap-3">
+            <h2 id="branch-list-heading" class="font-heading text-xl font-semibold tracking-tight">
+                Daftar cabang ({{ branches|length }})
+            </h2>
+            {% if branches|length > 1 %}
+                <span class="text-sm text-muted-foreground">Ganti cabang aktif dari menu navigasi.</span>
+            {% endif %}
+        </div>
+
+        <ul class="mt-3 grid gap-4">
+            {% for b in branches %}
+                <li class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="font-heading text-lg font-semibold tracking-tight">{{ b.name }}</h3>
+                            <p class="mt-0.5 text-sm text-muted-foreground tabular-nums">
+                                {{ b.order_count ~ " order tercatat" if b.order_count > 0 else "Belum ada order" }}
+                            </p>
+                        </div>
+                        {% if branches|length > 1 and b.order_count == 0 %}
+                            <form method="POST" action="/cabang/{{ b.id }}/hapus" data-confirm="Hapus cabang {{ b.name }}? Cabang ini belum memiliki order dan akan dihapus dari daftar cabang toko.">
+                                {{ csrf_field() }}
+                                {% call button(variant="destructive", size="touch", type="submit") %}Hapus{% endcall %}
+                            </form>
+                        {% endif %}
                     </div>
-                </form>
-                {% if branches|length > 1 and b.order_count == 0 %}
-                    <form method="POST" action="/cabang/{{ b.id }}/hapus" data-confirm="Hapus cabang {{ b.name }}?" class="mt-2">
-                        {{ csrf_field() }}
-                        <button type="submit" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium text-destructive hover:bg-muted">Hapus cabang</button>
-                    </form>
-                {% endif %}
-            </details>
-        </li>
-    {% endfor %}
-</ul>
 
-{% if can_add %}
-    <form method="POST" action="/cabang" class="grid gap-4 rounded-2xl border border-dashed border-border p-4">
-        {{ csrf_field() }}
-        <h2 class="font-heading text-lg font-semibold">Tambah cabang</h2>
-        {{ field(name="name", label="Nama cabang", value=old("name", ""), attrs={"required": true, "maxlength": "100", "placeholder": "Misal Cabang Banjarbaru"}) }}
-        {{ field(name="address", label="Alamat (opsional)", value=old("address", ""), attrs={"maxlength": "300"}) }}
-        {{ field(name="whatsapp", label="Nomor WhatsApp (opsional)", type="tel", value=old("whatsapp", ""), attrs={"inputmode": "tel", "placeholder": "081234567890"}) }}
-        <div><button type="submit" class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">Tambah cabang</button></div>
-    </form>
-{% else %}
-    <div class="rounded-2xl border border-border bg-muted/40 p-5">
-        <p class="font-semibold">Paket Gratis maksimal 1 cabang</p>
-        <p class="mt-1 text-sm text-muted-foreground">Upgrade ke Pro untuk menambah cabang dan memakai filter per cabang.</p>
-    </div>
-{% endif %}
+                    <form method="POST" action="/cabang/{{ b.id }}" class="mt-4 space-y-5" novalidate>
+                        {{ csrf_field() }}
+                        {{ field(name="name", id="branch-name-" ~ b.id, label="Nama cabang", value=b.name, attrs={"maxlength": "100"}) }}
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            {{ field(name="whatsapp", id="branch-wa-" ~ b.id, label="Nomor WhatsApp cabang", type="tel", value=(b.whatsapp or ""), attrs={"inputmode": "tel", "placeholder": "081234567890"}) }}
+                            {{ field(name="address", id="branch-addr-" ~ b.id, label="Alamat cabang", value=(b.address or ""), attrs={"maxlength": "300", "placeholder": "Jalan, kelurahan, kota"}) }}
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            {% call button(variant="primary", size="touch", type="submit") %}Simpan cabang{% endcall %}
+                            {% if b.order_count > 0 %}
+                                <span class="text-[13px] leading-4 text-muted-foreground">Cabang dengan riwayat order tidak bisa dihapus.</span>
+                            {% endif %}
+                        </div>
+                    </form>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section aria-labelledby="add-branch-heading" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+                {{ icon("building2", "size-5") }}
+            </span>
+            <div class="min-w-0">
+                <h2 id="add-branch-heading" class="font-heading text-xl font-semibold tracking-tight">Tambah cabang baru</h2>
+                <p class="mt-1 text-sm text-muted-foreground">Kelola beberapa outlet dari satu akun. Order, pembayaran, dan staf bisa disaring per cabang atau dilihat sekaligus.</p>
+            </div>
+        </div>
+
+        {% if not can_add %}
+            <div class="mt-4 rounded-xl border border-border bg-muted/40 p-4">
+                <p class="font-medium text-foreground">Paket Gratis mencakup 1 cabang</p>
+                <p class="mt-1 text-sm text-muted-foreground">Upgrade ke paket Pro untuk menambah cabang baru dan memisahkan operasional antar cabang.</p>
+            </div>
+        {% else %}
+            <form method="POST" action="/cabang" class="mt-5 space-y-5" novalidate>
+                {{ csrf_field() }}
+                {{ field(name="name", id="new-branch-name", label="Nama cabang", value=old("name", ""), attrs={"maxlength": "100", "placeholder": "Contoh: Cabang Selatan"}) }}
+                <div class="grid gap-4 sm:grid-cols-2">
+                    {{ field(name="whatsapp", id="new-branch-wa", label="Nomor WhatsApp cabang", type="tel", value=old("whatsapp", ""), description="Opsional. Bisa diisi nomor kasir cabang.", attrs={"inputmode": "tel", "placeholder": "081234567890"}) }}
+                    {{ field(name="address", id="new-branch-addr", label="Alamat cabang", value=old("address", ""), attrs={"maxlength": "300", "placeholder": "Jalan, kelurahan, kota"}) }}
+                </div>
+                <div>
+                    {% call button(variant="primary", size="touch", type="submit") %}
+                        {{ icon("plus", "size-4") }}
+                        Tambah cabang
+                    {% endcall %}
+                </div>
+            </form>
+        {% endif %}
+    </section>
+</div>
 {% endblock %}

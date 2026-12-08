@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header %}
 {% from "components.button" import button %}
+{% from "components.icon" import icon %}
 
 {% block content %}
     {{ page_header("Paket & tagihan", "Paket toko kamu, tagihan Pro, dan riwayat pembayaran.") }}
@@ -12,8 +13,8 @@
     </section>
 
     {% if open and open.status == "menunggu_bayar" %}
-        <section aria-labelledby="invoice-heading">
-            <h2 id="invoice-heading" class="font-heading text-xl font-semibold tracking-tight">Tagihan {{ open.number }}</h2>
+        <section aria-labelledby="invoice-heading" class="pt-2">
+            <h2 id="invoice-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Tagihan {{ open.number }}</h2>
             <div class="mt-3 rounded-2xl border border-foreground bg-card p-5">
                 <p class="text-sm text-muted-foreground tabular-nums">{{ open.period_label }} · {{ open.unit_price|rupiah }} × {{ open.branch_count }} cabang</p>
                 <p class="mt-1 font-heading text-[32px] leading-10 font-semibold tabular-nums select-text">{{ open.total|rupiah }}</p>
@@ -76,15 +77,15 @@
     {% endif %}
 
     {% if open and open.status == "menunggu_verifikasi" %}
-        <section role="status" class="rounded-2xl border border-foreground bg-card p-5">
+        <section role="status" class="mt-2 rounded-2xl border border-foreground bg-card p-5">
             <p class="font-semibold">Bukti bayar sedang dicek</p>
             <p class="mt-1 max-w-prose text-sm text-muted-foreground tabular-nums">
                 Tagihan {{ open.number }} · {{ open.total|rupiah }}{% if open.proof_uploaded_label %} · dikirim {{ open.proof_uploaded_label }}{% endif %}. Pro aktif setelah Bebasuhan mencocokkan mutasi, biasanya kurang dari 12 jam.
             </p>
         </section>
     {% else %}
-        <section aria-labelledby="upgrade-heading">
-            <h2 id="upgrade-heading" class="font-heading text-xl font-semibold tracking-tight">
+        <section aria-labelledby="upgrade-heading" class="pt-2">
+            <h2 id="upgrade-heading" class="font-heading text-[20px] leading-[26px] font-semibold">
                 {% if open %}Ubah pilihan tagihan{% elif pro %}Perpanjang Pro{% else %}Upgrade ke Pro{% endif %}
             </h2>
             <p class="mt-1 max-w-prose text-sm text-muted-foreground">
@@ -127,11 +128,12 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <label for="branch-count" class="font-semibold">Jumlah cabang</label>
+                        <p id="branch-count-label" class="font-semibold">Jumlah cabang</p>
                         <p id="branch-count-hint" class="text-sm text-muted-foreground">Minimal {{ min_branches }}, sesuai cabang toko sekarang.</p>
                     </div>
-                    <div class="flex items-center gap-1">
-                        <button type="button" data-branch-step="-1" aria-label="Kurangi cabang" class="hidden size-11 items-center justify-center rounded-full border border-border bg-background text-lg transition-colors select-none hover:bg-muted disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">−</button>
+                    <div class="flex items-center gap-1" role="group" aria-labelledby="branch-count-label">
+                        <button type="button" data-branch-step="-1" aria-label="Kurangi cabang" class="hidden size-11 items-center justify-center rounded-full border border-border bg-background transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.94] disabled:pointer-events-none disabled:opacity-40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{{ icon("minus", "size-4") }}</button>
+                        <output data-branch-output class="hidden w-10 text-center text-base font-semibold tabular-nums" aria-live="polite">{{ old('branch_count', min_branches) }}</output>
                         <input
                             id="branch-count"
                             type="number"
@@ -146,7 +148,7 @@
                             {% if error('branch_count') %}aria-invalid="true"{% endif %}
                             class="h-11 w-20 rounded-xl border border-input bg-background px-2 text-center text-base font-semibold tabular-nums"
                         >
-                        <button type="button" data-branch-step="1" aria-label="Tambah cabang" class="hidden size-11 items-center justify-center rounded-full border border-border bg-background text-lg transition-colors select-none hover:bg-muted disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">+</button>
+                        <button type="button" data-branch-step="1" aria-label="Tambah cabang" class="hidden size-11 items-center justify-center rounded-full border border-border bg-background transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.94] disabled:pointer-events-none disabled:opacity-40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{{ icon("plus", "size-4") }}</button>
                     </div>
                 </div>
 
@@ -168,8 +170,8 @@
     {% endif %}
 
     {% if history %}
-        <section aria-labelledby="history-heading">
-            <h2 id="history-heading" class="font-heading text-xl font-semibold tracking-tight">Riwayat tagihan</h2>
+        <section aria-labelledby="history-heading" class="pt-4">
+            <h2 id="history-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Riwayat tagihan</h2>
             <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
                 {% for inv in history %}
                     <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5">

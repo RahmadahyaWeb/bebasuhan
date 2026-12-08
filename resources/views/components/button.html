@@ -1,43 +1,36 @@
+{#- Same variants and sizes as the Next app's components/ui/button.tsx ("primary" = Next "default"). -#}
+{% macro button_class(variant="primary", size="touch") -%}
+group/button inline-flex shrink-0 items-center justify-center rounded-full border bg-clip-padding text-sm font-medium whitespace-nowrap transition-[transform,background-color,color,border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4
+{%- if variant != "outline" %} border-transparent{% endif %}
+{%- if variant == "primary" or variant == "default" %} bg-primary text-primary-foreground hover:bg-primary/80
+{%- elif variant == "brand" %} bg-brand text-brand-foreground hover:bg-brand/80
+{%- elif variant == "outline" %} border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground
+{%- elif variant == "secondary" %} bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground
+{%- elif variant == "ghost" %} hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground
+{%- elif variant == "destructive" %} bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20
+{%- elif variant == "link" %} text-primary underline-offset-4 hover:underline
+{%- endif %}
+{%- if size == "default" %} h-8 gap-1.5 px-2.5
+{%- elif size == "xs" %} h-6 gap-1 rounded-full px-2 text-xs [&_svg:not([class*='size-'])]:size-3
+{%- elif size == "sm" %} h-7 gap-1 rounded-full px-2.5 text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5
+{%- elif size == "lg" %} h-9 gap-1.5 px-2.5
+{%- elif size == "touch" %} h-11 gap-2 px-5 text-base!
+{%- elif size == "icon" %} size-8
+{%- elif size == "icon-xs" %} size-6 rounded-full [&_svg:not([class*='size-'])]:size-3
+{%- elif size == "icon-sm" %} size-7 rounded-full
+{%- elif size == "icon-lg" %} size-9
+{%- elif size == "icon-touch" %} size-11
+{%- endif %}
+{%- endmacro %}
+
 {% macro button(variant="primary", size="touch", type="button", attrs={}) -%}
-    <button {{ attributes(attrs).merge(
-        type=type,
-        class=[
-            "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
-            {
-                "bg-primary text-primary-foreground hover:bg-primary/90": variant == "primary",
-                "bg-brand text-brand-foreground hover:opacity-90": variant == "brand",
-                "border border-input bg-background text-foreground hover:bg-accent": variant == "outline",
-                "bg-transparent text-foreground hover:bg-accent": variant == "ghost",
-                "bg-destructive text-white hover:bg-destructive/90": variant == "destructive",
-                "h-11 px-5 text-base": size == "touch",
-                "h-12 px-6 text-base font-semibold": size == "lg",
-                "h-9 px-3.5 text-sm": size == "sm",
-                "size-11": size == "icon"
-            }
-        ]
-    ) }}>
+    <button {{ attributes(attrs).merge(type=type, class=button_class(variant, size)) }} data-slot="button">
         {{ caller() }}
     </button>
 {%- endmacro %}
 
 {% macro link_button(href, variant="primary", size="touch", attrs={}) -%}
-    <a {{ attributes(attrs).merge(
-        href=href,
-        class=[
-            "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            {
-                "bg-primary text-primary-foreground hover:bg-primary/90": variant == "primary",
-                "bg-brand text-brand-foreground hover:opacity-90": variant == "brand",
-                "border border-input bg-background text-foreground hover:bg-accent": variant == "outline",
-                "bg-transparent text-foreground hover:bg-accent": variant == "ghost",
-                "bg-destructive text-white hover:bg-destructive/90": variant == "destructive",
-                "h-11 px-5 text-base": size == "touch",
-                "h-12 px-6 text-base font-semibold": size == "lg",
-                "h-9 px-3.5 text-sm": size == "sm",
-                "size-11": size == "icon"
-            }
-        ]
-    ) }}>
+    <a {{ attributes(attrs).merge(href=href, class=button_class(variant, size)) }} data-slot="button">
         {{ caller() }}
     </a>
 {%- endmacro %}

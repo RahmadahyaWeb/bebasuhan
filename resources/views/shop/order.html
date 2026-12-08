@@ -2,6 +2,7 @@
 {% from "components.button" import button, link_button %}
 {% from "components.input" import field, textarea %}
 {% from "components.banner" import error_summary %}
+{% from "components.icon" import icon %}
 
 {% block theme_color %}#ffffff{% endblock %}
 
@@ -42,21 +43,22 @@
         >
             {{ csrf_field() }}
 
-            <header class="sticky top-0 z-20 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-                <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
+            <header class="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+                <div class="mx-auto flex h-14 max-w-2xl items-center gap-2 px-4">
                     <button
                         type="button"
                         data-order-back
-                        class="inline-flex min-h-11 items-center text-sm font-medium text-foreground"
+                        aria-label="Kembali"
+                        class="-ml-2 inline-flex size-11 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-muted active:scale-[0.95]"
                     >
-                        ← Kembali
+                        {{ icon("arrow-left", "size-5") }}
                     </button>
-                    <div class="text-right">
-                        <p class="truncate text-xs font-medium text-muted-foreground">{{ shop_name }}</p>
-                        <p data-step-indicator class="type-label font-semibold tabular-nums">Langkah {{ initial_step }} dari 3</p>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-[13px] leading-4 font-medium text-muted-foreground">{{ shop_name }}</p>
+                        <p data-step-indicator class="text-sm leading-5 font-semibold tabular-nums">Langkah {{ initial_step }} dari 3</p>
                     </div>
                 </div>
-                <div class="h-1 w-full bg-muted">
+                <div class="h-0.5 w-full bg-muted" aria-hidden="true">
                     <div
                         data-step-progress
                         class="h-full bg-brand transition-[width] duration-200 ease-out"
@@ -81,8 +83,8 @@
                 {# Step 1: Select services & pair quantities #}
                 <section data-order-step="1" class="space-y-4">
                     <div>
-                        <h1 class="type-headline">Pilih layanan</h1>
-                        <p class="type-body-sm mt-1 text-muted-foreground">Harga per pasang sepatu.</p>
+                        <h1 class="font-heading text-[24px] leading-[32px] font-semibold tracking-[-0.01em]">Pilih layanan</h1>
+                        <p class="mt-1 text-sm leading-5 text-muted-foreground">Harga per pasang. Tambah sesuai jumlah sepatu yang mau dicuci.</p>
                     </div>
 
                     <ul class="grid gap-3">
@@ -105,32 +107,42 @@
                                         <p class="mt-1 type-title tabular-nums">{{ s.price|rupiah }}</p>
                                     </div>
                                 </div>
-                                <div class="flex shrink-0 items-center gap-2">
+                                <input
+                                    type="hidden"
+                                    name="quantities[{{ s.id }}]"
+                                    value="{{ default_qty }}"
+                                    data-qty-input
+                                >
+                                <button
+                                    type="button"
+                                    data-qty-add
+                                    aria-label="Tambah {{ s.name }}"
+                                    class="{{ 'hidden ' if default_qty > 0 else 'inline-flex ' }}h-11 shrink-0 items-center rounded-full border border-border bg-background px-4 text-sm font-medium transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] disabled:opacity-40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                >
+                                    Tambah
+                                </button>
+                                <div
+                                    data-qty-stepper
+                                    role="group"
+                                    aria-label="Jumlah {{ s.name }}"
+                                    class="{{ 'flex ' if default_qty > 0 else 'hidden ' }}shrink-0 items-center gap-1"
+                                >
                                     <button
                                         type="button"
                                         data-qty-dec
                                         aria-label="Kurangi {{ s.name }}"
-                                        class="inline-flex size-11 items-center justify-center rounded-full border border-border bg-background text-lg font-medium hover:bg-muted"
+                                        class="inline-flex size-11 items-center justify-center rounded-full border border-border bg-background transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.95] disabled:opacity-40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                     >
-                                        −
+                                        {{ icon("minus", "size-4") }}
                                     </button>
-                                    <input
-                                        type="number"
-                                        name="quantities[{{ s.id }}]"
-                                        value="{{ default_qty }}"
-                                        min="0"
-                                        max="{{ max_qty }}"
-                                        aria-label="Jumlah pasang {{ s.name }}"
-                                        data-qty-input
-                                        class="h-11 w-12 rounded-xl border border-input bg-background text-center text-base font-semibold tabular-nums"
-                                    >
+                                    <output data-qty-display class="w-8 text-center text-base font-semibold tabular-nums" aria-live="polite">{{ default_qty }}</output>
                                     <button
                                         type="button"
                                         data-qty-inc
-                                        aria-label="Tambah {{ s.name }}"
-                                        class="inline-flex size-11 items-center justify-center rounded-full border border-border bg-background text-lg font-medium hover:bg-muted"
+                                        aria-label="Tambah satu {{ s.name }}"
+                                        class="inline-flex size-11 items-center justify-center rounded-full border border-border bg-background transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.95] disabled:opacity-40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                     >
-                                        +
+                                        {{ icon("plus", "size-4") }}
                                     </button>
                                 </div>
                             </li>

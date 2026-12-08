@@ -1,102 +1,124 @@
 {% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
 {% from "components.button" import button %}
-{% from "components.input" import field, textarea %}
+{% from "components.input" import field, input %}
+
+{% macro photo_input(name, label, remove_name, current_key, err_key) -%}
+    <div>
+        <span class="text-sm font-medium">{{ label }}</span>
+        <div class="mt-2 flex items-center gap-4" data-photo-input>
+            <div class="size-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {% if current_key %}
+                    <img src="{{ image_url(current_key) }}" alt="" data-photo-preview class="size-full object-cover">
+                {% else %}
+                    <img src="" alt="" data-photo-preview hidden class="size-full object-cover">
+                {% endif %}
+            </div>
+            <div class="flex min-w-0 flex-col items-start gap-2">
+                <label class="inline-flex h-11 cursor-pointer items-center rounded-full border border-border px-5 font-medium transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                    <span data-photo-label>{{ "Ganti foto" if current_key else "Pilih foto" }}</span>
+                    <input
+                        type="file"
+                        name="{{ name }}"
+                        accept="image/*"
+                        data-photo-file
+                        class="sr-only"
+                        {% if error(err_key) %}aria-invalid="true" aria-describedby="{{ err_key }}-error"{% endif %}
+                    >
+                </label>
+                {% if current_key %}
+                    <label class="flex min-h-11 items-center gap-2 text-sm" data-photo-remove-wrap>
+                        <input type="checkbox" name="{{ remove_name }}" value="on" data-photo-remove class="size-5 accent-primary">
+                        Hapus foto
+                    </label>
+                {% endif %}
+                <span class="text-sm text-muted-foreground">JPG, PNG, atau WebP, maksimal 5 MB.</span>
+            </div>
+        </div>
+        {% if error(err_key) %}
+            <p id="{{ err_key }}-error" class="mt-2 type-body-sm text-destructive" role="alert">{{ error(err_key) }}</p>
+        {% endif %}
+    </div>
+{%- endmacro %}
 
 {% block content %}
-<div>
-    <h1 class="type-display">Profil &amp; banner toko</h1>
-    <p class="type-body-sm mt-1 text-muted-foreground">
-        Tampil di halaman publik {{ shop.slug }}.{{ root_domain }}.
-    </p>
-</div>
+{{ page_header("Profil toko", "Yang dilihat pelanggan di halaman toko kamu.", back_href="/pengaturan", back_label="Pengaturan") }}
 
-<form method="POST" action="/profil" enctype="multipart/form-data" class="max-w-2xl space-y-5 rounded-2xl border border-border bg-card p-5">
+<form method="POST" action="/profil" enctype="multipart/form-data" class="flex w-full flex-col gap-5" novalidate>
     {{ csrf_field() }}
 
-    <div class="grid gap-4 sm:grid-cols-2">
-        {{ field(name="name", label="Nama toko", value=shop.name, attrs={"required": true}) }}
-        {{ field(name="order_prefix", label="Awalan kode order", value=shop.order_prefix, description="2–5 huruf kapital, misal SKL.", attrs={"maxlength": "5", "required": true}) }}
+    {{ photo_input("logo", "Logo", "remove_logo", shop.logo, "logo") }}
+
+    <div>
+        {{ photo_input("banner", "Banner toko", "remove_banner", shop.banner, "banner") }}
+        <p class="mt-1.5 text-sm text-muted-foreground">Tampil paling atas di halaman toko (rasio lebar di desktop).</p>
     </div>
 
     <div class="space-y-1.5">
-        <label for="description" class="block type-label font-medium text-foreground">Deskripsi singkat</label>
-        {{ textarea(name="description", value=(old("description", shop.description if shop.description else "")), rows=3, invalid=(true if error("description") else false), attrs={"placeholder": "Ceritakan layanan dan keunggulan toko kamu."}) }}
+        <label for="description" class="block type-label font-medium text-foreground">Deskripsi</label>
+        <textarea
+            id="description"
+            name="description"
+            maxlength="500"
+            placeholder="Cuci sepatu harian di Banjarbaru. Bisa antar jemput."
+            {% if error("description") %}aria-invalid="true" aria-describedby="description-error"{% endif %}
+            class="min-h-28 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if error('description') else 'border-input' }}"
+        >{{ old("description", shop.description if shop.description else "") }}</textarea>
         {% if error("description") %}
-            <p class="type-body-sm text-destructive" role="alert">{{ error("description") }}</p>
+            <p id="description-error" class="type-body-sm text-destructive" role="alert">{{ error("description") }}</p>
         {% endif %}
-    </div>
-
-    <div class="grid gap-4 sm:grid-cols-2">
-        {{ field(name="accent_color", label="Warna aksen toko", value=shop.accent_color, description="Minimal kontras 4,5:1 dengan teks putih.", attrs={"placeholder": "#16423c", "required": true}) }}
-        {{ field(name="whatsapp", label="Nomor WA toko", type="tel", value=(branch.whatsapp if branch and branch.whatsapp else ""), attrs={"inputmode": "tel", "placeholder": "0812 3456 7890", "required": true}) }}
     </div>
 
     <div class="space-y-1.5">
-        <label for="address" class="block type-label font-medium text-foreground">Alamat cabang utama</label>
-        {{ textarea(name="address", value=(old("address", branch.address if branch and branch.address else "")), rows=2, invalid=(true if error("address") else false)) }}
+        <label for="address" class="block type-label font-medium text-foreground">Alamat toko</label>
+        <textarea
+            id="address"
+            name="address"
+            maxlength="500"
+            {% if error("address") %}aria-invalid="true" aria-describedby="address-error address-desc"{% else %}aria-describedby="address-desc"{% endif %}
+            class="min-h-28 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if error('address') else 'border-input' }}"
+        >{{ old("address", branch.address if branch and branch.address else "") }}</textarea>
+        <p id="address-desc" class="type-body-sm text-muted-foreground">Dipakai juga untuk peta di halaman toko.</p>
         {% if error("address") %}
-            <p class="type-body-sm text-destructive" role="alert">{{ error("address") }}</p>
+            <p id="address-error" class="type-body-sm text-destructive" role="alert">{{ error("address") }}</p>
         {% endif %}
     </div>
 
+    {{ field(name="whatsapp", label="Nomor WA toko", type="tel", value=whatsapp_value, description='Tombol "Chat toko" membuka nomor ini.', attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0812 3456 7890"}) }}
+
     <div class="grid gap-4 sm:grid-cols-2">
-        {{ field(name="instagram", label="Instagram (opsional)", value=(shop.instagram if shop.instagram else ""), attrs={"placeholder": "soklenn.store"}) }}
-        {{ field(name="tiktok", label="TikTok (opsional)", value=(shop.tiktok if shop.tiktok else ""), attrs={"placeholder": "soklenn.store"}) }}
+        {{ field(name="instagram", label="Instagram", value=(shop.instagram if shop.instagram else ""), attrs={"autocapitalize": "none", "autocorrect": "off", "placeholder": "soklenn.store"}) }}
+        {{ field(name="tiktok", label="TikTok", value=(shop.tiktok if shop.tiktok else ""), attrs={"autocapitalize": "none", "autocorrect": "off", "placeholder": "soklenn"}) }}
     </div>
 
-    <div class="grid gap-5 border-t border-border pt-4 sm:grid-cols-2">
-        <div class="space-y-2">
-            <label for="logo" class="block type-label font-medium">Logo toko</label>
-            {% if shop.logo %}
-                <div class="flex items-center gap-3">
-                    <img src="{{ image_url(shop.logo) }}" alt="Logo {{ shop.name }}" width="56" height="56" class="size-14 rounded-full border border-border bg-muted object-cover">
-                    <label class="inline-flex items-center gap-2 text-sm">
-                        <input type="checkbox" name="remove_logo" value="on" class="size-4 rounded border-input">
-                        Hapus logo
-                    </label>
-                </div>
-            {% endif %}
-            <input id="logo" name="logo" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-            {% if error("logo") %}
-                <p class="type-body-sm text-destructive" role="alert">{{ error("logo") }}</p>
-            {% endif %}
-        </div>
-
-        <div class="space-y-2">
-            <label for="banner" class="block type-label font-medium">Banner hero toko</label>
-            {% if shop.banner %}
-                <div class="space-y-2">
-                    <img src="{{ image_url(shop.banner) }}" alt="Banner {{ shop.name }}" class="aspect-[16/7] w-full rounded-xl border border-border bg-muted object-cover">
-                    <label class="inline-flex items-center gap-2 text-sm">
-                        <input type="checkbox" name="remove_banner" value="on" class="size-4 rounded border-input">
-                        Hapus banner
-                    </label>
-                </div>
-            {% endif %}
-            <input id="banner" name="banner" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-            {% if error("banner") %}
-                <p class="type-body-sm text-destructive" role="alert">{{ error("banner") }}</p>
-            {% endif %}
-        </div>
+    <div class="space-y-1.5">
+        <label for="order_prefix" class="block type-label font-medium text-foreground">Awalan kode order</label>
+        {{ input(name="order_prefix", value=old("order_prefix", shop.order_prefix), invalid=(true if error("order_prefix") else false), attrs={"maxlength": "5", "autocapitalize": "characters", "autocorrect": "off", "class": "w-32 uppercase"}) }}
+        <p class="type-body-sm text-muted-foreground">Kode order jadi seperti {{ shop.order_prefix or "SKL" }}-7Q4M2X. Order lama tidak berubah.</p>
+        {% if error("order_prefix") %}
+            <p id="order_prefix-error" class="type-body-sm text-destructive" role="alert">{{ error("order_prefix") }}</p>
+        {% endif %}
     </div>
 
     {% if dash_is_pro %}
-        <div class="space-y-4 border-t border-border pt-4">
+        {{ field(name="warranty_days", label="Masa garansi (hari)", type="number", value=(shop.warranty_days|string), description="Berlaku setelah order selesai. Isi 0 untuk menonaktifkan klaim garansi.", attrs={"inputmode": "numeric", "class": "w-32 tabular-nums"}) }}
+        <div class="grid gap-4 rounded-2xl border border-border bg-muted/30 p-4">
             <div>
-                <h2 class="font-heading text-lg font-semibold">Garansi, pengingat ambil &amp; biaya simpan</h2>
-                <p class="type-body-sm text-muted-foreground">Fitur Pro. Kosongkan untuk menonaktifkan.</p>
+                <p class="font-semibold">Pengingat ambil &amp; biaya simpan</p>
+                <p class="mt-0.5 text-sm text-muted-foreground">Dihitung dari hari order masuk tahap siap diambil. Pengingat WA otomatis dikirim maksimal 2 kali ke pelanggan yang opt-in.</p>
             </div>
-            {{ field(name="warranty_days", label="Masa garansi (hari)", type="number", value=(shop.warranty_days|string), description="0 = nonaktif. Maksimal 90 hari setelah order selesai.", attrs={"min": "0", "max": "90", "inputmode": "numeric"}) }}
-            <div class="grid gap-4 sm:grid-cols-3">
-                {{ field(name="pickup_reminder_days", label="Pengingat ambil setiap (hari)", type="number", value=(shop.pickup_reminder_days|string if shop.pickup_reminder_days else ""), description="WA otomatis, maksimal 2 kali.", attrs={"min": "1", "max": "60", "inputmode": "numeric"}) }}
-                {{ field(name="storage_fee_start_days", label="Mulai biaya simpan (hari ke-)", type="number", value=(shop.storage_fee_start_days|string if shop.storage_fee_start_days else ""), attrs={"min": "1", "max": "90", "inputmode": "numeric"}) }}
-                {{ field(name="storage_fee_per_day", label="Biaya simpan per hari (Rp)", type="number", value=(shop.storage_fee_per_day|string), attrs={"min": "0", "max": "500000", "inputmode": "numeric"}) }}
+            {{ field(name="pickup_reminder_days", label="Pengingat ambil setiap (hari)", type="number", value=(shop.pickup_reminder_days|string if shop.pickup_reminder_days else ""), description="Kosongkan jika tidak ingin mengirim pengingat otomatis.", attrs={"inputmode": "numeric", "placeholder": "Misal 3", "class": "w-32 tabular-nums"}) }}
+            <div class="grid gap-4 sm:grid-cols-2">
+                {{ field(name="storage_fee_start_days", label="Mulai biaya simpan (hari ke-)", type="number", value=(shop.storage_fee_start_days|string if shop.storage_fee_start_days else ""), attrs={"inputmode": "numeric", "placeholder": "Misal 7", "class": "w-32 tabular-nums"}) }}
+                {{ field(name="storage_fee_per_day", label="Biaya simpan per hari (Rp)", type="number", value=(shop.storage_fee_per_day|string), attrs={"inputmode": "numeric", "class": "w-44 tabular-nums"}) }}
             </div>
         </div>
+    {% else %}
+        <p class="rounded-2xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+            Masa garansi, pengingat ambil, dan biaya simpan bisa diatur di paket Pro.
+        </p>
     {% endif %}
 
-    <div class="pt-2">
-        {% call button(variant="primary", size="touch", type="submit") %}Simpan profil{% endcall %}
-    </div>
+    {% call button(variant="primary", size="touch", type="submit") %}Simpan{% endcall %}
 </form>
 {% endblock %}

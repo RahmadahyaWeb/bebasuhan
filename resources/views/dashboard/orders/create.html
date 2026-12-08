@@ -1,29 +1,89 @@
 {% extends "layouts.dashboard" %}
-{% from "components.button" import button, link_button %}
-{% from "components.input" import field, textarea %}
-{% from "components.page" import pro_locked %}
+{% set dash_hide_bottom_nav = true %}
+{% from "components.button" import button, button_class, link_button %}
+{% from "components.input" import input %}
+{% from "components.icon" import icon %}
+{% from "components.page" import page_header, pro_locked %}
+
+{#- Mirrors the Next app's components/dash/staff-order-form.tsx. -#}
+{% macro field_error(id, message) -%}
+    <div role="alert" data-slot="field-error" id="{{ id }}" class="text-sm font-normal text-destructive"{% if not message %} hidden{% endif %}>{{ message }}</div>
+{%- endmacro %}
+
+{% macro pair_card(services) -%}
+    <li data-pair-card class="rounded-2xl border border-border bg-card p-4">
+        <div class="flex items-center justify-between gap-2">
+            <p class="text-base font-semibold" data-pair-title>Pasang 1</p>
+            <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold tabular-nums" data-pair-price hidden></span>
+                <button type="button" data-remove-pair aria-label="Hapus pasang 1" hidden class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
+                    {{ icon("trash2", "size-4") }}
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Layanan pasang 1" data-pair-services>
+            {%- for s in services %}
+                <button
+                    type="button"
+                    aria-pressed="false"
+                    data-service-chip
+                    data-service-id="{{ s.id }}"
+                    data-service-price="{{ s.price }}"
+                    class="group/chip inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition-[background-color,border-color,color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                    {{ icon("check", "hidden size-3.5 shrink-0 group-aria-pressed/chip:block") }}
+                    <span>{{ s.name }}</span>
+                    <span class="text-muted-foreground tabular-nums group-aria-pressed/chip:text-primary-foreground/80">{{ s.price|rupiah }}</span>
+                </button>
+            {%- endfor %}
+        </div>
+
+        <div class="mt-3.5 grid gap-3">
+            {{ input("pairs[0][condition_note]", attrs={"maxlength": "255", "placeholder": "Catatan kondisi (opsional, misal sol renggang)", "aria-label": "Catatan kondisi pasang 1", "data-pair-note": true}) }}
+
+            <div class="flex items-center gap-3">
+                <div class="relative size-16 shrink-0" data-photo-wrap hidden>
+                    <img data-photo-preview alt="Foto sebelum pasang 1" class="size-16 rounded-xl border border-border object-cover">
+                    <button type="button" data-photo-clear aria-label="Hapus foto pasang 1" class="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full bg-foreground text-background after:absolute after:-inset-2.5">
+                        {{ icon("x", "size-3.5") }}
+                    </button>
+                </div>
+
+                <label class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                    {{ icon("camera", "size-4 shrink-0") }}
+                    <span data-photo-label>Foto sebelum</span>
+                    <input type="file" name="pairs[0][photo]" accept="image/*" capture="environment" class="sr-only" data-pair-photo>
+                </label>
+            </div>
+        </div>
+    </li>
+{%- endmacro %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <a href="/order" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Order aktif</a>
-        <h1 class="type-display mt-1">Input order</h1>
-        <p class="type-body-sm mt-1 text-muted-foreground">Order langsung di toko mulai dari status diterima.</p>
-    </div>
-</div>
+{{ page_header("Input order", "Order langsung di toko mulai dari status diterima.", back_href="/order", back_label="Kembali ke order") }}
 
-{% if quota_full %}
-    <div class="mt-6">
-        {{ pro_locked("Batas " ~ free_order_limit ~ " order bulan ini sudah tercapai", "Order yang sudah masuk tetap bisa diproses sampai selesai. Upgrade ke Pro untuk input order baru tanpa batas, atau tunggu kuota baru di awal bulan depan.") }}
+<div class="mt-6">
+{%- set done = session("staff_order_done") %}
+{% if done %}
+    <div class="rounded-2xl border border-border bg-card p-6 text-center" role="status">
+        <p class="text-sm font-medium text-muted-foreground">Order diterima</p>
+        <p class="mt-1 font-heading text-[28px] leading-[36px] font-semibold tracking-wide select-text tabular-nums">{{ done.code }}</p>
+        <p class="mt-3 text-base font-semibold tabular-nums">{{ done.total|rupiah }}</p>
+        <p class="mt-1 text-sm text-muted-foreground">Estimasi selesai {{ done.est_ready_label }}</p>
+        <div class="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            {% call link_button(href="/order/baru") %}Input order lagi{% endcall %}
+            {% call link_button(href="/", variant="outline") %}Kembali ke dashboard{% endcall %}
+        </div>
     </div>
+{% elif quota_full %}
+    {{ pro_locked("Batas " ~ free_order_limit ~ " order bulan ini sudah tercapai", "Order yang sudah masuk tetap bisa diproses sampai selesai. Upgrade ke Pro untuk input order baru tanpa batas, atau tunggu kuota baru di awal bulan depan.") }}
 {% elif services|length == 0 %}
     <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
-        <p class="type-title">Belum ada layanan aktif</p>
-        <p class="type-body-sm mt-1 text-muted-foreground">Tambahkan layanan dulu supaya bisa membuat order.</p>
+        <p class="font-medium">Belum ada layanan aktif</p>
+        <p class="mt-1 text-sm text-muted-foreground">Tambahkan layanan dulu supaya bisa membuat order.</p>
         {% if is_owner %}
-            <div class="mt-4">
-                {% call link_button(href="/layanan/baru", variant="primary", size="touch") %}Tambah layanan{% endcall %}
-            </div>
+            {% call link_button(href="/layanan", attrs={"class": "mt-4"}) %}Kelola layanan{% endcall %}
         {% endif %}
     </div>
 {% else %}
@@ -31,141 +91,98 @@
         method="POST"
         action="/order/baru"
         enctype="multipart/form-data"
+        novalidate
         data-staff-order-form
         data-max-pairs="{{ max_pairs }}"
         data-csrf="{{ csrf_token() }}"
-        class="max-w-2xl space-y-6"
+        class="pb-28"
     >
         {{ csrf_field() }}
 
-        <section class="rounded-2xl border border-border bg-card p-5 space-y-4">
-            <h2 class="type-title">Pelanggan</h2>
-            {{ field(
-                name="phone",
-                label="Nomor WhatsApp",
-                type="tel",
-                attrs={"placeholder": "0812 3456 7890", "inputmode": "tel", "autocomplete": "tel", "required": true, "data-staff-phone": "true"}
-            ) }}
-            <p class="type-body-sm text-muted-foreground hidden" data-customer-match></p>
-            {{ field(
-                name="name",
-                label="Nama pelanggan",
-                attrs={"placeholder": "Contoh: Budi Santoso", "autocomplete": "name", "required": true, "data-staff-name": "true"}
-            ) }}
-            <div class="space-y-1.5">
-                <label for="note" class="block type-label font-medium text-foreground">Catatan order (opsional)</label>
-                {{ textarea(
-                    name="note",
-                    attrs={"placeholder": "Permintaan khusus pelanggan"}
-                ) }}
+        <section aria-labelledby="pelanggan-heading" class="rounded-2xl border border-border bg-card p-4">
+            <h2 id="pelanggan-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Pelanggan</h2>
+            <div class="mt-3 grid gap-4">
+                <label class="grid gap-1.5">
+                    <span class="text-sm font-semibold">Nomor WA</span>
+                    {{ input("phone", value=old("phone") or "", type="tel", invalid=error("phone"), attrs={"inputmode": "tel", "autocomplete": "tel", "enterkeyhint": "next", "required": true, "placeholder": "0812 3456 7890", "data-staff-phone": true}) }}
+                    <span class="text-sm text-muted-foreground" data-lookup-pending hidden>Mencari pelanggan…</span>
+                    <span class="inline-flex items-center gap-1.5 text-sm font-medium text-foreground" data-lookup-match hidden>
+                        {{ icon("check", "size-4") }}
+                        <span>Pelanggan terdaftar: <span data-lookup-name></span></span>
+                    </span>
+                    {{ field_error("staff-phone-err", error("phone")) }}
+                </label>
+
+                <label class="grid gap-1.5">
+                    <span class="text-sm font-semibold">Nama</span>
+                    {{ input("name", value=old("name") or "", invalid=error("name"), attrs={"required": true, "minlength": "2", "maxlength": "100", "autocomplete": "name", "enterkeyhint": "next", "placeholder": "Nama pelanggan", "data-staff-name": true}) }}
+                    {{ field_error("staff-name-err", error("name")) }}
+                </label>
             </div>
         </section>
 
-        <section class="rounded-2xl border border-border bg-card p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="type-title">Sepatu &amp; layanan</h2>
-                    <p class="type-body-sm text-muted-foreground">Pilih 1 atau lebih layanan per pasang.</p>
-                </div>
-                <button type="button" data-add-pair class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
-                    + Tambah pasang
-                </button>
+        <section aria-labelledby="sepatu-heading" class="mt-6">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="sepatu-heading" class="font-heading text-[20px] leading-[26px] font-semibold">Sepatu (<span data-pair-count>1</span> pasang)</h2>
+                <button type="button" data-reset-pairs hidden class="-my-2 inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground underline underline-offset-4">Reset</button>
             </div>
 
-            {% if error("pairs") %}
-                <p class="type-body-sm text-destructive" role="alert">{{ error("pairs") }}</p>
-            {% endif %}
+            <div role="alert" data-slot="field-error" id="pairs-err" tabindex="-1" class="mt-2 text-sm font-normal text-destructive outline-none"{% if not error("pairs") %} hidden{% endif %}>{{ error("pairs") }}</div>
 
-            <div class="space-y-4" data-pair-list>
-                <div class="rounded-xl border border-border p-4 space-y-3" data-pair-card>
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="font-heading text-base font-semibold" data-pair-title>Pasang 1</p>
-                        <button type="button" data-remove-pair class="hidden h-9 items-center rounded-full border border-border px-3 text-xs font-medium text-destructive hover:bg-destructive/10">
-                            Hapus
-                        </button>
-                    </div>
+            <ul class="mt-3 grid gap-3" data-pair-list>
+                {{ pair_card(services) }}
+            </ul>
+            <template data-pair-template>{{ pair_card(services) }}</template>
 
-                    <div class="grid gap-2 sm:grid-cols-2">
-                        {% for s in services %}
-                            <label class="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-input px-3 py-2 text-sm hover:bg-muted/50">
-                                <span class="flex items-center gap-2 min-w-0">
-                                    <input
-                                        type="checkbox"
-                                        name="pairs[0][service_ids][]"
-                                        value="{{ s.id }}"
-                                        data-service-price="{{ s.price }}"
-                                        data-service-days="{{ s.est_days }}"
-                                        data-pair-service
-                                        class="size-4 shrink-0 rounded border-input accent-primary"
-                                    >
-                                    <span class="truncate font-medium">{{ s.name }}</span>
-                                </span>
-                                <span class="shrink-0 text-muted-foreground tabular-nums">{{ s.price|rupiah }}</span>
-                            </label>
-                        {% endfor %}
-                    </div>
+            {% call button(variant="outline", attrs={"class": "mt-3 w-full", "data-add-pair": true}) %}
+                {{ icon("plus", "size-4") }}
+                Tambah pasang
+            {% endcall %}
+        </section>
 
-                    <div>
-                        <label for="pair-note-0" class="block type-label font-medium" data-note-label>Catatan kondisi (opsional)</label>
-                        <input
-                            id="pair-note-0"
-                            type="text"
-                            name="pairs[0][condition_note]"
-                            maxlength="255"
-                            placeholder="Contoh: Sol menguning, lecet ujung kanan"
-                            data-pair-note
-                            class="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring"
-                        >
-                    </div>
-
-                    <div>
-                        <label for="pair-photo-0" class="block type-label font-medium" data-photo-label>Foto kondisi sebelum dicuci (opsional)</label>
-                        <input
-                            id="pair-photo-0"
-                            type="file"
-                            name="pairs[0][photo]"
-                            accept="image/*"
-                            data-pair-photo
-                            class="mt-1 block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                        >
-                    </div>
-                </div>
-            </div>
+        <section class="mt-6">
+            <label class="grid gap-1.5">
+                <span class="text-sm font-semibold">Catatan order (opsional)</span>
+                {{ input("note", value=old("note") or "", invalid=error("note"), attrs={"maxlength": "500", "placeholder": "Misal: titip tali sepatu di dalam", "data-staff-note": true}) }}
+                {{ field_error("staff-note-err", error("note")) }}
+            </label>
 
             {% if vouchers_enabled %}
-                <div class="border-t border-border pt-4 space-y-2">
-                    <label for="staff-voucher-code" class="block type-label font-medium">Kode voucher (opsional)</label>
+                <div class="mt-4 grid gap-1.5">
+                    <label for="staff-voucher" class="text-sm font-semibold">Kode voucher (opsional)</label>
                     <div class="flex gap-2">
                         <input
-                            id="staff-voucher-code"
-                            name="voucher_code"
-                            type="text"
-                            maxlength="40"
-                            placeholder="CONTOH10"
-                            data-staff-voucher-input
-                            class="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-base uppercase outline-none focus-visible:border-ring"
+                            id="staff-voucher"
+                            value="{{ old("voucher_code") or "" }}"
+                            autocapitalize="characters"
+                            autocomplete="off"
+                            maxlength="30"
+                            aria-describedby="staff-voucher-msg"
+                            data-voucher-input
+                            class="h-11 w-full min-w-0 flex-1 rounded-xl border border-input bg-transparent px-3.5 py-1 text-base uppercase transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
-                        <button type="button" data-staff-voucher-btn class="inline-flex h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
-                            Pakai
-                        </button>
+                        {% call button(variant="outline", attrs={"data-voucher-apply": true, "disabled": not old("voucher_code")}) %}Pakai{% endcall %}
                     </div>
-                    {% if error("voucher_code") %}
-                        <p class="type-body-sm text-destructive">{{ error("voucher_code") }}</p>
-                    {% endif %}
-                    <p class="type-body-sm text-muted-foreground" data-staff-voucher-feedback></p>
+                    <p id="staff-voucher-msg" aria-live="polite" class="text-sm text-destructive" data-voucher-msg>{{ error("voucher_code") }}</p>
+                    <input type="hidden" name="voucher_code" value="" data-voucher-code>
                 </div>
             {% endif %}
 
-            <div class="flex items-center justify-between border-t border-border pt-4">
-                <div>
-                    <p class="type-body-sm text-muted-foreground">Perkiraan total</p>
-                    <p class="font-heading text-2xl font-semibold tabular-nums" data-staff-total>Rp0</p>
-                </div>
-                {% call button(variant="primary", size="touch", type="submit") %}
-                    Simpan order
-                {% endcall %}
-            </div>
+            {% if error("form") %}
+                <div role="alert" data-slot="field-error" class="mt-3 text-sm font-normal text-destructive">{{ error("form") }}</div>
+            {% endif %}
         </section>
+
+        <div data-dash-bottom-bar class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgb(0_0_0/0.05)] backdrop-blur lg:left-64">
+            <div class="mx-auto flex max-w-5xl items-center gap-4">
+                <div class="min-w-0 flex-1" aria-live="polite">
+                    <p class="truncate text-sm text-muted-foreground tabular-nums" data-staff-summary>1 pasang · langsung diterima</p>
+                    <p class="font-heading text-[20px] leading-[26px] font-semibold tabular-nums" data-staff-total>Rp0</p>
+                </div>
+                <button type="submit" data-slot="button" data-staff-submit class="{{ button_class("primary", "") }} h-12 gap-2 px-6 text-base!">Simpan order</button>
+            </div>
+        </div>
     </form>
 {% endif %}
+</div>
 {% endblock %}

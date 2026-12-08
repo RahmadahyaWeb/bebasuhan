@@ -2,30 +2,32 @@
 {% from "components.button" import button %}
 {% from "components.card" import card %}
 
-{% block heading %}Cek email kamu{% endblock %}
+{% block heading %}Verifikasi email dulu{% endblock %}
 {% block subheading %}
-<p class="type-body-sm text-muted-foreground">
-    Kami sudah mengirim link verifikasi ke <span class="font-medium text-foreground">{{ email }}</span>.
+<p class="text-muted-foreground">
+    Pastikan email kamu aktif sebelum membuat atau mengelola toko.
 </p>
 {% endblock %}
 
 {% block content %}
-{% call card() %}
-    <p class="type-body-sm text-muted-foreground">
-        Klik link di email tersebut untuk mengaktifkan akun. Belum menerima email?
-    </p>
-    <form method="POST" action="/verifikasi-email" class="mt-4">
+<div class="flex flex-col gap-4" role="status">
+    <div class="flex flex-col gap-2">
+        <p>
+            Kamu masuk sebagai <span class="font-medium">{{ email }}</span>, tetapi email ini belum
+            diverifikasi. Klik link verifikasi di kotak masuk atau folder spam, atau kirim ulang di bawah.
+        </p>
+    </div>
+    <form method="POST" action="/verifikasi-email">
         {{ csrf_field() }}
         {% call button(variant="outline", size="touch", type="submit", attrs={"class": "w-full"}) %}
             Kirim ulang link verifikasi
         {% endcall %}
     </form>
-{% endcall %}
-
-<form method="POST" action="/keluar">
-    {{ csrf_field() }}
-    {% call button(variant="ghost", size="touch", type="submit", attrs={"class": "w-full"}) %}
-        Keluar
-    {% endcall %}
-</form>
+    <form method="POST" action="/keluar">
+        {{ csrf_field() }}
+        {% call button(variant="ghost", size="touch", type="submit", attrs={"class": "w-full"}) %}
+            Keluar dan ganti akun
+        {% endcall %}
+    </form>
+</div>
 {% endblock %}

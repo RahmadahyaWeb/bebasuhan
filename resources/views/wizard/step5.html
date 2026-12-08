@@ -1,12 +1,11 @@
 {% extends "layouts.wizard" %}
 {% from "components.wizard_progress" import wizard_progress %}
 {% from "components.button" import button %}
-{% from "components.card" import card %}
 {% from "components.input" import field %}
 {% from "components.banner" import error_summary %}
 
 {% block header_left %}
-    <a href="/mulai/qris" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+    <a href="/mulai/qris" class="inline-flex min-h-11 items-center px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
         Kembali
     </a>
 {% endblock %}
@@ -22,47 +21,54 @@
 {% endblock %}
 
 {% block content %}
-{% if saved_place_id %}
-    {% call card() %}
-        <p class="type-label text-muted-foreground">Google Place ID tersimpan</p>
-        <p class="mt-1 font-mono text-sm text-foreground break-all">{{ saved_place_id }}</p>
-        {% if saved_maps_url %}
-            <p class="type-body-sm mt-1 truncate text-muted-foreground">{{ saved_maps_url }}</p>
-        {% endif %}
-    {% endcall %}
-{% endif %}
-
-<form method="POST" action="/mulai/maps" class="space-y-5" novalidate>
+<form method="POST" action="/mulai/maps" class="flex w-full flex-col gap-5" novalidate>
     {{ csrf_field() }}
     {{ error_summary() }}
+
+    {% if saved_place_id %}
+        <div class="rounded-xl bg-muted p-4" role="status">
+            <p class="text-sm text-muted-foreground">Place ID tersimpan</p>
+            <p class="mt-0.5 font-mono text-sm break-all">{{ saved_place_id }}</p>
+            <a
+                href="https://www.google.com/maps/place/?q=place_id:{{ saved_place_id }}"
+                target="_blank"
+                rel="noreferrer"
+                class="mt-1 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+            >
+                Cek di Google Maps
+            </a>
+        </div>
+    {% endif %}
 
     {{ field(
         name="maps",
         label="Link Google Maps toko",
         type="url",
-        description="Buka Google Maps toko kamu → Bagikan → Salin link (atau langsung tempel Place ID).",
-        attrs={"placeholder": "https://maps.app.goo.gl/..."}
+        value=(saved_maps_url or ""),
+        description="Buka toko kamu di Google Maps, tekan Bagikan, lalu Salin link. Dipakai untuk peta di halaman toko dan tombol ulasan Google.",
+        attrs={"inputmode": "url", "autocapitalize": "none", "autocorrect": "off", "placeholder": "https://maps.app.goo.gl/…"}
     ) }}
 
-    {{ field(
-        name="place_id",
-        label="Google Place ID (opsional)",
-        description="Diisi jika link pendek tidak memuat Place ID otomatis. Biasanya diawali ChIJ.",
-        attrs={"placeholder": "ChIJ..."}
-    ) }}
-
-    <div class="space-y-3">
-        {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
-            Simpan &amp; lanjut
-        {% endcall %}
-        <button
-            type="submit"
-            name="skip"
-            value="1"
-            class="inline-flex h-11 w-full items-center justify-center rounded-full text-base font-medium text-muted-foreground underline-offset-4 hover:bg-accent hover:text-foreground"
+    {% if error("place_id") or old("place_id", "") %}
+        {{ field(
+            name="place_id",
+            label="Place ID",
+            description="Diisi jika link pendek tidak memuat Place ID otomatis. Biasanya diawali ChIJ.",
+            attrs={"autocapitalize": "none", "autocorrect": "off", "spellcheck": "false", "placeholder": "ChIJ…"}
+        ) }}
+        <a
+            href="https://developers.google.com/maps/documentation/places/web-service/place-id#find-id"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex w-fit min-h-11 items-center text-sm font-medium underline underline-offset-4"
         >
-            Lewati dulu
-        </button>
-    </div>
+            Buka Place ID Finder
+        </a>
+    {% endif %}
+
+    {% call button(variant="primary", size="touch", type="submit") %}Simpan dan lanjut{% endcall %}
+    {% call button(variant="ghost", size="touch", type="submit", attrs={"name": "skip", "value": "1", "formnovalidate": true}) %}
+        {{ "Lanjut tanpa mengganti" if saved_place_id else "Lewati dulu" }}
+    {% endcall %}
 </form>
 {% endblock %}

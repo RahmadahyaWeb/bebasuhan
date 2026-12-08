@@ -11,7 +11,7 @@
     {% if customer.anonymized %}
         <span>Nomor dihapus</span>
     {% else %}
-        <a href="https://wa.me/{{ customer.phone }}" target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center font-medium text-foreground tabular-nums underline-offset-4 hover:underline">{{ customer.phone|phone }}</a>
+        <a href="https://wa.me/{{ customer.phone }}" target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center font-medium text-foreground tabular-nums underline-offset-4 select-text hover:underline">{{ customer.phone|phone }}</a>
         <span>{{ opt_in_text }}</span>
     {% endif %}
 </div>

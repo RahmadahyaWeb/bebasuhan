@@ -4,7 +4,7 @@
 {% from "components.banner" import error_summary %}
 
 {% block header_left %}
-    <a href="/mulai/jam" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+    <a href="/mulai/jam" class="inline-flex min-h-11 items-center px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
         Kembali
     </a>
 {% endblock %}
@@ -15,93 +15,87 @@
 {% block heading %}Layanan dan harga{% endblock %}
 {% block description %}
     <p class="mt-2 max-w-prose text-muted-foreground">
-        Pelanggan memilih layanan ini saat order. Kamu bisa tambah sendiri atau impor contoh layanan cuci sepatu.
+        Pelanggan memilih layanan ini saat order. Foto dan urutan bisa diatur nanti di menu layanan.
     </p>
 {% endblock %}
 
 {% block content %}
-<div class="rounded-2xl border border-border bg-muted/40 p-4">
-    <p class="type-body-sm text-muted-foreground">
-        Halaman toko kamu akan aktif di <span class="font-medium text-foreground">{{ shop_slug }}.{{ root_domain }}</span>.
-    </p>
-</div>
-
-<form method="POST" action="/mulai/layanan" class="space-y-5" data-services-form data-samples='{{ sample_rows|tojson }}' novalidate>
+<form method="POST" action="/mulai/layanan" class="flex w-full flex-col gap-5" data-services-form data-samples='{{ sample_rows|tojson }}' novalidate>
     {{ csrf_field() }}
     {{ error_summary() }}
 
-    <div class="flex flex-wrap gap-2">
-        {% call button(variant="outline", size="sm", type="button", attrs={"data-import-samples": true}) %}
-            Impor contoh layanan cuci sepatu
-        {% endcall %}
-        {% call button(variant="outline", size="sm", type="button", attrs={"data-add-service": true}) %}
-            + Tambah layanan
+    {% set ns = namespace(has_content=false) %}
+    {% for row in rows %}
+        {% if row.name or row.price %}
+            {% set ns.has_content = true %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="rounded-xl bg-muted p-4 {{ 'hidden' if ns.has_content else '' }}" data-sample-box>
+        <p class="font-medium">Mulai dari contoh?</p>
+        <p class="mt-1 text-muted-foreground">Regular Clean, Deep Clean, Unyellowing, Repaint. Harga dan estimasi bisa kamu ubah.</p>
+        {% call button(variant="outline", size="touch", type="button", attrs={"class": "mt-3 bg-background", "data-import-samples": true}) %}
+            Pakai contoh layanan
         {% endcall %}
     </div>
 
-    <div class="space-y-3" data-service-rows>
+    <ol class="flex flex-col gap-3" data-service-rows>
         {% for row in rows %}
-            <div class="space-y-3 rounded-2xl border border-border bg-card p-4" data-service-row>
+            <li class="rounded-xl border border-border p-3" data-service-row>
                 <div class="flex items-center justify-between gap-2">
-                    <span class="type-label text-muted-foreground" data-row-label>Layanan #{{ loop.index }}</span>
-                    <button
-                        type="button"
-                        class="text-sm text-destructive underline underline-offset-4"
-                        data-remove-service
-                    >
-                        Hapus
-                    </button>
+                    <span class="text-sm text-muted-foreground tabular-nums" data-row-label>Layanan {{ loop.index }}</span>
+                    {% call button(variant="ghost", size="touch", type="button", attrs={"class": "hidden" if rows|length <= 1 else "", "data-remove-service": true, "aria-label": "Hapus layanan " ~ loop.index}) %}Hapus{% endcall %}
                 </div>
 
-                <div class="space-y-1.5">
-                    <label class="block type-label font-medium text-foreground">Nama layanan</label>
+                <div class="mt-2">
                     <input
                         type="text"
                         name="services[{{ loop.index0 }}][name]"
                         value="{{ row.name }}"
-                        placeholder="misal Deep Clean"
+                        placeholder="Nama layanan, misal Deep Clean"
+                        aria-label="Nama layanan {{ loop.index }}"
                         maxlength="100"
-                        class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                        class="h-11 w-full rounded-xl border border-input bg-transparent px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                         required
                     >
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="space-y-1.5">
-                        <label class="block type-label font-medium text-foreground">Harga (Rp)</label>
+                <div class="mt-2 grid grid-cols-[1fr_7.5rem] gap-2">
+                    <label>
+                        <span class="text-sm text-muted-foreground" aria-hidden="true">Harga per pasang</span>
                         <input
-                            type="number"
+                            type="text"
                             inputmode="numeric"
                             name="services[{{ loop.index0 }}][price]"
                             value="{{ row.price }}"
-                            min="0"
-                            max="10000000"
                             placeholder="40000"
-                            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            aria-label="Harga layanan {{ loop.index }}"
+                            class="h-11 w-full rounded-xl border border-input bg-transparent px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                             required
                         >
-                    </div>
-                    <div class="space-y-1.5">
-                        <label class="block type-label font-medium text-foreground">Estimasi (hari)</label>
+                    </label>
+                    <label>
+                        <span class="text-sm text-muted-foreground" aria-hidden="true">Estimasi (hari)</span>
                         <input
-                            type="number"
+                            type="text"
                             inputmode="numeric"
                             name="services[{{ loop.index0 }}][est_days]"
                             value="{{ row.est_days }}"
-                            min="0"
-                            max="60"
                             placeholder="3"
-                            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            aria-label="Estimasi hari layanan {{ loop.index }}"
+                            class="h-11 w-full rounded-xl border border-input bg-transparent px-3.5 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                             required
                         >
-                    </div>
+                    </label>
                 </div>
-            </div>
+                <p class="mt-1 text-sm text-muted-foreground tabular-nums {{ 'hidden' if not row.price else '' }}" data-row-rupiah>
+                    {% if row.price %}{{ row.price | int | rupiah }}{% endif %}
+                </p>
+            </li>
         {% endfor %}
-    </div>
+    </ol>
 
-    {% call button(variant="primary", size="touch", type="submit", attrs={"class": "w-full"}) %}
-        Simpan &amp; lanjut
-    {% endcall %}
+    {% call button(variant="outline", size="touch", type="button", attrs={"data-add-service": true}) %}Tambah layanan{% endcall %}
+    {% call button(variant="primary", size="touch", type="submit") %}Simpan dan lanjut{% endcall %}
 </form>
 {% endblock %}

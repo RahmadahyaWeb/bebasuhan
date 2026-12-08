@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::view::View;
 
 use crate::config::janjiyan::JanjiyanConfig;
+use crate::http::handlers;
 use crate::models::{Order, OrderItem, OrderPolicy, User};
 use crate::services::label_pdf::{ItemLabel, LabelFormat, render_labels_pdf};
 use crate::services::qris::render_qr_svg;
@@ -18,16 +19,23 @@ pub struct LabelQuery {
 }
 
 /// Label QR is Pro (PRD 2.4); Gratis and foreign orders both get a 404.
-async fn load_labels(user: &User, request: &Request, id: u64) -> laravel::Result<(ShopScope, Order, Vec<ItemLabel>)> {
+async fn load_labels(
+    user: &User,
+    request: &Request,
+    id: u64,
+) -> laravel::Result<Option<(ShopScope, Order, Vec<ItemLabel>)>> {
     let scope = ShopScope::resolve_active(user, request.session()?).await?;
     if !scope.shop.is_pro() {
-        return Err(laravel::abort(404));
+        return Ok(None);
     }
-    let order = Order::for_shop(&scope)
+    let Some(order) = Order::for_shop(&scope)
         .with(Order::customer)
         .filter(Order::id.eq(id))
-        .first_or_fail()
-        .await?;
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
     user.authorize(OrderPolicy::view, &order).await?;
 
     let items = OrderItem::query()
@@ -60,7 +68,7 @@ async fn load_labels(user: &User, request: &Request, id: u64) -> laravel::Result
             scan_url: build_item_scan_url(&origin, &order.code, item.pair_no),
         })
         .collect();
-    Ok((scope, order, labels))
+    Ok(Some((scope, order, labels)))
 }
 
 pub async fn show(
@@ -68,7 +76,9 @@ pub async fn show(
     Params(id): Params<u64>,
     request: Request,
 ) -> laravel::Result<View> {
-    let (scope, order, labels) = load_labels(&user, &request, id).await?;
+    let Some((scope, order, labels)) = load_labels(&user, &request, id).await? else {
+        return Ok(handlers::not_found_page("label", "Label tidak ditemukan"));
+    };
     head::merge(
         Head::new()
             .title(format!("Label QR {} · {}", order.code, scope.shop.name))
@@ -97,7 +107,7 @@ pub async fn pdf(
     Query(query): Query<LabelQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let (scope, order, labels) = load_labels(&user, &request, id).await?;
+    let (scope, order, labels) = load_labels(&user, &request, id).await?.or_abort(404)?;
     let format = LabelFormat::parse(query.format.as_deref());
     let bytes = render_labels_pdf(&labels, &scope.shop.name, format);
     let suffix = if format == LabelFormat::A4 { "a4" } else { "58mm" };

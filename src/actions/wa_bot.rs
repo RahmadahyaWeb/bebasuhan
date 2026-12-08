@@ -6,7 +6,7 @@ use crate::actions::wa_optins;
 use crate::actions::wa_owner::{self, OwnerOptInOutcome};
 use crate::actions::wa_webhook::{IncomingFonnteMessage, WebhookProcessOutcome};
 use crate::models::{Branch, Customer, OpeningHours, Order, Plan, Shop, WaMessageKind, WaOptinStatus};
-use crate::support::format::{format_date_id, rupiah};
+use crate::support::format::{format_date_short_id, rupiah};
 use crate::support::order_status::{label_of, load_shop_stages};
 use crate::support::wa_templates::{shop_catalog_url, shop_track_url, wa_me_link};
 
@@ -226,7 +226,7 @@ async fn handle_cek(sender_phone: &str, raw_code: &str) -> laravel::Result<Webho
     wa_optins::upsert_customer_optin(order.shop.id, sender_phone, WaOptinStatus::Aktif, Some(order.id)).await?;
 
     let est_text = if let Some(d) = order.est_ready_date {
-        format_date_id(d)
+        format_date_short_id(d)
     } else if order.est_days > 0 {
         format!("{} hari setelah diterima", order.est_days)
     } else {
