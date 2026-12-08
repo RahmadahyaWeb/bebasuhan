@@ -1095,6 +1095,8 @@ function initActiveOrders(): void {
             menu.hidden = false;
             const spaceBelow = window.innerHeight - menuBtn.getBoundingClientRect().bottom;
             menu.toggleAttribute('data-below', spaceBelow > menu.offsetHeight + 12);
+            // When the button wraps to the row start, a right-anchored menu spills off the left edge.
+            menu.toggleAttribute('data-start', menuBtn.getBoundingClientRect().right < menu.offsetWidth + 8);
             menu.hidden = !opening;
             menuBtn.setAttribute('aria-expanded', String(opening));
             if (opening) menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
