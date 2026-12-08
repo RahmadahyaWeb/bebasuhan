@@ -145,6 +145,17 @@ async fn stamp_card_issues_a_voucher_per_milestone(app: Application) -> laravel:
         .assert_ok()
         .assert_see("Contoh kartu pelanggan");
 
+    // Unused reward vouchers are listed on the customer page with a prefilled WA link.
+    let code = &rewards[0].code;
+    app.get(format!("/pelanggan/{}", order.customer_id))
+        .header("host", APP_HOST)
+        .acting_as(&fx.staff)
+        .await
+        .assert_ok()
+        .assert_see("Voucher hadiah belum dipakai")
+        .assert_see(code)
+        .assert_see(&format!("Kode%20voucher%3A%20{code}"));
+
     // Staff can reset a card; another tenant cannot.
     let other = shop_fixture("loy-multi-b", "LOB", Plan::Pro).await?;
     app.post(format!("/pelanggan/{}/stempel/hapus", order.customer_id))

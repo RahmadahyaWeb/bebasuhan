@@ -1,6 +1,6 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, empty_state %}
-{% from "components.button" import button %}
+{% from "components.button" import button, button_class %}
 {% from "components.badge" import status_badge %}
 {% from "components.input" import input, textarea %}
 
@@ -35,18 +35,36 @@
 </div>
 
 {% if stamps %}
-    <section class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-        <div class="min-w-0">
-            <h2 class="font-semibold">Kartu stempel</h2>
-            <p class="mt-0.5 text-sm text-muted-foreground tabular-nums">
-                {{ stamps.stamps }} / {{ stamps.target }} stempel terkumpul{% if stamps.stop_full %} · Kartu penuh (menunggu reset manual){% endif %}
-            </p>
+    <section class="rounded-2xl border border-border bg-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <h2 class="font-semibold">Kartu stempel</h2>
+                <p class="mt-0.5 text-sm text-muted-foreground tabular-nums">
+                    {{ stamps.stamps }} / {{ stamps.target }} stempel terkumpul{% if stamps.stop_full %} · Kartu penuh (menunggu reset manual){% endif %}
+                </p>
+            </div>
+            {% if stamps.stamps > 0 %}
+                <form method="POST" action="/pelanggan/{{ customer.id }}/stempel/hapus" data-confirm="Reset kartu stempel {{ customer.name }}? Jumlah stempel saat ini ({{ stamps.stamps }}/{{ stamps.target }}) akan dikembalikan ke 0. Voucher hadiah yang sudah terbuat tetap aktif.">
+                    {{ csrf_field() }}
+                    {% call button(variant="outline", size="touch", type="submit") %}Reset stempel{% endcall %}
+                </form>
+            {% endif %}
         </div>
-        {% if stamps.stamps > 0 %}
-            <form method="POST" action="/pelanggan/{{ customer.id }}/stempel/hapus" data-confirm="Reset kartu stempel {{ customer.name }}? Jumlah stempel saat ini ({{ stamps.stamps }}/{{ stamps.target }}) akan dikembalikan ke 0. Voucher hadiah yang sudah terbuat tetap aktif.">
-                {{ csrf_field() }}
-                {% call button(variant="outline", size="touch", type="submit") %}Reset stempel{% endcall %}
-            </form>
+        {% if rewards %}
+            <div class="mt-4 border-t border-border pt-3">
+                <h3 class="text-sm font-semibold">Voucher hadiah belum dipakai</h3>
+                <ul class="divide-y divide-border">
+                    {% for r in rewards %}
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div class="min-w-0">
+                                <p class="font-medium">{{ r.value_label }}</p>
+                                <p class="text-sm text-muted-foreground"><span class="font-mono text-foreground select-all">{{ r.code }}</span>{% if r.expires_label %} · berlaku sampai {{ r.expires_label }}{% endif %}</p>
+                            </div>
+                            <a href="{{ r.wa_href }}" target="_blank" rel="noreferrer" class="{{ button_class('outline', 'touch') }}">Kirim WA</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
         {% endif %}
     </section>
 {% endif %}
