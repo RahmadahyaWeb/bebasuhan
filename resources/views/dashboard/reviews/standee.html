@@ -30,17 +30,17 @@
                 <p role="status" class="rounded-xl bg-muted px-3.5 py-3 text-sm">1 standee untuk {{ branches[0].name }} gratis dari paket Pro tahunan.</p>
             {% endif %}
         {% endif %}
-        {{ field("quantity", "Jumlah", value=old("quantity", "1"), type="number", attrs={"inputmode": "numeric", "min": "1", "max": "20", "class": "w-28 tabular-nums"}) }}
+        {{ field("quantity", "Jumlah", value=old("quantity", "1"), type="number", attrs={"inputmode": "numeric", "class": "w-28 tabular-nums"}) }}
         {{ field("recipient_name", "Nama penerima", value=old("recipient_name", default_name), attrs={"autocomplete": "name"}) }}
-        {{ field("phone", "Nomor WA penerima", type="tel", attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0812 3456 7890"}) }}
+        {{ field("phone", "Nomor WA penerima", type="tel", attrs={"inputmode": "tel", "autocomplete": "tel"}) }}
         <div class="space-y-1.5">
             <label for="address" class="block type-label font-medium">Alamat kirim</label>
-            <textarea id="address" name="address" rows="3" maxlength="500" {% if error("address") %}aria-invalid="true" aria-describedby="address-error"{% endif %}
-                class="min-h-24 w-full rounded-xl border bg-background px-3.5 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if error('address') else 'border-input' }}">{{ old("address", "") }}</textarea>
-            <p class="type-body-sm text-muted-foreground">Jalan, nomor, kelurahan, kota, kode pos.</p>
+            <textarea id="address" name="address" rows="3" maxlength="500" autocomplete="street-address" {% if error("address") %}aria-invalid="true" aria-describedby="address-error"{% endif %}
+                class="min-h-24 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive' if error('address') else 'border-input' }}">{{ old("address", default_address) }}</textarea>
+            <p class="type-body-sm text-muted-foreground">Harga dan ongkir dikabari Bebasuhan lewat WA sebelum standee dibuat.</p>
             {% if error("address") %}<p id="address-error" role="alert" class="type-body-sm text-destructive">{{ error("address") }}</p>{% endif %}
         </div>
-        <div>{% call button(variant="primary", size="touch", type="submit") %}Kirim permintaan{% endcall %}</div>
+        {% call button(variant="primary", size="touch", type="submit") %}Kirim permintaan{% endcall %}
     </form>
 </div>
 

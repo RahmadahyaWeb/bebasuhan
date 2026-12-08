@@ -202,7 +202,7 @@ pub async fn step1(Authenticated(user): Authenticated<User>, session: Session) -
         return Ok(redirect!(step2).into_response());
     }
     if ShopScope::is_suspended_member(&user).await? {
-        return Err(laravel::abort(403));
+        return Ok(Redirect::to("/ditangguhkan").into_response());
     }
     if ShopScope::is_locked_staff(&user).await? {
         return Ok(redirect!(crate::http::handlers::staff::locked).into_response());

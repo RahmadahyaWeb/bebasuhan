@@ -1,23 +1,26 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header %}
-{% from "components.button" import button %}
+{% from "components.button" import button, link_button %}
+{% from "components.icon" import icon %}
 {% from "components.input" import input %}
 
 {% block content %}
 {% if not pro %}
     {{ page_header("Laporan", "Ringkasan hari ini, " ~ date_label ~ ".") }}
-    <dl class="grid grid-cols-2 divide-x divide-border rounded-2xl border border-border bg-card">
-        <div class="p-4">
-            <dt class="text-sm text-muted-foreground">Omzet lunas hari ini</dt>
-            <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ revenue|rupiah }}</dd>
-        </div>
-        <div class="p-4">
-            <dt class="text-sm text-muted-foreground">Order masuk hari ini</dt>
-            <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ orders }}</dd>
-        </div>
-    </dl>
-    <p class="max-w-prose text-sm text-muted-foreground">Paket Gratis hanya menampilkan ringkasan hari ini. Laporan per bulan atau rentang tanggal, layanan terlaris, daftar belum lunas, perbandingan cabang, pengeluaran dan laba bersih, serta ekspor Excel tersedia di paket Pro.</p>
-    <div><a href="/langganan" class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-base font-medium text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]">Lihat paket Pro</a></div>
+    <div>
+        <dl class="grid grid-cols-2 divide-x divide-border rounded-2xl border border-border">
+            <div class="p-4">
+                <dt class="text-sm text-muted-foreground">Omzet lunas hari ini</dt>
+                <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ revenue|rupiah }}</dd>
+            </div>
+            <div class="p-4">
+                <dt class="text-sm text-muted-foreground">Order masuk hari ini</dt>
+                <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ orders }}</dd>
+            </div>
+        </dl>
+        <p class="mt-4 max-w-prose text-sm text-muted-foreground">Paket Gratis hanya menampilkan ringkasan hari ini. Laporan per bulan atau rentang tanggal, layanan terlaris, daftar belum lunas, perbandingan cabang, pengeluaran dan laba bersih, serta ekspor Excel tersedia di paket Pro.</p>
+        {% call link_button("/langganan", variant="primary", size="touch", attrs={"class": "mt-4"}) %}Lihat paket Pro{% endcall %}
+    </div>
 {% else %}
     {{ page_header("Laporan", description) }}
 
@@ -49,7 +52,7 @@
         <span class="text-sm font-medium">Unduh Excel:</span>
         {% for e in exports %}
             <a href="{{ e.href }}" download class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition-[transform,background-color] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+                {{ icon("download", "size-4") }}
                 {{ e.label }}
             </a>
         {% endfor %}

@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.button" import button %}
 {% from "components.page" import page_header, pro_locked %}
+{% from "components.icon" import icon %}
 
 {% block content %}
 {% if not is_pro %}
@@ -11,7 +12,9 @@
 
 <section aria-labelledby="invite-heading" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
     <div class="flex items-start gap-3">
-        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg" aria-hidden="true">+</span>
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+            {{ icon("user-plus", "size-5") }}
+        </span>
         <div class="min-w-0">
             <h2 id="invite-heading" class="font-heading text-xl font-semibold tracking-tight">Undang staf baru</h2>
             <p class="mt-1 text-sm text-muted-foreground">Staf bisa input order, ubah status, konfirmasi bayar, cetak nota atau label QR, dan scan QR. Staf tidak bisa melihat omzet, laporan, pengeluaran, pengaturan toko, atau langganan.</p>
@@ -51,7 +54,10 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="type-body-sm text-muted-foreground">Link undangan berlaku 7 hari.</p>
-            {% call button(type="submit", size="touch") %}Kirim undangan{% endcall %}
+            {% call button(type="submit", size="touch") %}
+                {{ icon("mail", "size-4") }}
+                Kirim undangan
+            {% endcall %}
         </div>
     </form>
 </section>
@@ -71,11 +77,14 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     {% if not inv.expired %}
-                        <button type="button" data-copy="{{ inv.invite_url }}" class="inline-flex h-11 items-center rounded-full border border-input bg-background px-4 text-sm font-medium hover:bg-accent active:scale-[0.97]">Salin link</button>
+                        {% call button(variant="outline", size="touch", type="button", attrs={"data-copy": inv.invite_url}) %}
+                            {{ icon("copy", "size-4") }}
+                            Salin link
+                        {% endcall %}
                     {% endif %}
-                    <form method="POST" action="/staf/undangan/{{ inv.id }}/hapus" data-confirm="Link undangan untuk {{ inv.email }} tidak bisa dipakai lagi setelah dibatalkan.">
+                    <form method="POST" action="/staf/undangan/{{ inv.id }}/hapus" data-confirm="Batalkan undangan? Link undangan untuk {{ inv.email }} tidak bisa dipakai lagi setelah dibatalkan." data-confirm-label="Batalkan">
                         {{ csrf_field() }}
-                        {% call button(variant="outline", size="touch", type="submit") %}Batalkan{% endcall %}
+                        {% call button(variant="destructive", size="touch", type="submit") %}Batalkan{% endcall %}
                     </form>
                 </div>
             </li>
@@ -113,9 +122,9 @@
                                 <noscript>{% call button(variant="outline", size="sm", type="submit") %}Simpan{% endcall %}</noscript>
                             </form>
                         {% endif %}
-                        <form method="POST" action="/staf/{{ m.id }}/hapus" data-confirm="{{ m.name }} tidak akan bisa membuka dashboard toko ini lagi. Riwayat order yang sudah dibuat tetap tersimpan.">
+                        <form method="POST" action="/staf/{{ m.id }}/hapus" data-confirm="Hapus akses {{ m.name }}? {{ m.name }} tidak akan bisa membuka dashboard toko ini lagi. Riwayat order yang sudah dibuat tetap tersimpan." data-confirm-label="Hapus akses">
                             {{ csrf_field() }}
-                            {% call button(variant="outline", size="touch", type="submit") %}Hapus akses{% endcall %}
+                            {% call button(variant="destructive", size="touch", type="submit") %}Hapus akses{% endcall %}
                         </form>
                     </div>
                 {% endif %}

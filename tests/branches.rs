@@ -83,7 +83,7 @@ async fn owner_manages_branches_with_free_limit_and_delete_guards(app: Applicati
         .header("host", APP_HOST)
         .acting_as(&fx.staff)
         .await
-        .assert_status(403);
+        .assert_redirect_to("/");
     Ok(())
 }
 

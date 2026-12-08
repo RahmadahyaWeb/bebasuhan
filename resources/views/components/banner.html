@@ -28,3 +28,49 @@
         </div>
     {%- endif %}
 {%- endmacro %}
+
+{#- Toast like the Next app's components/ui/toaster.tsx: top on phones, bottom-right on desktop. Errors stay until closed. -#}
+{% macro toast_item(variant, title, links=none) -%}
+    {%- from "components.icon" import icon %}
+    <div data-app-toast data-variant="{{ variant }}" {{ 'data-sticky'|safe if links }} role="{{ 'alert' if variant == 'error' else 'status' }}" class="pointer-events-auto rounded-2xl border bg-background text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 {{ 'border-destructive/40' if variant == 'error' else 'border-border' }}">
+        <div class="flex items-start gap-3 p-3.5">
+            <span class="mt-0.5 shrink-0" aria-hidden="true">
+                {%- if variant == "error" %}{{ icon("alert-circle", "size-4 text-destructive") }}
+                {%- elif variant == "success" %}{{ icon("check-circle2", "size-4 text-foreground") }}
+                {%- else %}{{ icon("info", "size-4 text-muted-foreground") }}{% endif %}
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-sm leading-5 font-medium text-foreground">{{ title }}</p>
+                {%- if links %}
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                    {%- for link in links %}
+                    {%- if link.external %}
+                    <a href="{{ link.href }}" target="_blank" rel="noreferrer" class="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-primary/90 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                        {{ icon("message-circle", "size-3.5") }}
+                        {{ link.label }}
+                    </a>
+                    {%- else %}
+                    <a href="{{ link.href }}" class="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{{ link.label }}</a>
+                    {%- endif %}
+                    {%- endfor %}
+                </div>
+                {%- endif %}
+            </div>
+            <button type="button" data-toast-close aria-label="Tutup notifikasi" class="-mt-1 -mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                {{ icon("x", "size-4") }}
+            </button>
+        </div>
+    </div>
+{%- endmacro %}
+
+{% macro flash_toasts() -%}
+    {%- set status_text = session("status") -%}
+    {%- set error_text = session("error") -%}
+    <section data-toast-viewport aria-label="Notifikasi" class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4rem)] right-4 left-4 z-50 mx-auto grid w-[calc(100vw-2rem)] max-w-md gap-2.5 outline-none lg:top-auto lg:right-6 lg:bottom-6 lg:left-auto lg:mx-0 lg:w-[24rem] lg:max-w-none">
+        {%- if error_text %}{{ toast_item("error", error_text) }}{% endif %}
+        {%- if status_text %}{{ toast_item("success", status_text, session("toast_links")) }}{% endif %}
+    </section>
+    <template data-toast-template="success">{{ toast_item("success", "") }}</template>
+    <template data-toast-template="error">{{ toast_item("error", "") }}</template>
+    <template data-toast-template="info">{{ toast_item("info", "") }}</template>
+{%- endmacro %}

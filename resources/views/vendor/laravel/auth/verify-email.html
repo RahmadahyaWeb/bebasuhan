@@ -1,0 +1,16 @@
+{#- Indonesian verification email template overriding `laravel::auth.verify-email` -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Verifikasi email Bebasuhan</h1>
+    <p>Tinggal satu langkah: pastikan email ini milik kamu.</p>
+
+    {{ mail.button("Verifikasi email", url) }}
+
+    <p>Link berlaku {% if minutes == 60 %}1 jam{% else %}{{ minutes }} menit{% endif %}. Kalau kamu tidak merasa meminta ini, abaikan email ini.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}Jika tombol tidak bisa ditekan, salin link ini: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

@@ -133,17 +133,40 @@ pub fn month_short_id(month: i8) -> &'static str {
     }
 }
 
+/// "29 Nov 2026", like the Next.js `formatDay`.
 pub fn format_date_id(date: Date) -> String {
     format!("{} {} {}", date.day(), month_short_id(date.month()), date.year())
 }
 
+pub fn weekday_short_id(weekday: Weekday) -> &'static str {
+    match weekday {
+        Weekday::Monday => "Sen",
+        Weekday::Tuesday => "Sel",
+        Weekday::Wednesday => "Rab",
+        Weekday::Thursday => "Kam",
+        Weekday::Friday => "Jum",
+        Weekday::Saturday => "Sab",
+        Weekday::Sunday => "Min",
+    }
+}
+
+/// "Min, 29 Nov", like the Next.js `formatDate` (estimates, pickup dates, report days).
+pub fn format_date_short_id(date: Date) -> String {
+    format!(
+        "{}, {} {}",
+        weekday_short_id(date.weekday()),
+        date.day(),
+        month_short_id(date.month())
+    )
+}
+
+/// "29 Nov, 20.16" in the shop's timezone, like the Next.js `formatDateTime` (no year).
 pub fn format_datetime_tz(ts: Timestamp, tz: &str) -> String {
     let zoned = ts.in_tz(tz).unwrap_or_else(|_| ts.in_tz("UTC").unwrap());
     format!(
-        "{} {} {}, {:02}.{:02}",
+        "{} {}, {:02}.{:02}",
         zoned.day(),
         month_short_id(zoned.month()),
-        zoned.year(),
         zoned.hour(),
         zoned.minute()
     )

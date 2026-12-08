@@ -9,7 +9,7 @@ use crate::actions::reports;
 use crate::http::handlers::dashboard;
 use crate::http::handlers::expenses::{month_heading, pick_month};
 use crate::models::User;
-use crate::support::format::{add_days, format_date_id, today_in};
+use crate::support::format::{add_days, format_date_short_id, today_in};
 use crate::support::tenant::ShopScope;
 
 #[laravel::query]
@@ -32,7 +32,11 @@ pub fn pick_period(query: &ReportQuery, today: Date) -> (Date, Date, String) {
         return (
             from,
             to,
-            format!("{} – {}", format_date_id(from), format_date_id(add_days(to, -1))),
+            format!(
+                "{} – {}",
+                format_date_short_id(from),
+                format_date_short_id(add_days(to, -1))
+            ),
         );
     }
     let month = pick_month(query.bulan.as_deref(), today);
@@ -54,7 +58,7 @@ pub async fn index(
         let t = reports::today(&scope, scope.active_branch_id).await?;
         return Ok(view(
             "dashboard.reports.index",
-            data! { pro => false, date_label => format_date_id(t.date), revenue => t.revenue, orders => t.orders },
+            data! { pro => false, date_label => format_date_short_id(t.date), revenue => t.revenue, orders => t.orders },
         ));
     }
 
@@ -83,7 +87,7 @@ pub async fn index(
         .days
         .iter()
         .filter(|d| d.revenue > 0)
-        .map(|d| data! { label => format_date_id(d.date), revenue => d.revenue, width => (d.revenue * 100 / max_day).max(2) })
+        .map(|d| data! { label => format_date_short_id(d.date), revenue => d.revenue, width => (d.revenue * 100 / max_day).max(2) })
         .collect();
     let monthly: Vec<_> = r
         .monthly

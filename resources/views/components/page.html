@@ -1,15 +1,18 @@
+{#- Mirrors the Next app's components/dash/page-shell.tsx header. -#}
 {% macro page_header(title, description="", back_href="", back_label="") -%}
+    {%- from "components.icon" import icon %}
     <div>
         {%- if back_href %}
-            <a href="{{ back_href }}" class="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
-                <span aria-hidden="true">←</span> {{ back_label }}
+            <a href="{{ back_href }}" class="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
+                {{ icon("arrow-left", "size-4") }}
+                {{ back_label }}
             </a>
         {%- endif %}
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div class="min-w-0">
-                <h1 class="type-display">{{ title }}</h1>
+                <h1 class="font-heading text-[28px] leading-[36px] font-semibold tracking-[-0.02em] sm:text-3xl">{{ title }}</h1>
                 {%- if description %}
-                    <p class="type-body-sm mt-1.5 max-w-prose text-muted-foreground">{{ description }}</p>
+                    <p class="mt-1.5 max-w-prose text-sm leading-5 text-muted-foreground sm:text-base sm:leading-6">{{ description }}</p>
                 {%- endif %}
             </div>
             {%- if caller is defined %}{{ caller() }}{% endif %}
@@ -18,10 +21,11 @@
 {%- endmacro %}
 
 {% macro pro_locked(title, body) -%}
+    {%- from "components.button" import link_button %}
     <div class="rounded-2xl border border-border bg-muted/40 p-6">
         <p class="font-semibold">{{ title }}</p>
         <p class="mt-1 max-w-prose text-sm text-muted-foreground">{{ body }}</p>
-        <a href="/langganan" class="mt-4 inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-base font-medium text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]">Lihat paket Pro</a>
+        {% call link_button("/langganan", variant="primary", size="touch", attrs={"class": "mt-4"}) %}Lihat paket Pro{% endcall %}
     </div>
 {%- endmacro %}
 

@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::actions::expenses::{self, ExpenseInput, Period, month_range};
 use crate::http::handlers::dashboard;
 use crate::models::{ExpenseCategory, User};
-use crate::support::format::{format_date_id, month_long_id, rupiah, today_in};
+use crate::support::format::{format_date_short_id, month_long_id, rupiah, today_in};
 use crate::support::tenant::ShopScope;
 
 #[laravel::query]
@@ -87,7 +87,7 @@ pub async fn index(
         .into_iter()
         .map(|r| {
             let e = r.expense;
-            let date_label = format_date_id(e.expense_date);
+            let date_label = format_date_short_id(e.expense_date);
             ExpenseView {
                 id: e.id,
                 category: e.category.key(),

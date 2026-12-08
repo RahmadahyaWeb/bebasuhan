@@ -64,7 +64,7 @@
         {{ csrf_field() }}
         <input type="hidden" name="_form" value="templates">
         {% for ev in templates %}
-            {{ event_section(ev, error("tpl_" ~ ev.key, form="templates"), old("tpl_" ~ ev.key, ev.draft), max_len, "Pratinjau dari Bebasuhan (Otomatis)", variables=ev.variables, footer_note='Baris "' ~ stop_footer ~ '" ditambahkan otomatis di akhir pesan.') }}
+            {{ event_section(ev, error("tpl_" ~ ev.key, form="templates"), old("tpl_" ~ ev.key, ev.draft), max_len, "Bebasuhan (Otomatis)", variables=ev.variables, footer_note='Baris "' ~ stop_footer ~ '" ditambahkan otomatis di akhir pesan.') }}
         {% endfor %}
         <div class="sticky bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-10 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
             {% call button(type="submit", size="touch", attrs={"class": "w-full sm:w-auto sm:min-w-44"}) %}Simpan template resmi{% endcall %}

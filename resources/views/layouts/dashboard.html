@@ -1,390 +1,323 @@
 {% extends "layouts.app" %}
-{% from "components.button" import button, link_button %}
-{% from "components.banner" import flash_banner, error_summary %}
+{% from "components.button" import button, link_button, button_class %}
+{% from "components.banner" import flash_toasts, error_summary %}
+{% from "components.icon" import icon %}
 
+{#- Mirrors the Next app's components/dash/dash-shell.tsx. -#}
 {% block body %}
-{% macro branch_switcher(id) %}
-    {% if dash_branch_locked %}
-        <p class="flex min-h-10 items-center gap-2 rounded-full border border-border px-3.5 text-sm">
-            <span class="text-muted-foreground">Cabang</span>
-            <span class="truncate font-medium">{{ dash_active_branch_name }}</span>
-        </p>
-    {% elif dash_branches|length > 1 %}
-        <form method="POST" action="/cabang/aktif">
-            {{ csrf_field() }}
-            <label for="{{ id }}" class="sr-only">Cabang aktif</label>
-            <select id="{{ id }}" name="branch_id" data-autosubmit class="h-11 w-full rounded-full border border-border bg-background px-3.5 text-sm font-medium">
+{%- set hub_navs = ["settings", "profile", "branches", "services", "gallery", "shop_photos", "zones", "stages", "wa_templates", "staff", "activity"] %}
+{%- set order_active = dash_nav in ["orders", "incoming", "closed"] %}
+{%- set pay_active = dash_nav == "payments" %}
+{%- set home_active = dash_nav == "home" %}
+{%- set hub_active = dash_nav in hub_navs %}
+{%- set promo_items = [
+    {"href": "/kampanye", "label": "Kampanye", "icon": "megaphone", "nav": "campaigns", "owner_only": false},
+    {"href": "/voucher", "label": "Voucher", "icon": "ticket-percent", "nav": "vouchers", "owner_only": true},
+    {"href": "/loyalti", "label": "Kartu stempel", "icon": "stamp", "nav": "loyalty", "owner_only": true},
+    {"href": "/ulasan", "label": "Ulasan & QR", "icon": "star", "nav": "reviews", "owner_only": true},
+] %}
+{%- set money_items = [
+    {"href": "/laporan", "label": "Laporan", "icon": "chart-column", "nav": "reports", "owner_only": true},
+    {"href": "/pengeluaran", "label": "Pengeluaran", "icon": "receipt", "nav": "expenses", "owner_only": true},
+    {"href": "/langganan", "label": "Paket & tagihan", "icon": "crown", "nav": "billing", "owner_only": true},
+] %}
+{%- set nav_groups = [
+    {"key": "promosi", "label": "Promosi & ulasan", "items": promo_items|rejectattr("owner_only")|list if not dash_is_owner else promo_items},
+    {"key": "keuangan", "label": "Keuangan", "items": [] if not dash_is_owner else money_items},
+] %}
+{%- set group_navs = ["campaigns", "vouchers", "loyalty", "reviews", "reports", "expenses", "billing"] %}
+{%- set more_active = hub_active or dash_nav in ["scan", "warranty", "customers"] or dash_nav in group_navs %}
+{%- set pending_setup = [dash_setup.hours, dash_setup.qris, dash_setup.maps, dash_setup.wa]|reject|list|length %}
+{%- set shop_host = dash_public_url|replace("https://", "")|replace("http://", "") %}
+{%- set show_branch_control = dash_branches|length > 1 or dash_branch_locked %}
+{%- set active_branch_name = dash_active_branch_name if dash_active_branch_id else none %}
+
+{% macro shop_avatar() -%}
+    {%- if dash_shop.logo %}
+        <img src="{{ image_url(dash_shop.logo) }}" alt="" width="36" height="36" class="size-9 shrink-0 rounded-full border border-border bg-muted object-cover">
+    {%- else %}
+        <span aria-hidden="true" class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground font-heading text-sm font-semibold text-background">{{ (dash_shop.name|trim|first|upper) or "B" }}</span>
+    {%- endif %}
+{%- endmacro %}
+
+{% macro sidebar_link(href, label, icon_name, active, badge=none, badge_tone="solid", status_text=none) -%}
+    <a href="{{ href }}" {% if active %}aria-current="page"{% endif %} class="flex min-h-11 items-center justify-between gap-2 rounded-full px-3.5 py-2 text-sm transition-colors duration-150 ease-out select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none {{ 'bg-foreground font-semibold text-background' if active else 'font-medium text-foreground/85 hover:bg-muted hover:text-foreground' }}">
+        <span class="flex min-w-0 items-center gap-2.5">
+            {{ icon(icon_name, "size-4 shrink-0 transition-opacity duration-150") }}
+            <span class="truncate">{{ label }}</span>
+        </span>
+        {%- if badge is not none %}
+            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums {{ 'bg-background text-foreground' if active else ('bg-foreground text-background' if badge_tone == 'solid' else 'bg-muted text-foreground') }}">{{ badge }}</span>
+        {%- endif %}
+        {%- if status_text %}
+            <span class="text-xs font-medium {{ 'text-background/80' if active else 'text-muted-foreground' }}">{{ status_text }}</span>
+        {%- endif %}
+    </a>
+{%- endmacro %}
+
+{% macro bottom_link(href, label, icon_name, active, badge=none) -%}
+    <a href="{{ href }}" {% if active %}aria-current="page"{% endif %} class="relative flex h-full min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-[color,transform] duration-150 ease-out select-none active:scale-[0.96] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none {{ 'text-foreground' if active else 'text-muted-foreground' }}">
+        {%- if active %}<span aria-hidden="true" class="absolute top-0 h-0.5 w-7 rounded-full bg-foreground"></span>{% endif %}
+        <span class="relative">
+            {{ icon(icon_name, "size-5") }}
+            {%- if badge is not none %}
+                <span class="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] leading-none font-semibold text-background tabular-nums">{{ "99+" if badge > 99 else badge }}</span>
+            {%- endif %}
+        </span>
+        <span class="text-[11px] leading-3.5 {{ 'font-semibold' if active else 'font-medium' }}">{{ label }}</span>
+    </a>
+{%- endmacro %}
+
+{% macro sheet_link(href, label, icon_name, active=false, badge=none, status_text=none, status_highlight=false) -%}
+    <a href="{{ href }}" {% if active %}aria-current="page"{% endif %} class="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 py-2 text-base transition-colors duration-150 select-none {{ 'bg-muted font-semibold text-foreground' if active else 'font-medium text-foreground hover:bg-muted' }}">
+        <span class="flex min-w-0 items-center gap-3">
+            {{ icon(icon_name, "size-4 shrink-0 text-muted-foreground") }}
+            <span class="truncate">{{ label }}</span>
+        </span>
+        <span class="flex shrink-0 items-center gap-1.5">
+            {%- if badge is not none %}
+                <span class="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground px-2 text-xs font-semibold text-background tabular-nums">{{ badge }}</span>
+            {%- endif %}
+            {%- if status_text %}
+                <span class="text-sm {{ 'font-semibold text-foreground' if status_highlight else 'text-muted-foreground' }}">{{ status_text }}</span>
+            {%- endif %}
+            {{ icon("chevron-right", "size-4 text-muted-foreground") }}
+        </span>
+    </a>
+{%- endmacro %}
+
+{% macro branch_select(id, sheet=false) -%}
+    <form method="POST" action="/cabang/aktif">
+        {{ csrf_field() }}
+        <label class="block">
+            <span class="sr-only">Pilih cabang aktif</span>
+            <select id="{{ id }}" name="branch_id" aria-label="Pilih cabang aktif" data-autosubmit class="{{ 'mt-1.5 h-11 px-3 text-base' if sheet else 'h-9 px-2.5 text-sm' }} w-full rounded-xl border border-input bg-background font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60">
                 <option value="">Semua cabang ({{ dash_branches|length }})</option>
-                {% for b in dash_branches %}
+                {%- for b in dash_branches %}
                     <option value="{{ b.id }}" {{ 'selected' if dash_active_branch_id == b.id }}>{{ b.name }}</option>
-                {% endfor %}
+                {%- endfor %}
             </select>
-            <noscript><button type="submit" class="mt-2 h-10 rounded-full border border-border px-4 text-sm">Ganti cabang</button></noscript>
-        </form>
-    {% endif %}
-{% endmacro %}
+        </label>
+        <noscript><button type="submit" class="mt-2 h-9 rounded-full border border-border px-4 text-sm">Ganti cabang</button></noscript>
+    </form>
+{%- endmacro %}
 
-<div class="min-h-dvh bg-background lg:flex">
-    <aside class="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-border lg:bg-background lg:p-4">
-        <div class="space-y-5 overflow-y-auto overscroll-contain pr-0.5">
-            <div class="flex items-center gap-3 px-1">
-                {% if dash_shop.logo %}
-                    <img src="{{ image_url(dash_shop.logo) }}" alt="" width="36" height="36" class="size-9 shrink-0 rounded-full border border-border bg-muted object-cover">
-                {% else %}
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background" aria-hidden="true">
-                        {{ dash_shop.name|first|upper }}
-                    </span>
-                {% endif %}
-                <div class="min-w-0">
-                    <p class="truncate font-heading text-base font-semibold leading-tight">{{ dash_shop.name }}</p>
-                    <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="type-label text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                        Lihat halaman toko
+<div data-dash-shell class="min-h-dvh bg-background lg:flex">
+    <aside aria-label="Navigasi dashboard" class="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar">
+        <div class="border-b border-sidebar-border p-4">
+            <div class="flex items-center gap-3">
+                {{ shop_avatar() }}
+                <div class="min-w-0 flex-1">
+                    <p class="truncate font-heading text-base leading-5 font-semibold tracking-tight">{{ dash_shop.name }}</p>
+                    <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="mt-0.5 inline-flex min-h-6 max-w-full items-center gap-1 text-xs text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground">
+                        <span class="truncate">{{ shop_host }}</span>
+                        {{ icon("external-link", "size-3 shrink-0") }}
                     </a>
                 </div>
             </div>
 
-            <div>
-                {% call link_button(href="/order/baru", variant="primary", size="touch", attrs={"class": "w-full"}) %}
-                    + Input order
-                {% endcall %}
-            </div>
-
-            {{ branch_switcher("branch-switcher-side") }}
-
-            <nav aria-label="Navigasi dashboard" class="space-y-5">
-                <div class="space-y-1">
-                    <p class="px-3 type-label text-muted-foreground">Operasional</p>
-                    <a href="/" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'home' else 'text-foreground hover:bg-muted' }}">
-                        <span>Beranda</span>
-                    </a>
-                    <a href="/order" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'orders' else 'text-foreground hover:bg-muted' }}">
-                        <span>Order aktif</span>
-                        {% if dash_counts.active > 0 %}
-                            <span class="rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums {{ 'bg-background/20 text-background' if dash_nav == 'orders' else 'bg-muted text-foreground' }}">
-                                {{ dash_counts.active }}
-                            </span>
-                        {% endif %}
-                    </a>
-                    <a href="/order/masuk" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'incoming' else 'text-foreground hover:bg-muted' }}">
-                        <span>Order masuk</span>
-                        {% if dash_counts.waiting > 0 %}
-                            <span class="rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums {{ 'bg-background text-foreground' if dash_nav == 'incoming' else 'bg-foreground text-background' }}">
-                                {{ dash_counts.waiting }}
-                            </span>
-                        {% endif %}
-                    </a>
-                    <a href="/pembayaran" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'payments' else 'text-foreground hover:bg-muted' }}">
-                        <span>Konfirmasi bayar</span>
-                        {% if dash_counts.pending_payments > 0 %}
-                            <span class="rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums {{ 'bg-background text-foreground' if dash_nav == 'payments' else 'bg-foreground text-background' }}">
-                                {{ dash_counts.pending_payments }}
-                            </span>
-                        {% endif %}
-                    </a>
-                    <a href="/pelanggan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'customers' else 'text-foreground hover:bg-muted' }}">
-                        <span>Pelanggan</span>
-                    </a>
-                    {% if dash_is_pro %}
-                    <a href="/garansi" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'warranty' else 'text-foreground hover:bg-muted' }}">
-                        <span>Garansi</span>
-                    </a>
-                    <a href="/scan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'scan' else 'text-foreground hover:bg-muted' }}">
-                        <span>Scan label</span>
-                    </a>
-                    {% endif %}
+            {%- if show_branch_control %}
+                <div class="mt-3">
+                    {%- if dash_branch_locked %}
+                        <div class="flex items-center gap-2 rounded-xl border border-sidebar-border bg-background px-3 py-2 text-xs font-medium text-foreground">
+                            {{ icon("building2", "size-3.5 shrink-0 text-muted-foreground") }}
+                            <span class="truncate">{{ active_branch_name or "Cabang" }}</span>
+                        </div>
+                    {%- else %}
+                        {{ branch_select("branch-switcher-side") }}
+                    {%- endif %}
                 </div>
+            {%- endif %}
 
-                <div class="space-y-1">
-                    <p class="px-3 type-label text-muted-foreground">Promosi &amp; ulasan</p>
-                    <a href="/kampanye" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'campaigns' else 'text-foreground hover:bg-muted' }}">
-                            <span>Kampanye</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                    {% if dash_is_owner %}
-                    <a href="/voucher" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'vouchers' else 'text-foreground hover:bg-muted' }}">
-                            <span>Voucher</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                    <a href="/loyalti" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'loyalty' else 'text-foreground hover:bg-muted' }}">
-                            <span>Kartu stempel</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                    <a href="/ulasan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'reviews' else 'text-foreground hover:bg-muted' }}">
-                            <span>Ulasan &amp; QR</span>
-                        </a>
-                    {% endif %}
-                </div>
-
-                {% if dash_is_owner %}
-                <div class="space-y-1">
-                    <p class="px-3 type-label text-muted-foreground">Keuangan</p>
-                    <a href="/laporan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'reports' else 'text-foreground hover:bg-muted' }}">
-                            <span>Laporan</span>
-                        </a>
-                    <a href="/pengeluaran" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'expenses' else 'text-foreground hover:bg-muted' }}">
-                            <span>Pengeluaran</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                    <a href="/langganan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'billing' else 'text-foreground hover:bg-muted' }}">
-                            <span>Paket &amp; tagihan</span>
-                        </a>
-                </div>
-
-                    <div class="space-y-1">
-                        <p class="px-3 type-label text-muted-foreground">Kelola toko</p>
-                        <a href="/profil" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'profile' else 'text-foreground hover:bg-muted' }}">
-                            Profil &amp; banner
-                        </a>
-                        <a href="/layanan" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'services' else 'text-foreground hover:bg-muted' }}">
-                            Layanan &amp; harga
-                        </a>
-                        <a href="/galeri" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'gallery' else 'text-foreground hover:bg-muted' }}">
-                            Galeri before-after
-                        </a>
-                        <a href="/foto-toko" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'shop_photos' else 'text-foreground hover:bg-muted' }}">
-                            Foto toko
-                        </a>
-                        <a href="/zona" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'zones' else 'text-foreground hover:bg-muted' }}">
-                            Zona pickup
-                        </a>
-                        <a href="/tahap" class="flex min-h-10 items-center rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'stages' else 'text-foreground hover:bg-muted' }}">
-                            Tahap status
-                        </a>
-                        <a href="/cabang" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'branches' else 'text-foreground hover:bg-muted' }}">
-                            <span>Cabang</span>
-                        </a>
-                        <a href="/staf" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'staff' else 'text-foreground hover:bg-muted' }}">
-                            <span>Staf</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                        <a href="/template-wa" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'wa_templates' else 'text-foreground hover:bg-muted' }}">
-                            <span>Template WA</span>
-                        </a>
-                        <a href="/riwayat" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'activity' else 'text-foreground hover:bg-muted' }}">
-                            <span>Riwayat</span>
-                            {% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}
-                        </a>
-                    </div>
-
-                    <div class="space-y-1">
-                        <p class="px-3 type-label text-muted-foreground">Pengaturan</p>
-                        <a href="/pengaturan" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm transition-colors duration-150 ease-out {{ 'bg-foreground font-semibold text-background' if dash_nav == 'settings' else 'text-foreground hover:bg-muted' }}">
-                            <span>Semua pengaturan</span>
-                        </a>
-                        <a href="/mulai/jam" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted">
-                            <span>Jam buka</span>
-                            <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.hours else 'font-medium text-foreground' }}">
-                                {{ "Sudah" if dash_setup.hours else "Belum" }}
-                            </span>
-                        </a>
-                        <a href="/mulai/qris" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted">
-                            <span>QRIS</span>
-                            <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.qris else 'font-medium text-foreground' }}">
-                                {{ "Sudah" if dash_setup.qris else "Belum" }}
-                            </span>
-                        </a>
-                        <a href="/mulai/maps" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted">
-                            <span>Google Maps</span>
-                            <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.maps else 'font-medium text-foreground' }}">
-                                {{ "Sudah" if dash_setup.maps else "Belum" }}
-                            </span>
-                        </a>
-                        <a href="/mulai/wa" class="flex min-h-10 items-center justify-between gap-2 rounded-full px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted">
-                            <span>Kabar WA</span>
-                            <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.wa else 'font-medium text-foreground' }}">
-                                {{ "Sudah" if dash_setup.wa else "Belum" }}
-                            </span>
-                        </a>
-                    </div>
-                {% endif %}
-            </nav>
+            <a href="/order/baru" class="{{ button_class('primary', 'touch') }} mt-4 w-full" data-slot="button">
+                {{ icon("plus", "size-4") }}
+                Input order
+            </a>
         </div>
 
-        <div class="border-t border-border pt-3">
-            <div class="flex items-center justify-between gap-2 px-1">
+        <nav class="dash-nav-scroll flex-1 overflow-y-auto overscroll-contain py-4 pr-1.5 pl-3">
+            <div>
+                <p class="px-3 text-xs font-medium text-muted-foreground">Operasional</p>
+                <ul class="mt-1.5 grid gap-0.5">
+                    <li>{{ sidebar_link("/", "Beranda", "home", home_active) }}</li>
+                    <li>{{ sidebar_link("/order", "Order", "clipboard-list", order_active,
+                        badge=(dash_counts.waiting if dash_counts.waiting > 0 else (dash_counts.active if dash_counts.active > 0 else none)),
+                        badge_tone=("solid" if dash_counts.waiting > 0 else "muted")) }}</li>
+                    <li>{{ sidebar_link("/pembayaran", "Konfirmasi bayar", "wallet", pay_active,
+                        badge=(dash_counts.pending_payments if dash_counts.pending_payments > 0 else none)) }}</li>
+                    <li>{{ sidebar_link("/pelanggan", "Pelanggan", "contact", dash_nav == "customers") }}</li>
+                    <li>{{ sidebar_link("/garansi", "Garansi", "shield-check", dash_nav == "warranty") }}</li>
+                </ul>
+            </div>
+
+            {%- for group in nav_groups if group["items"] %}
+                {%- set has_active = group["items"]|selectattr("nav", "equalto", dash_nav)|list|length > 0 %}
+                <div class="mt-5">
+                    <button type="button" data-nav-group aria-expanded="{{ 'true' if has_active else 'false' }}" aria-controls="nav-group-{{ group.key }}" class="group/nav flex min-h-9 w-full items-center justify-between rounded-xl px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                        <span>{{ group.label }}</span>
+                        {{ icon("chevron-down", "size-3.5 transition-transform duration-150 ease-out group-aria-expanded/nav:rotate-180") }}
+                    </button>
+                    <ul id="nav-group-{{ group.key }}" class="mt-1 grid gap-0.5" {{ '' if has_active else 'hidden' }}>
+                        {%- for item in group["items"] %}
+                            <li>{{ sidebar_link(item.href, item.label, item.icon, dash_nav == item.nav) }}</li>
+                        {%- endfor %}
+                    </ul>
+                </div>
+            {%- endfor %}
+
+            {%- if dash_is_owner %}
+                <div class="mt-5 border-t border-sidebar-border pt-3">
+                    {{ sidebar_link("/pengaturan", "Pengaturan", "settings", hub_active,
+                        status_text=(pending_setup ~ " belum" if pending_setup > 0 else none)) }}
+                </div>
+            {%- endif %}
+        </nav>
+
+        <div class="border-t border-sidebar-border p-3">
+            <div class="flex items-center justify-between gap-2 px-2 py-1">
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">{{ dash_user.name }}</p>
-                    <p class="type-label text-muted-foreground">{{ "Owner" if dash_is_owner else "Staf" }}</p>
+                    <p class="truncate text-sm font-medium text-foreground">{{ dash_user.name }}</p>
+                    <p class="text-xs text-muted-foreground">{{ "Owner" if dash_is_owner else "Staf" }}</p>
                 </div>
                 <form method="POST" action="/keluar">
                     {{ csrf_field() }}
-                    {% call button(variant="ghost", size="sm", type="submit") %}Keluar{% endcall %}
+                    <button type="submit" aria-label="Keluar dari akun" title="Keluar" class="{{ button_class('ghost', 'icon-lg') }}" data-slot="button">
+                        {{ icon("log-out", "size-4") }}
+                    </button>
                 </form>
             </div>
         </div>
     </aside>
 
-    <div class="min-w-0 flex-1">
-        <header class="sticky top-0 z-20 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
-            <div class="flex h-14 items-center justify-between gap-3 px-4">
-                <a href="/" class="flex min-w-0 items-center gap-2.5">
-                    {% if dash_shop.logo %}
-                        <img src="{{ image_url(dash_shop.logo) }}" alt="" width="32" height="32" class="size-8 shrink-0 rounded-full border border-border bg-muted object-cover">
-                    {% else %}
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background" aria-hidden="true">
-                            {{ dash_shop.name|first|upper }}
-                        </span>
-                    {% endif %}
-                    <span class="truncate font-heading text-base font-semibold tracking-tight">{{ dash_shop.name }}</span>
+    <div class="flex min-w-0 flex-1 flex-col">
+        <header class="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+            <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
+                <a href="/" class="flex min-h-11 min-w-0 items-center gap-2.5 transition-opacity duration-150 ease-out active:opacity-75">
+                    {{ shop_avatar() }}
+                    <span class="min-w-0">
+                        <span class="block truncate font-heading text-base leading-5 font-semibold tracking-tight">{{ dash_shop.name }}</span>
+                        {%- if active_branch_name %}
+                            <span class="block truncate text-xs leading-4 text-muted-foreground">{{ active_branch_name }}</span>
+                        {%- endif %}
+                    </span>
                 </a>
-                <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="inline-flex min-h-11 shrink-0 items-center type-body-sm text-muted-foreground underline underline-offset-4">
-                    Halaman toko
+                <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-[13px] leading-4 font-medium text-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97]">
+                    Lihat toko
+                    {{ icon("external-link", "size-3.5") }}
                 </a>
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-4xl px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:px-8 lg:py-8 lg:pb-12">
+        <main class="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] lg:px-8 lg:pt-8 lg:pb-12">
             <div class="space-y-6">
-                {{ flash_banner() }}
                 {{ error_summary() }}
                 {% block content %}{% endblock %}
             </div>
         </main>
     </div>
-</div>
 
-<nav aria-label="Menu cepat mobile" class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.05)] backdrop-blur lg:hidden">
-    <div class="grid h-16 grid-cols-5 items-center px-2">
-        <a href="/" class="flex min-h-11 flex-col items-center justify-center rounded-xl text-[12px] transition-transform duration-100 active:scale-[0.97] {{ 'font-semibold text-foreground' if dash_nav == 'home' else 'text-muted-foreground' }}">
-            <span>Beranda</span>
-        </a>
-        <a href="/order" class="relative flex min-h-11 flex-col items-center justify-center rounded-xl text-[12px] transition-transform duration-100 active:scale-[0.97] {{ 'font-semibold text-foreground' if dash_nav == 'orders' or dash_nav == 'incoming' else 'text-muted-foreground' }}">
-            <span>Order</span>
-            {% if dash_counts.waiting > 0 %}
-                <span class="mt-0.5 rounded-full bg-foreground px-1.5 py-px text-[10px] leading-none font-semibold text-background tabular-nums">
-                    {{ dash_counts.waiting }} masuk
-                </span>
-            {% endif %}
-        </a>
-        <a href="/order/baru" class="mx-auto flex h-11 items-center justify-center rounded-full bg-primary px-3 text-xs font-semibold whitespace-nowrap text-primary-foreground transition-transform duration-100 active:scale-[0.97]">
-            + Order
-        </a>
-        <a href="/pembayaran" class="relative flex min-h-11 flex-col items-center justify-center rounded-xl text-[12px] transition-transform duration-100 active:scale-[0.97] {{ 'font-semibold text-foreground' if dash_nav == 'payments' else 'text-muted-foreground' }}">
-            <span>Bayar</span>
-            {% if dash_counts.pending_payments > 0 %}
-                <span class="mt-0.5 rounded-full bg-foreground px-1.5 py-px text-[10px] leading-none font-semibold text-background tabular-nums">
-                    {{ dash_counts.pending_payments }} cek
-                </span>
-            {% endif %}
-        </a>
-        <button type="button" data-dash-menu-open aria-haspopup="dialog" aria-expanded="false" class="flex min-h-11 flex-col items-center justify-center rounded-xl text-[12px] text-muted-foreground transition-transform duration-100 active:scale-[0.97]">
-            <span>Lainnya</span>
-        </button>
-    </div>
-</nav>
-
-<dialog data-dash-menu-dialog aria-label="Menu lainnya" class="m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl border-t border-border bg-background p-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop:bg-foreground/40">
-    <div class="mx-auto max-w-lg space-y-5">
-        <div class="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden="true"></div>
-        <div class="flex items-center justify-between gap-3">
-            <div class="min-w-0">
-                <p class="truncate font-heading text-lg font-semibold">{{ dash_shop.name }}</p>
-                <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="type-body-sm text-muted-foreground underline underline-offset-4">
-                    Buka halaman toko
+    {%- if not dash_hide_bottom_nav %}
+    <nav data-dash-bottom-nav aria-label="Menu utama" class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.05)] backdrop-blur lg:hidden">
+        <div class="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
+            {{ bottom_link("/", "Beranda", "home", home_active) }}
+            {{ bottom_link("/order", "Order", "clipboard-list", order_active, badge=(dash_counts.waiting if dash_counts.waiting > 0 else none)) }}
+            <div class="flex items-center justify-center">
+                <a href="/order/baru" aria-label="Input order baru" class="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-primary/90 active:scale-[0.95] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                    {{ icon("plus", "size-5") }}
+                    <span class="sr-only">Input order</span>
                 </a>
             </div>
-            <button type="button" data-dash-menu-close class="inline-flex h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">
-                Tutup
+            {{ bottom_link("/pembayaran", "Bayar", "wallet", pay_active, badge=(dash_counts.pending_payments if dash_counts.pending_payments > 0 else none)) }}
+            <button type="button" data-dash-menu-open aria-haspopup="dialog" aria-expanded="false" class="group/more relative flex h-full min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-[color,transform] duration-150 ease-out select-none active:scale-[0.96] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none {{ 'text-foreground' if more_active else 'text-muted-foreground aria-expanded:text-foreground' }}">
+                <span aria-hidden="true" class="absolute top-0 h-0.5 w-7 rounded-full bg-foreground {{ '' if more_active else 'hidden group-aria-expanded/more:block' }}"></span>
+                {{ icon("menu", "size-5") }}
+                <span class="text-[11px] leading-3.5 {{ 'font-semibold' if more_active else 'font-medium group-aria-expanded/more:font-semibold' }}">Lainnya</span>
+            </button>
+        </div>
+    </nav>
+    {%- endif %}
+
+    <dialog data-dash-menu-dialog aria-labelledby="dash-menu-title" class="fixed inset-x-0 bottom-0 z-50 m-0 mt-auto max-h-none w-full max-w-none rounded-t-3xl border-t border-border bg-background pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] text-foreground shadow-[0_-8px_30px_rgb(0_0_0/0.14)] backdrop:bg-foreground/35 lg:hidden">
+        <div class="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden="true"></div>
+
+        <div class="mt-3 flex items-center justify-between gap-3 px-5 pb-3">
+            <div class="min-w-0">
+                <h2 id="dash-menu-title" class="font-heading text-xl font-semibold tracking-tight wrap-break-word">{{ dash_shop.name }}</h2>
+                <p class="truncate text-sm text-muted-foreground">{{ dash_user.name }} · {{ "Owner" if dash_is_owner else "Staf" }}</p>
+            </div>
+            <button type="button" data-dash-menu-close aria-label="Tutup menu lainnya" class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background transition-colors duration-150 hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                {{ icon("x", "size-4") }}
             </button>
         </div>
 
-        {{ branch_switcher("branch-switcher-sheet") }}
-
-        <div class="space-y-2">
-            <p class="type-label text-muted-foreground">Operasional</p>
-            <div class="grid grid-cols-2 gap-2">
-                <a href="/order/masuk" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                    <span>Order masuk</span>
-                    {% if dash_counts.waiting > 0 %}
-                        <span class="rounded-full bg-foreground px-2 py-0.5 text-[12px] font-semibold text-background tabular-nums">{{ dash_counts.waiting }}</span>
-                    {% endif %}
-                </a>
-                <a href="/pembayaran" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                    <span>Konfirmasi bayar</span>
-                    {% if dash_counts.pending_payments > 0 %}
-                        <span class="rounded-full bg-foreground px-2 py-0.5 text-[12px] font-semibold text-background tabular-nums">{{ dash_counts.pending_payments }}</span>
-                    {% endif %}
-                </a>
-                <a href="/pelanggan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Pelanggan</span></a>
-                {% if dash_is_pro %}
-                    <a href="/garansi" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Garansi</a>
-                    <a href="/scan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Scan label</a>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="space-y-2">
-            <p class="type-label text-muted-foreground">Promosi &amp; ulasan</p>
-            <div class="grid grid-cols-2 gap-2">
-                    <a href="/kampanye" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Kampanye</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
-                {% if dash_is_owner %}
-                    <a href="/voucher" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Voucher</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
-                    <a href="/loyalti" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Kartu stempel</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
-                    <a href="/ulasan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Ulasan &amp; QR</span></a>
-                {% endif %}
-            </div>
-        </div>
-
-        {% if dash_is_owner %}
-        <div class="space-y-2">
-            <p class="type-label text-muted-foreground">Keuangan</p>
-            <div class="grid grid-cols-2 gap-2">
-                    <a href="/laporan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Laporan</span></a>
-                    <a href="/pengeluaran" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Pengeluaran</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
-                    <a href="/langganan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Paket &amp; tagihan</span></a>
-            </div>
-        </div>
-
-            <div class="space-y-2">
-                <p class="type-label text-muted-foreground">Kelola toko</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <a href="/profil" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Profil &amp; banner</a>
-                    <a href="/layanan" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Layanan &amp; harga</a>
-                    <a href="/galeri" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Galeri hasil</a>
-                    <a href="/foto-toko" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Foto toko</a>
-                    <a href="/zona" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Zona pickup</a>
-                    <a href="/tahap" class="flex min-h-11 items-center rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Tahap status</a>
-                    <a href="/cabang" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Cabang</a>
-                    <a href="/staf" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Staf</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
-                    <a href="/template-wa" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">Template WA</a>
-                    <a href="/riwayat" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted"><span>Riwayat</span>{% if not dash_is_pro %}<span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Pro</span>{% endif %}</a>
+        <div class="max-h-[72dvh] overflow-y-auto overscroll-contain px-5">
+            {%- if show_branch_control %}
+                <div class="border-t border-border py-3">
+                    <p class="px-1 text-xs font-medium text-muted-foreground">Cabang aktif</p>
+                    {%- if dash_branch_locked %}
+                        <div class="mt-1.5 flex min-h-11 items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 text-base font-medium text-foreground">
+                            {{ icon("building2", "size-4 shrink-0 text-muted-foreground") }}
+                            <span class="truncate">{{ active_branch_name or "Cabang" }}</span>
+                        </div>
+                    {%- else %}
+                        {{ branch_select("branch-switcher-sheet", sheet=true) }}
+                    {%- endif %}
                 </div>
+            {%- endif %}
+
+            <div class="grid gap-1 border-t border-border py-3">
+                {{ sheet_link("/scan", "Scan QR sepatu", "scan-line", active=(dash_nav == "scan")) }}
+                {{ sheet_link("/pelanggan", "Pelanggan", "contact", active=(dash_nav == "customers")) }}
+                {{ sheet_link("/garansi", "Klaim garansi", "shield-check", active=(dash_nav == "warranty")) }}
+                {{ sheet_link("/order/masuk", "Order masuk", "inbox", badge=(dash_counts.waiting if dash_counts.waiting > 0 else none)) }}
+                <a href="{{ dash_public_url }}" target="_blank" rel="noreferrer" class="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 py-2 text-base font-medium text-foreground transition-colors duration-150 hover:bg-muted active:bg-muted">
+                    <span class="flex items-center gap-3">
+                        {{ icon("external-link", "size-4 text-muted-foreground") }}
+                        Buka halaman toko
+                    </span>
+                    <span class="truncate text-xs text-muted-foreground">{{ shop_host }}</span>
+                </a>
             </div>
 
-            <div class="space-y-2">
-                <p class="type-label text-muted-foreground">Pengaturan</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <a href="/pengaturan" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted col-span-2">Semua pengaturan</a>
-                    <a href="/mulai/jam" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                        <span>Jam buka</span>
-                        <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.hours else 'font-semibold text-foreground' }}">{{ "Sudah" if dash_setup.hours else "Belum" }}</span>
-                    </a>
-                    <a href="/mulai/qris" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                        <span>QRIS</span>
-                        <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.qris else 'font-semibold text-foreground' }}">{{ "Sudah" if dash_setup.qris else "Belum" }}</span>
-                    </a>
-                    <a href="/mulai/maps" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                        <span>Google Maps</span>
-                        <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.maps else 'font-semibold text-foreground' }}">{{ "Sudah" if dash_setup.maps else "Belum" }}</span>
-                    </a>
-                    <a href="/mulai/wa" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                        <span>Kabar WA</span>
-                        <span class="text-[12px] {{ 'text-muted-foreground' if dash_setup.wa else 'font-semibold text-foreground' }}">{{ "Sudah" if dash_setup.wa else "Belum" }}</span>
-                    </a>
+            {%- for group in nav_groups if group["items"] %}
+                <div class="border-t border-border py-3">
+                    <p class="px-3 text-xs font-medium text-muted-foreground">{{ group.label }}</p>
+                    <ul class="mt-1.5 grid gap-0.5">
+                        {%- for item in group["items"] %}
+                            <li>{{ sheet_link(item.href, item.label, item.icon, active=(dash_nav == item.nav)) }}</li>
+                        {%- endfor %}
+                    </ul>
                 </div>
-            </div>
-        {% endif %}
+            {%- endfor %}
 
-        <div class="flex items-center justify-between border-t border-border pt-4">
-            <div>
-                <p class="text-sm font-medium">{{ dash_user.name }}</p>
-                <p class="type-label text-muted-foreground">{{ "Owner" if dash_is_owner else "Staf" }}</p>
+            {%- if dash_is_owner %}
+                <div class="border-t border-border py-3">
+                    {{ sheet_link("/pengaturan", "Pengaturan toko", "settings", active=hub_active,
+                        status_text=(pending_setup ~ " belum" if pending_setup > 0 else "Lengkap"),
+                        status_highlight=(pending_setup > 0)) }}
+                </div>
+            {%- endif %}
+
+            <div class="border-t border-border pt-4">
+                <form method="POST" action="/keluar">
+                    {{ csrf_field() }}
+                    <button type="submit" class="{{ button_class('outline', 'touch') }} w-full" data-slot="button">
+                        {{ icon("log-out", "size-4") }}
+                        Keluar
+                    </button>
+                </form>
             </div>
-            <form method="POST" action="/keluar">
-                {{ csrf_field() }}
-                {% call button(variant="outline", size="touch", type="submit") %}Keluar{% endcall %}
-            </form>
         </div>
+    </dialog>
+</div>
+{#- Shared confirm for form[data-confirm], like the Next app's ConfirmDelete alert dialog. -#}
+<dialog data-confirm-dialog aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-desc" class="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-3xl bg-background p-5 text-foreground shadow-xl backdrop:bg-foreground/30">
+    <h2 id="confirm-dialog-title" class="font-heading text-xl font-semibold" data-confirm-title></h2>
+    <p id="confirm-dialog-desc" class="mt-2 text-muted-foreground" data-confirm-desc></p>
+    <div class="mt-5 flex justify-end gap-2">
+        <button type="button" class="{{ button_class('outline', 'touch') }}" data-slot="button" data-dialog-close>Batal</button>
+        <button type="button" class="{{ button_class('destructive', 'touch') }}" data-slot="button" data-confirm-ok></button>
     </div>
 </dialog>
+{{ flash_toasts() }}
 {% endblock %}

@@ -52,7 +52,7 @@ async fn fixture(slug: &str, plan: Plan) -> laravel::Result<Fixture> {
 }
 
 #[laravel::test]
-async fn staff_gets_403_on_every_owner_route(app: Application) -> laravel::Result<()> {
+async fn staff_redirects_home_on_every_owner_route(app: Application) -> laravel::Result<()> {
     let f = fixture("staf-forbidden", Plan::Pro).await?;
     for path in [
         "/profil",
@@ -73,7 +73,7 @@ async fn staff_gets_403_on_every_owner_route(app: Application) -> laravel::Resul
             .header("host", HOST)
             .acting_as(&f.staff)
             .await
-            .assert_status(403);
+            .assert_redirect_to("/");
     }
     for path in ["/profil", "/template-wa", "/staf"] {
         app.post(path)

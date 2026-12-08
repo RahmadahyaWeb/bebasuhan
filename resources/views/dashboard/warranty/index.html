@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, pro_locked, empty_state %}
 {% from "components.badge" import status_badge %}
+{% from "components.button" import link_button %}
 
 {% block content %}
 {% if not is_pro %}
@@ -9,7 +10,7 @@
 {% else %}
     {% call page_header("Klaim garansi", ("Masa garansi aktif: " ~ warranty_days ~ " hari setelah order selesai.") if warranty_days > 0 else "Masa garansi belum aktif. Owner bisa mengaturnya di Profil toko.") %}
         {% if is_owner %}
-            <a href="/profil" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Atur masa garansi</a>
+            {% call link_button("/profil", variant="outline", size="touch") %}Atur masa garansi{% endcall %}
         {% endif %}
     {% endcall %}
 
@@ -27,13 +28,15 @@
                         </div>
                         {{ status_badge(claim.status_label, claim.status_tone) }}
                     </div>
-                    <p class="mt-3 break-words rounded-xl bg-muted px-3.5 py-2.5 text-sm">Alasan: {{ claim.reason }}</p>
+                    <p class="mt-3 break-words rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground">Alasan: {{ claim.reason }}</p>
                     {% if claim.photo_url %}
-                        <img src="{{ claim.photo_url }}" alt="Foto klaim garansi {{ claim.warranty_code }}" width="96" height="96" loading="lazy" class="mt-3 size-24 rounded-xl border border-border bg-muted object-cover">
+                        <div class="mt-3">
+                            <img src="{{ claim.photo_url }}" alt="Foto klaim garansi {{ claim.warranty_code }}" width="96" height="96" loading="lazy" class="size-24 rounded-xl border border-border bg-muted object-cover">
+                        </div>
                     {% endif %}
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <a href="{{ '/order/masuk' if claim.waiting else '/order' }}" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">{{ "Buka di Order masuk" if claim.waiting else "Buka di Order aktif" }}</a>
-                        <a href="/order/{{ claim.warranty_order_id }}/nota" class="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">Nota Rp0</a>
+                        {% call link_button('/order/masuk' if claim.waiting else '/order', variant="outline", size="touch") %}{{ "Buka di Order masuk" if claim.waiting else "Buka di Order aktif" }}{% endcall %}
+                        {% call link_button('/order/' ~ claim.warranty_order_id ~ '/nota', variant="outline", size="touch") %}Nota Rp0{% endcall %}
                     </div>
                 </li>
             {% endfor %}

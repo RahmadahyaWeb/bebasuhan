@@ -89,7 +89,7 @@ async fn staff_31st_order_is_rejected_and_cancelling_restores_the_slot(app: Appl
     // 31st is refused and nothing is saved.
     staff_order(&app, &fx, &service)
         .await
-        .assert_redirect_back_with_errors(&["pairs"]);
+        .assert_redirect_back_with_errors(&["form"]);
     assert_eq!(order_count(&fx.shop).await?, 1);
     assert_eq!(used(&fx.shop, &fx.branch, &period).await?, Some(30));
 

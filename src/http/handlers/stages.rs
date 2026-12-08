@@ -35,9 +35,30 @@ pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) ->
     head::merge(Head::new().title("Tahap status").robots(Robots::None));
 
     let all_stages = load_shop_stages(scope.shop_id).await?;
-    let middle_stages: Vec<_> = all_stages.into_iter().filter(|s| s.key.is_middle()).collect();
+    let shown = [
+        OrderStatus::Diterima,
+        OrderStatus::Dicuci,
+        OrderStatus::Dikeringkan,
+        OrderStatus::Qc,
+        OrderStatus::SiapDiambil,
+        OrderStatus::Diantar,
+        OrderStatus::Selesai,
+    ];
+    let stages: Vec<_> = shown
+        .into_iter()
+        .filter_map(|k| all_stages.iter().find(|s| s.key == k))
+        .map(|s| {
+            data! {
+                key_str => s.key_str,
+                label => s.label.clone(),
+                default_label => s.default_label,
+                active => s.active,
+                is_middle => s.key.is_middle(),
+            }
+        })
+        .collect();
 
-    Ok(view("dashboard.stages.edit", data! { middle_stages }))
+    Ok(view("dashboard.stages.edit", data! { stages }))
 }
 
 pub async fn update_stages(

@@ -1,178 +1,275 @@
 {% extends "layouts.dashboard" %}
-{% from "components.button" import button, link_button %}
+{% from "components.button" import button, link_button, button_class %}
 {% from "components.badge" import status_badge %}
+{% from "components.icon" import icon %}
+{% from "dashboard.orders._drawer" import order_drawer %}
+
+{%- set select_class = "h-11 min-w-0 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" -%}
+{%- set menu_item = "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground outline-hidden select-none hover:bg-muted focus-visible:bg-muted" -%}
+{%- set chip = "inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium tabular-nums transition-colors duration-150 select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none border-border bg-background text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground" -%}
+
+{% macro urgency(o) -%}
+    {%- if o.urgency_kind != "none" %}
+        <span class="inline-flex items-center gap-1 tabular-nums {{ 'font-medium text-destructive' if o.urgency_kind == 'overdue' else ('font-semibold text-foreground' if o.urgency_kind == 'today' else 'text-muted-foreground') }}">
+            {%- if o.urgency_kind == "overdue" %}{{ icon("alert-circle", "size-3.5 shrink-0") }}{% endif %}
+            {%- if o.urgency_kind == "today" %}{{ icon("clock", "size-3.5 shrink-0") }}{% endif %}
+            <span>{{ o.urgency_label }}</span>
+        </span>
+    {%- endif %}
+{%- endmacro %}
+
+{% macro pay_pill(o) -%}
+    <span class="inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[12px] leading-4 font-medium whitespace-nowrap {{ 'border-border bg-background text-muted-foreground' if o.pay_status == 'lunas' else ('border-foreground/50 bg-background text-foreground' if o.pay_status == 'menunggu_verifikasi' else 'border-border bg-muted/70 text-foreground') }}">
+        {%- if o.pay_status == "lunas" %}{{ icon("check", "size-3") }}{% endif %}
+        {{ o.pay_status_label }}
+    </span>
+{%- endmacro %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <h1 class="type-display">Order</h1>
-        <p class="type-body-sm mt-1 text-muted-foreground">
-            Majukan status dengan satu ketukan atau pilih beberapa order sekaligus.
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+        <h1 class="font-heading text-[28px] leading-[36px] font-semibold tracking-[-0.02em] sm:text-3xl">Order</h1>
+        <p class="mt-1.5 max-w-prose text-sm leading-5 text-muted-foreground sm:text-base sm:leading-6">
+            Cari order, majukan tahap dengan satu klik, atau pilih beberapa order sekaligus.
         </p>
     </div>
-    {% call link_button(href="/order/baru", variant="primary", size="touch") %}
-        + Input order
-    {% endcall %}
+    <div class="flex items-center gap-2">
+        {%- if is_pro %}
+            {% call link_button(href="/scan", variant="outline", size="touch") %}
+                {{ icon("scan-line") }}
+                Scan QR
+            {% endcall %}
+        {%- endif %}
+        {% call link_button(href="/order/baru", size="touch", attrs={"class": "lg:hidden"}) %}Input order{% endcall %}
+    </div>
 </div>
 
+<div class="mt-6">
 {% include "dashboard/orders/_tabs.html" %}
-
-<form method="GET" action="/order" class="flex flex-wrap gap-2">
-    <label for="order-search" class="sr-only">Cari order</label>
-    <input
-        id="order-search"
-        name="q"
-        type="search"
-        value="{{ filter_q }}"
-        placeholder="Cari kode, nama pelanggan, atau nomor WA..."
-        class="h-11 min-w-0 flex-1 basis-52 rounded-xl border border-input bg-background px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-    <label for="order-status-filter" class="sr-only">Filter status</label>
-    <select
-        id="order-status-filter"
-        name="status"
-        class="h-11 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-        <option value="">Semua tahap</option>
-        {% for st in stage_filters %}
-            <option value="{{ st.key_str }}" {{ "selected" if filter_status == st.key_str else "" }}>{{ st.label }}</option>
-        {% endfor %}
-    </select>
-    {% call button(variant="outline", size="touch", type="submit") %}Cari{% endcall %}
-</form>
 
 {% if orders|length == 0 %}
     <div class="rounded-2xl border border-border bg-muted/40 p-6 text-center">
-        <p class="type-title">Belum ada order aktif</p>
-        <p class="type-body-sm mt-1 text-muted-foreground">Order baru dari pelanggan atau input staf akan muncul di sini.</p>
+        <p class="font-medium">Belum ada order aktif</p>
+        <p class="mt-1 text-sm text-muted-foreground">Order yang diterima atau diinput staf akan muncul di sini.</p>
+        {% call link_button(href="/order/baru", size="touch", attrs={"class": "mt-4"}) %}Input order baru{% endcall %}
     </div>
 {% else %}
-    <div data-bulk-container class="space-y-3">
-        <div class="flex items-center justify-between gap-2 px-1">
-            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground select-none">
-                <input type="checkbox" data-bulk-toggle-all class="size-4 rounded border-input accent-primary">
-                <span>Pilih semua ({{ orders|length }})</span>
-            </label>
+<div data-active-orders data-default-bulk="{{ default_bulk }}" class="data-has-selection:pb-36 lg:data-has-selection:pb-24">
+    <form method="GET" action="/order" class="flex flex-col gap-2.5 sm:flex-row sm:items-center" data-ao-toolbar>
+        <div class="relative min-w-0 flex-1">
+            {{ icon("search", "pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground") }}
+            <input
+                type="search"
+                name="q"
+                value="{{ filter_q }}"
+                data-ao-search
+                placeholder="Cari kode order, nama, atau nomor WA…"
+                aria-label="Cari order aktif"
+                autocomplete="off"
+                class="h-11 w-full min-w-0 rounded-xl border border-input bg-transparent px-3.5 py-1 pr-10 pl-10 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:hidden"
+            >
+            <button type="button" data-ao-clear hidden aria-label="Hapus pencarian" class="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                {{ icon("x", "size-4") }}
+            </button>
         </div>
+        <div class="flex items-center gap-2">
+            <label class="relative flex flex-1 items-center sm:flex-initial">
+                {{ icon("sliders-horizontal", "pointer-events-none absolute left-3 size-4 text-muted-foreground") }}
+                <select data-ao-sort aria-label="Urutkan daftar order" class="{{ select_class }} w-full pl-9 sm:w-auto">
+                    <option value="terbaru">Terbaru dulu</option>
+                    <option value="deadline">Deadline terdekat</option>
+                    <option value="terlama">Terlama dulu</option>
+                </select>
+            </label>
+            <button type="button" data-ao-select-all class="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-background px-3.5 text-sm font-medium transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                Pilih semua
+            </button>
+        </div>
+    </form>
 
-        <ul class="space-y-3">
-            {% for o in orders %}
-                <li class="rounded-2xl border border-border bg-card p-4">
-                    <div class="flex items-start gap-3">
-                        <label class="mt-0.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl hover:bg-muted">
-                            <input
-                                type="checkbox"
-                                value="{{ o.id }}"
-                                data-bulk-checkbox
-                                aria-label="Pilih order {{ o.code }}"
-                                class="size-4 rounded border-input accent-primary"
-                            >
-                        </label>
-                        <div class="min-w-0 flex-1 space-y-2.5">
-                            <div class="flex flex-wrap items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <a href="/order/{{ o.id }}" class="font-heading text-base font-semibold tracking-tight tabular-nums underline-offset-4 hover:underline">
-                                            {{ o.code }}
-                                        </a>
-                                        {{ status_badge(o.status_label, tone=o.status_tone) }}
-                                    </div>
-                                    <p class="mt-1 text-sm font-medium text-foreground">
-                                        {{ o.customer_name }}
-                                        <span class="font-normal text-muted-foreground">· {{ o.customer_phone_display }}</span>
-                                    </p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="font-heading text-base font-semibold tabular-nums">{{ o.total|rupiah }}</p>
-                                    <p class="type-label text-muted-foreground">{{ o.pay_status_label }}</p>
-                                </div>
-                            </div>
+    <div class="relative mt-3">
+        <div data-ao-chips role="group" aria-label="Filter tahap status order" class="flex gap-1.5 overflow-x-auto pb-1 overscroll-contain [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden">
+            <button type="button" data-ao-filter="semua" aria-pressed="{{ 'false' if filter_status else 'true' }}" class="{{ chip }}">Semua ({{ orders|length }})</button>
+            {%- if overdue_count > 0 %}
+                <button type="button" data-ao-filter="terlambat" aria-pressed="false" class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium tabular-nums transition-colors duration-150 select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 aria-pressed:border-destructive aria-pressed:bg-destructive aria-pressed:text-white">
+                    {{ icon("alert-circle", "size-3.5") }}
+                    Lewat estimasi ({{ overdue_count }})
+                </button>
+            {%- endif %}
+            {%- for st in stage_filters %}
+                <button type="button" data-ao-filter="{{ st.key_str }}" aria-pressed="{{ 'true' if filter_status == st.key_str else 'false' }}" class="{{ chip }}">{{ st.label }} ({{ st.count }})</button>
+            {%- endfor %}
+        </div>
+        <div data-ao-chips-fade hidden aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent lg:hidden"></div>
+    </div>
 
-                            <p class="type-body-sm text-muted-foreground">
-                                {{ o.items_summary }} · {{ o.pickup_tag_label }}
-                                {% if o.deadline_label %}
-                                    · <span class="{{ 'font-medium text-destructive' if o.deadline_overdue else ('font-medium text-foreground' if o.deadline_today else '') }}">{{ o.deadline_label }}</span>
-                                {% endif %}
-                            </p>
+    <div data-ao-empty hidden class="mt-4 rounded-2xl border border-border bg-muted/40 p-6 text-center">
+        <p class="font-medium" data-ao-empty-title>Tidak ada order di filter ini</p>
+        <p class="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau tampilkan semua order aktif.</p>
+        {% call button(variant="outline", size="touch", type="button", attrs={"class": "mt-4", "data-ao-reset": ""}) %}Reset filter{% endcall %}
+    </div>
 
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
-                                {% if o.next_stage %}
-                                    <form method="POST" action="/order/{{ o.id }}/status">
-                                        {{ csrf_field() }}
-                                        <input type="hidden" name="status" value="{{ o.next_stage.key_str }}">
-                                        {% call button(variant="primary", size="sm", type="submit") %}
-                                            → {{ o.next_stage.label }}
-                                        {% endcall %}
-                                    </form>
-                                {% endif %}
+    <ul data-ao-list class="mt-3 grid gap-2.5">
+        {%- for o in orders %}
+        <li
+            data-ao-row
+            data-id="{{ o.id }}"
+            data-code="{{ o.code }}"
+            data-status="{{ o.status_key }}"
+            data-name="{{ o.customer_name }}"
+            data-phone="{{ o.customer_phone }}"
+            data-items="{{ o.items_brief }}"
+            data-est="{{ o.est_ready_iso or '' }}"
+            data-overdue="{{ 'true' if o.overdue else 'false' }}"
+            data-next="{{ o.next_stage.key_str if o.next_stage else '' }}"
+            class="rounded-2xl border border-border bg-card p-3.5 transition-colors duration-150 sm:p-4 data-selected:border-foreground data-selected:bg-muted/40 data-selected:ring-1 data-selected:ring-foreground"
+        >
+            <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+                <div class="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+                    <label class="-m-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl hover:bg-muted/60">
+                        <input type="checkbox" value="{{ o.id }}" data-ao-check aria-label="Pilih order {{ o.code }}" class="size-5 accent-primary">
+                    </label>
 
-                                {% if o.transitions|length > 0 %}
-                                    <form method="POST" action="/order/{{ o.id }}/status" class="flex items-center gap-1.5">
-                                        {{ csrf_field() }}
-                                        <label for="status-{{ o.id }}" class="sr-only">Ubah status {{ o.code }}</label>
-                                        <select
-                                            id="status-{{ o.id }}"
-                                            name="status"
-                                            class="h-9 rounded-full border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring"
-                                        >
-                                            {% for tr in o.transitions %}
-                                                <option value="{{ tr.key_str }}">{{ tr.label }}</option>
-                                            {% endfor %}
-                                        </select>
-                                        {% call button(variant="outline", size="sm", type="submit") %}Ubah{% endcall %}
-                                    </form>
-                                {% endif %}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <button type="button" data-ao-detail="{{ o.id }}" aria-label="Lihat detail order {{ o.code }}" class="inline-flex min-h-8 items-center gap-1 rounded-md font-heading text-base font-semibold tracking-wide text-foreground underline-offset-4 tabular-nums select-text hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                                {{ o.code }}
+                            </button>
+                            {{ status_badge(o.status_label, tone=o.status_tone) }}
+                            {{ pay_pill(o) }}
+                            {%- if o.delivery == "pickup" %}
+                                <span class="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-[12px] font-medium text-muted-foreground">Pickup</span>
+                            {%- endif %}
+                        </div>
 
-                                <a href="{{ o.wa_href }}" target="_blank" rel="noreferrer" class="inline-flex h-9 items-center rounded-full border border-border px-3 text-sm font-medium text-foreground hover:bg-muted">
-                                    {{ "Kirim WA" if dash_shop.plan == "gratis" else "Kirim WA manual" }}
+                        <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
+                            <span class="font-medium text-foreground select-text">{{ o.customer_name }}</span>
+                            <a href="https://wa.me/{{ o.customer_phone }}" target="_blank" rel="noreferrer" class="text-muted-foreground underline underline-offset-4 tabular-nums select-text hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{{ o.customer_phone|phone }}</a>
+                            <span class="text-muted-foreground" aria-hidden="true">·</span>
+                            <span class="text-foreground tabular-nums">{{ o.items_count }} pasang · {{ o.items_brief }}</span>
+                        </p>
+
+                        <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-5">
+                            {{ urgency(o) }}
+                            {%- if o.pickup_schedule_label %}
+                                <span class="text-muted-foreground tabular-nums">{{ "· " if o.urgency_kind != "none" }}{{ o.pickup_schedule_label }}</span>
+                            {%- endif %}
+                            {%- if o.customer_note %}
+                                <button type="button" data-ao-detail="{{ o.id }}" class="max-w-full truncate text-left text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                                    {{ "· " if o.urgency_kind != "none" or o.pickup_schedule_label }}“{{ o.customer_note }}”
+                                </button>
+                            {%- endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-2.5 md:shrink-0 md:justify-end md:border-t-0 md:pt-0">
+                    <span class="font-heading text-lg font-semibold tabular-nums md:mr-1">{{ o.total|rupiah }}</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        {%- if o.pay_status == "belum_bayar" %}
+                            {% call button(variant="outline", size="touch", type="button", attrs={"data-ao-cash": o.id, "data-code": o.code, "data-name": o.customer_name, "data-total": o.total|rupiah}) %}Lunas tunai{% endcall %}
+                        {%- elif o.pay_status == "menunggu_verifikasi" %}
+                            {% call link_button(href="/pembayaran", variant="outline", size="touch") %}Cek bayar{% endcall %}
+                        {%- endif %}
+                        {%- if o.next_stage %}
+                            <form method="POST" action="/order/{{ o.id }}/status">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="status" value="{{ o.next_stage.key_str }}">
+                                {% call button(size="touch", type="submit") %}
+                                    <span>{{ o.next_stage.label }}</span>
+                                    {{ icon("arrow-right") }}
+                                {% endcall %}
+                            </form>
+                        {%- endif %}
+
+                        <div class="relative" data-ao-menu-root>
+                            <button type="button" data-ao-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="Aksi lainnya untuk order {{ o.code }}" class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                                {{ icon("more-horizontal", "size-4") }}
+                            </button>
+                            <div data-ao-menu role="menu" hidden class="absolute right-0 bottom-full z-50 mb-1.5 w-56 origin-bottom-right rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_8px_30px_rgb(0_0_0/0.12)] transition-[scale,opacity] duration-150 ease-out starting:scale-[0.97] starting:opacity-0 data-below:top-full data-below:bottom-auto data-below:mt-1.5 data-below:mb-0 data-below:origin-top-right">
+                                <button type="button" role="menuitem" data-ao-detail="{{ o.id }}" class="{{ menu_item }}">
+                                    {{ icon("eye", "size-4 text-muted-foreground") }}
+                                    Lihat detail &amp; ubah tahap
+                                </button>
+                                <a role="menuitem" href="{{ o.wa_href }}" target="_blank" rel="noreferrer" class="{{ menu_item }}">
+                                    {{ icon("message-circle", "size-4 text-muted-foreground") }}
+                                    Kirim WA pelanggan
                                 </a>
-                                <a href="/order/{{ o.id }}/nota" class="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
-                                    Nota
+                                <a role="menuitem" href="/order/{{ o.id }}/foto" class="{{ menu_item }}">
+                                    {{ icon("camera", "size-4 text-muted-foreground") }}
+                                    Kelola foto sepatu
                                 </a>
-                                <a href="/order/{{ o.id }}" class="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
-                                    Detail
+                                <a role="menuitem" href="/order/{{ o.id }}/nota" class="{{ menu_item }}">
+                                    {{ icon("receipt", "size-4 text-muted-foreground") }}
+                                    Cetak nota
                                 </a>
+                                {%- if is_pro %}
+                                <a role="menuitem" href="/order/{{ o.id }}/label" class="{{ menu_item }}">
+                                    {{ icon("qr-code", "size-4 text-muted-foreground") }}
+                                    Cetak label QR
+                                </a>
+                                {%- endif %}
+                                <div class="my-1 h-px bg-border" role="separator"></div>
+                                <button type="button" role="menuitem" data-ao-cancel="{{ o.id }}" data-label="order {{ o.code }}" class="{{ menu_item }} text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10">
+                                    {{ icon("x", "size-4") }}
+                                    Batalkan order
+                                </button>
                             </div>
                         </div>
                     </div>
-                </li>
-            {% endfor %}
-        </ul>
-
-        <form
-            method="POST"
-            action="/order/status-bulk"
-            data-bulk-bar
-            class="hidden sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-20 rounded-2xl border border-foreground bg-card p-3.5 shadow-[0_8px_30px_rgb(0_0_0/0.12)] lg:bottom-4"
-        >
-            {{ csrf_field() }}
-            <div data-bulk-hidden-ids></div>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <p class="text-sm font-semibold">
-                    <span data-bulk-count>0</span> order dipilih
-                </p>
-                <div class="flex flex-wrap items-center gap-2">
-                    <label for="bulk-status" class="sr-only">Status massal</label>
-                    <select
-                        id="bulk-status"
-                        name="status"
-                        required
-                        class="h-11 rounded-full border border-input bg-background px-3.5 text-sm outline-none focus-visible:border-ring"
-                    >
-                        <option value="">Pindah ke tahap...</option>
-                        {% for st in bulk_options %}
-                            <option value="{{ st.key_str }}">{{ st.label }}</option>
-                        {% endfor %}
-                    </select>
-                    {% call button(variant="primary", size="touch", type="submit") %}
-                        Terapkan
-                    {% endcall %}
-                    <button type="button" data-bulk-clear class="inline-flex h-11 items-center rounded-full border border-border px-3.5 text-sm font-medium hover:bg-muted">
-                        Batal
-                    </button>
                 </div>
             </div>
+        </li>
+        {%- endfor %}
+    </ul>
+
+    <form method="POST" action="/order/status-bulk" data-ao-bulk hidden role="region" aria-label="Ubah status beberapa order sekaligus" class="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-30 border-t border-border bg-background/95 px-4 py-3 shadow-[0_-4px_16px_rgb(0_0_0/0.05)] backdrop-blur lg:bottom-0 lg:left-64 lg:pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        {{ csrf_field() }}
+        <div data-ao-bulk-ids></div>
+        <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-2 text-sm">
+                <span class="font-semibold tabular-nums"><span data-ao-bulk-count>0</span> dipilih</span>
+                <button type="button" data-ao-bulk-clear class="inline-flex min-h-11 items-center px-2 text-muted-foreground underline underline-offset-4">Batal</button>
+            </div>
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+                <select name="status" data-ao-bulk-target aria-label="Status tujuan untuk order terpilih" class="{{ select_class }} flex-1">
+                    {%- for st in bulk_options %}
+                        <option value="{{ st.key_str }}" {{ "selected" if st.key_str == default_bulk }}>{{ st.label }}</option>
+                    {%- endfor %}
+                </select>
+                {% call button(size="touch", type="submit") %}Pindahkan{% endcall %}
+            </div>
+        </div>
+    </form>
+
+    {{ order_drawer(orders, is_pro) }}
+
+    <dialog data-ao-cancel-dialog aria-labelledby="ao-cancel-title" class="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-3xl bg-background p-5 text-foreground shadow-xl backdrop:bg-foreground/30">
+        <h2 id="ao-cancel-title" class="font-heading text-xl font-semibold">Batalkan <span data-ao-cancel-label></span>?</h2>
+        <p class="mt-2 text-sm text-muted-foreground">Order yang dibatalkan tidak bisa diproses lagi.</p>
+        <form method="POST" data-ao-cancel-form class="mt-4 flex justify-end gap-2">
+            {{ csrf_field() }}
+            <input type="hidden" name="status" value="batal">
+            <div data-ao-cancel-ids></div>
+            {% call button(variant="outline", size="touch", type="button", attrs={"data-dialog-close": ""}) %}Kembali{% endcall %}
+            {% call button(variant="destructive", size="touch", type="submit") %}Batalkan order{% endcall %}
         </form>
-    </div>
+    </dialog>
+
+    <dialog data-ao-cash-dialog aria-labelledby="ao-cash-title" class="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-3xl bg-background p-5 text-foreground shadow-xl backdrop:bg-foreground/30">
+        <h2 id="ao-cash-title" class="font-heading text-xl font-semibold">Tandai <span data-ao-cash-code></span> lunas tunai?</h2>
+        <p class="mt-2 text-sm text-muted-foreground">
+            Order atas nama <span data-ao-cash-name></span> sebesar
+            <span data-ao-cash-total class="font-semibold text-foreground tabular-nums"></span>
+            akan ditandai lunas tanpa bukti transfer.
+        </p>
+        <form method="POST" data-ao-cash-form class="mt-5 flex justify-end gap-2">
+            {{ csrf_field() }}
+            {% call button(variant="outline", size="touch", type="button", attrs={"data-dialog-close": ""}) %}Kembali{% endcall %}
+            {% call button(size="touch", type="submit") %}Tandai lunas{% endcall %}
+        </form>
+    </dialog>
+</div>
 {% endif %}
+</div>
 {% endblock %}

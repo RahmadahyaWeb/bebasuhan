@@ -1,44 +1,37 @@
 {% extends "layouts.dashboard" %}
+{% from "components.page" import page_header %}
 {% from "components.button" import button %}
-{% from "components.input" import field %}
+{% from "components.input" import input, switch %}
 
 {% block content %}
-<div>
-    <h1 class="type-display">Tahap status</h1>
-    <p class="type-body-sm mt-1 text-muted-foreground">
-        Tahap tengah bisa kamu ganti nama atau matikan. Tahap yang mati disembunyikan dari opsi ubah status dan link lacak.
-    </p>
-</div>
+{{ page_header("Tahap status", "Tahap di tengah bisa kamu ganti nama atau matikan. Tahap yang mati tidak muncul saat mengubah status dan di link lacak.", back_href="/pengaturan", back_label="Pengaturan") }}
 
-<form method="POST" action="/tahap" class="max-w-xl space-y-4">
+<form method="POST" action="/tahap" novalidate>
     {{ csrf_field() }}
 
-    {% for s in middle_stages %}
-        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <div class="flex items-center justify-between gap-3">
-                <p class="type-title">{{ s.default_label }}</p>
-                <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
-                    <input
-                        type="checkbox"
-                        name="active_{{ s.key_str }}"
-                        value="on"
-                        {% if s.active %}checked{% endif %}
-                        class="size-4 rounded border-input"
-                    >
-                    <span>Aktif</span>
-                </label>
-            </div>
-            {{ field(
-                name="label_" ~ s.key_str,
-                label="Nama tampilan",
-                value=s.label,
-                attrs={"maxlength": "40", "placeholder": s.default_label}
-            ) }}
-        </div>
-    {% endfor %}
+    <ol class="divide-y divide-border border-y border-border">
+        {% for s in stages %}
+            {% if not s.is_middle %}
+                <li class="flex min-h-14 items-center justify-between gap-4 py-2">
+                    <span class="font-medium">{{ s.label }}</span>
+                    <span class="text-sm text-muted-foreground">Tetap</span>
+                </li>
+            {% else %}
+                <li class="py-3">
+                    <div class="flex items-center gap-3">
+                        {{ input("label_" ~ s.key_str, value=old("label_" ~ s.key_str, s.label), invalid=(true if error("label_" ~ s.key_str) else false), attrs={"aria-label": "Nama tahap " ~ s.default_label, "maxlength": "40", "placeholder": s.default_label, "class": "flex-1"}) }}
+                        <label class="inline-flex items-center">
+                            {{ switch("active_" ~ s.key_str, checked=s.active, attrs={"aria-label": "Pakai tahap " ~ s.label}) }}
+                        </label>
+                    </div>
+                    {% if error("label_" ~ s.key_str) %}
+                        <p class="mt-2 type-body-sm text-destructive" role="alert">{{ error("label_" ~ s.key_str) }}</p>
+                    {% endif %}
+                </li>
+            {% endif %}
+        {% endfor %}
+    </ol>
 
-    <div class="pt-2">
-        {% call button(variant="primary", size="touch", type="submit") %}Simpan tahap status{% endcall %}
-    </div>
+    {% call button(variant="primary", size="touch", type="submit", attrs={"class": "mt-6 w-full"}) %}Simpan{% endcall %}
 </form>
 {% endblock %}

@@ -6,10 +6,10 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::actions::payments::{self, PaymentOutcome};
-use crate::http::handlers::dashboard;
+use crate::http::handlers::{dashboard, orders};
 use crate::models::{PayStatus, User};
 use crate::services::uploads;
-use crate::support::format::{format_datetime_tz, rupiah};
+use crate::support::format::{format_datetime_tz, phone_display, rupiah};
 use crate::support::order_status::{label_of, load_shop_stages};
 use crate::support::tenant::ShopScope;
 use crate::support::wa_templates::{CustomerNoticeEvent, CustomerNoticeInput, ManualTemplates, build_manual_wa_link};
@@ -54,14 +54,6 @@ struct UnpaidOrderView {
     items_summary: String,
     created_at_label: String,
     wa_paid_href: String,
-}
-
-fn format_phone_display(phone: &str) -> String {
-    if let Some(rest) = phone.strip_prefix("62") {
-        format!("0{rest}")
-    } else {
-        phone.to_owned()
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -129,7 +121,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 status_label: label_of(&stages, row.status),
                 status_tone: row.status.badge_tone(),
                 customer_name: row.customer_name,
-                customer_phone_display: format_phone_display(&row.customer_phone),
+                customer_phone_display: phone_display(&row.customer_phone),
                 total: row.total,
                 items_summary: row.items_summary,
                 proof_url: uploads::image_url(&row.proof_path),
@@ -161,7 +153,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 status_label: label_of(&stages, row.status),
                 status_tone: row.status.badge_tone(),
                 customer_name: row.customer_name,
-                customer_phone_display: format_phone_display(&row.customer_phone),
+                customer_phone_display: phone_display(&row.customer_phone),
                 total: row.total,
                 items_summary: row.items_summary,
                 created_at_label: format_datetime_tz(row.created_at, &scope.shop.timezone),
@@ -188,10 +180,15 @@ pub async fn confirm_proof(
     match payments::confirm_payment_proof(&scope, id).await? {
         PaymentOutcome::NotFound => Err(laravel::abort(404)),
         PaymentOutcome::Rejected(msg) => Ok(redirect!(index).with("error", msg)),
-        PaymentOutcome::Ok { code, total } => Ok(redirect!(index).with(
-            "status",
-            format!("Pembayaran {} ({}) ditandai lunas.", code, rupiah(i64::from(total))),
-        )),
+        PaymentOutcome::Ok { code, total } => {
+            let links = paid_links(&scope, id, &code).await?;
+            Ok(redirect!(index)
+                .with(
+                    "status",
+                    format!("Pembayaran {code} ({}) ditandai lunas.", rupiah(i64::from(total))),
+                )
+                .with("toast_links", links))
+        }
     }
 }
 
@@ -212,22 +209,43 @@ pub async fn reject_proof(
     }
 }
 
+#[laravel::query]
+pub struct CashQuery {
+    pub from: Option<String>,
+}
+
+/// Cash confirm from the payment queue, or from the order lists (`?from=order|selesai`) which return there.
 pub async fn confirm_cash(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<u64>,
+    Query(query): Query<CashQuery>,
     session: Session,
 ) -> laravel::Result<Redirect> {
     let scope = ShopScope::resolve_active(&user, &session).await?;
+    let (back, from_orders) = match query.from.as_deref() {
+        Some("order") => (Redirect::to("/order"), true),
+        Some("selesai") => (Redirect::to("/order/selesai"), true),
+        _ => (redirect!(index), false),
+    };
     match payments::confirm_cash_payment(&scope, id).await? {
         PaymentOutcome::NotFound => Err(laravel::abort(404)),
-        PaymentOutcome::Rejected(msg) => Ok(redirect!(index).with("error", msg)),
-        PaymentOutcome::Ok { code, total } => Ok(redirect!(index).with(
-            "status",
-            format!(
-                "Pembayaran tunai {} ({}) ditandai lunas.",
-                code,
-                rupiah(i64::from(total))
-            ),
-        )),
+        PaymentOutcome::Rejected(msg) => Ok(back.with("error", msg)),
+        PaymentOutcome::Ok { code, total } => {
+            let message = if from_orders {
+                format!("Pembayaran tunai {code} ditandai lunas.")
+            } else {
+                format!("Pembayaran tunai {code} ({}) ditandai lunas.", rupiah(i64::from(total)))
+            };
+            let links = paid_links(&scope, id, &code).await?;
+            Ok(back.with("status", message).with("toast_links", links))
+        }
     }
+}
+
+async fn paid_links(scope: &ShopScope, id: u64, code: &str) -> laravel::Result<Vec<orders::ToastLink>> {
+    let mut links = orders::wa_toast_links(scope, &[id], CustomerNoticeEvent::Lunas).await?;
+    for link in &mut links {
+        link.label = format!("Kirim WA {code}");
+    }
+    Ok(links)
 }

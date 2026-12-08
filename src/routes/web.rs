@@ -3,11 +3,11 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    activity, admin, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, design, expenses,
-    files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords, payments,
-    pricing, privacy, profile, public_orders, report_exports, reports, review_qr, reviews, root, scan, services,
-    session_hint, settings, shop, shop_branches, shop_photos, social, staff, stages, standee_requests, verification,
-    vouchers, wa_templates, warranty_claims, wizard, zones,
+    activity, admin, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, dashboard, design,
+    expenses, files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords,
+    payments, pricing, privacy, profile, public_orders, report_exports, reports, review_qr, reviews, root, scan,
+    services, session_hint, settings, shop, shop_branches, shop_photos, social, staff, stages, standee_requests,
+    verification, vouchers, wa_templates, warranty_claims, wizard, zones,
 };
 use crate::http::middleware::admin::admin_only;
 use crate::http::middleware::owner::owner_only;
@@ -56,6 +56,7 @@ pub fn routes(route: &mut Router) {
                 .middleware(Throttle::per_minute(6).bucket("verification-verify"));
 
             route.get("/staf-terkunci", staff::locked);
+            route.get("/ditangguhkan", dashboard::suspended);
             route.post("/undangan/{token}", invitations::accept);
 
             route.get("/branches", branches::index);

@@ -1,65 +1,80 @@
 {% extends "layouts.dashboard" %}
-{% from "components.button" import button, link_button %}
-{% from "components.input" import field %}
+{% from "components.page" import page_header %}
+{% from "components.button" import button %}
+{% from "components.input" import field, switch %}
 
 {% block content %}
-<div class="flex items-center justify-between gap-3">
-    <div>
-        <a href="/layanan" class="type-body-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">← Layanan</a>
-        <h1 class="type-display mt-1">{{ "Edit layanan" if service else "Tambah layanan" }}</h1>
-    </div>
-</div>
+{{ page_header(service.name if service else "Layanan baru", back_href="/layanan", back_label="Layanan") }}
 
 <form
     method="POST"
     action="{{ '/layanan/' ~ service.id if service else '/layanan' }}"
     enctype="multipart/form-data"
-    class="max-w-xl space-y-5 rounded-2xl border border-border bg-card p-5"
+    class="flex w-full flex-col gap-5"
+    novalidate
 >
     {{ csrf_field() }}
 
-    {{ field(name="name", label="Nama layanan", value=(service.name if service else ""), attrs={"placeholder": "Contoh: Deep Clean", "required": true}) }}
+    {{ field(name="name", label="Nama layanan", value=(service.name if service else ""), attrs={"maxlength": "100", "placeholder": "Deep Clean"}) }}
 
-    <div class="grid gap-4 sm:grid-cols-2">
-        {{ field(name="price", label="Harga (Rupiah)", type="number", value=(service.price if service else ""), attrs={"inputmode": "numeric", "min": "0", "required": true}) }}
-        {{ field(name="est_days", label="Estimasi pengerjaan (hari)", type="number", value=(service.est_days if service else 3), attrs={"inputmode": "numeric", "min": "0", "max": "60", "required": true}) }}
+    <div class="grid grid-cols-2 gap-3">
+        {{ field(name="price", label="Harga per pasang", value=(service.price|string if service else ""), attrs={"inputmode": "numeric", "placeholder": "40000", "class": "tabular-nums"}) }}
+        {{ field(name="est_days", label="Estimasi (hari)", value=(service.est_days|string if service else ""), attrs={"inputmode": "numeric", "placeholder": "3", "class": "tabular-nums"}) }}
     </div>
 
-    <div class="space-y-2">
-        <label for="photo" class="block type-label font-medium">Foto layanan (opsional)</label>
-        {% if service and service.photo %}
-            <div class="flex items-center gap-4">
-                <img src="{{ image_url(service.photo) }}" alt="{{ service.name }}" width="80" height="80" class="size-20 rounded-xl border border-border bg-muted object-cover">
-                <label class="inline-flex min-h-11 items-center gap-2 text-sm text-foreground">
-                    <input type="checkbox" name="remove_photo" value="on" class="size-4 rounded border-input">
-                    Hapus foto saat ini
-                </label>
+    <div>
+        <span class="text-sm font-medium">Foto (opsional)</span>
+        <div class="mt-2 flex items-center gap-4" data-photo-input>
+            <div class="size-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {% if service and service.photo %}
+                    <img src="{{ image_url(service.photo) }}" alt="" data-photo-preview class="size-full object-cover">
+                {% else %}
+                    <img src="" alt="" data-photo-preview hidden class="size-full object-cover">
+                {% endif %}
             </div>
-        {% endif %}
-        <input id="photo" name="photo" type="file" accept="image/*" class="block w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
-        <p class="type-body-sm text-muted-foreground">JPG, PNG, atau WebP maksimal 5 MB.</p>
+            <div class="flex min-w-0 flex-col items-start gap-2">
+                <label class="inline-flex h-11 cursor-pointer items-center rounded-full border border-border px-5 font-medium transition-[background-color,transform] duration-150 ease-out select-none hover:bg-muted active:scale-[0.97] has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                    <span data-photo-label>{{ "Ganti foto" if service and service.photo else "Pilih foto" }}</span>
+                    <input
+                        type="file"
+                        name="photo"
+                        accept="image/*"
+                        data-photo-file
+                        class="sr-only"
+                        {% if error("photo") %}aria-invalid="true" aria-describedby="photo-error"{% endif %}
+                    >
+                </label>
+                {% if service and service.photo %}
+                    <label class="flex min-h-11 items-center gap-2 text-sm" data-photo-remove-wrap>
+                        <input type="checkbox" name="remove_photo" value="on" data-photo-remove class="size-5 accent-primary">
+                        Hapus foto
+                    </label>
+                {% endif %}
+                <span class="text-sm text-muted-foreground">JPG, PNG, atau WebP, maksimal 5 MB.</span>
+            </div>
+        </div>
         {% if error("photo") %}
-            <p class="type-body-sm text-destructive" role="alert">{{ error("photo") }}</p>
+            <p id="photo-error" class="mt-2 type-body-sm text-destructive" role="alert">{{ error("photo") }}</p>
         {% endif %}
     </div>
 
-    <label class="flex min-h-11 items-center gap-2.5 text-base">
-        <input type="checkbox" name="active" value="on" {% if not service or service.active %}checked{% endif %} class="size-4 rounded border-input">
-        <span>Tampilkan layanan ini di halaman toko</span>
+    <label class="flex min-h-11 items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3">
+        <span>
+            <span id="active-label" class="block font-medium">Tampil di halaman toko</span>
+            <span class="block text-sm text-muted-foreground">Matikan kalau layanan sedang tidak tersedia.</span>
+        </span>
+        {{ switch("active", checked=(not service or service.active), attrs={"aria-labelledby": "active-label"}) }}
     </label>
 
-    <div class="flex flex-wrap items-center gap-3 pt-2">
-        {% call button(variant="primary", size="touch", type="submit") %}
-            {{ "Simpan perubahan" if service else "Simpan layanan" }}
-        {% endcall %}
-        {% call link_button(href="/layanan", variant="outline", size="touch") %}Batal{% endcall %}
-    </div>
+    {% call button(variant="primary", size="touch", type="submit") %}Simpan{% endcall %}
 </form>
 
 {% if service %}
-    <form method="POST" action="/layanan/{{ service.id }}/hapus" class="max-w-xl">
-        {{ csrf_field() }}
-        {% call button(variant="destructive", size="touch", type="submit") %}Hapus layanan{% endcall %}
-    </form>
+    <div class="mt-4 border-t border-border pt-6">
+        <form method="POST" action="/layanan/{{ service.id }}/hapus" data-confirm="Hapus {{ service.name }}? Layanan hilang dari halaman toko. Order lama tetap menyimpan nama dan harganya." data-confirm-label="Hapus layanan">
+            {{ csrf_field() }}
+            {% call button(variant="destructive", size="touch", type="submit") %}Hapus layanan{% endcall %}
+        </form>
+    </div>
 {% endif %}
 {% endblock %}

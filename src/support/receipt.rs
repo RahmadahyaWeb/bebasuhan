@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use crate::models::{DeliveryKind, Order, OrderItem, PayStatus, Shop};
-use crate::support::format::{format_date_id, format_datetime_tz};
+use crate::support::format::{format_date_short_id, format_datetime_tz};
 use crate::support::order_rules::{ItemServiceSnapshot, slot_label};
 use crate::support::order_status::{ResolvedStage, label_of};
 use crate::support::privacy::{first_name, mask_address};
@@ -58,16 +58,9 @@ pub struct ReceiptPageData {
     pub back_href: String,
     pub back_label: &'static str,
     pub wa_opt_in_href: Option<String>,
+    pub wa_opt_in_phone_display: Option<String>,
     pub order: ReceiptOrderView,
     pub items: Vec<ReceiptItemView>,
-}
-
-fn format_phone_display(phone: &str) -> String {
-    if let Some(rest) = phone.strip_prefix("62") {
-        format!("0{rest}")
-    } else {
-        phone.to_owned()
-    }
 }
 
 pub fn build_receipt_data(
@@ -95,7 +88,7 @@ pub fn build_receipt_data(
         !branch.name.trim().is_empty() && branch.name.trim().to_lowercase() != shop.name.trim().to_lowercase();
 
     let est_ready_text = if let Some(d) = order.est_ready_date {
-        format_date_id(d)
+        format_date_short_id(d)
     } else if order.est_days > 0 {
         format!("{} hari setelah diterima", order.est_days)
     } else {
@@ -130,11 +123,11 @@ pub fn build_receipt_data(
             ReceiptAudience::Staff => (
                 None,
                 order.customer.name.clone(),
-                Some(format_phone_display(&order.customer.phone)),
+                Some(crate::support::format::phone_display(&order.customer.phone)),
                 order.pickup_address.clone(),
                 order.customer_note.clone(),
-                format!("/order/{}", order.id),
-                "Kembali ke detail order",
+                "/order".to_owned(),
+                "Kembali ke daftar order",
             ),
         };
 
@@ -143,11 +136,12 @@ pub fn build_receipt_data(
         branch_name: branch.name.clone(),
         show_branch_name,
         branch_address: branch.address.clone(),
-        branch_whatsapp_display: branch.whatsapp.as_deref().map(format_phone_display),
+        branch_whatsapp_display: branch.whatsapp.as_deref().map(crate::support::format::phone_display),
         accent_color,
         back_href,
         back_label,
         wa_opt_in_href: None,
+        wa_opt_in_phone_display: None,
         order: ReceiptOrderView {
             code: order.code.clone(),
             status_label: label_of(stages, order.status),
@@ -161,7 +155,7 @@ pub fn build_receipt_data(
             is_pickup,
             delivery_label,
             pickup_zone_name: order.pickup_zone_name.clone(),
-            pickup_date_label: order.pickup_date.map(format_date_id),
+            pickup_date_label: order.pickup_date.map(format_date_short_id),
             pickup_slot_label: order.pickup_slot.as_deref().map(slot_label),
             address,
             customer_note,

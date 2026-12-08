@@ -50,3 +50,12 @@ pub mod webhooks;
 pub mod welcome;
 pub mod wizard;
 pub mod zones;
+
+/// A 404 rendered with one of the Next app's scoped not-found pages (`errors/404.html` variants).
+pub fn not_found_page(variant: &str, title: &str) -> laravel::view::View {
+    use laravel::head::{self, Head, Robots};
+    use laravel::prelude::*;
+
+    head::merge(Head::new().title(title).robots(Robots::None));
+    view("errors.404", data! { status => 404, message => "Not Found", variant }).with_status(404)
+}

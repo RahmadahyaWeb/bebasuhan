@@ -8,7 +8,7 @@
             <span class="font-heading text-xl font-semibold">Bebasuhan</span>
         {% endblock %}
         {% block header_right %}
-            <a href="/" class="inline-flex min-h-11 items-center px-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            <a href="/" class="inline-flex min-h-11 items-center px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
                 Dashboard
             </a>
         {% endblock %}
@@ -16,8 +16,8 @@
 
     {% block account_line %}{% endblock %}
 
-    <div class="mt-6">
-        <p class="type-label text-muted-foreground tabular-nums">
+    <div class="mt-8">
+        <p class="text-sm text-muted-foreground tabular-nums">
             Langkah {% block step_number %}1{% endblock %} dari 6
         </p>
         {% block progress %}{% endblock %}
@@ -25,7 +25,7 @@
         {% block description %}{% endblock %}
     </div>
 
-    <div class="mt-8 space-y-6">
+    <div class="mt-8">
         {{ flash_banner() }}
         {% block content %}{% endblock %}
     </div>

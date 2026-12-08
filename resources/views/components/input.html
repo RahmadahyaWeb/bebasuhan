@@ -7,13 +7,7 @@
         name=name,
         type=type,
         value=value,
-        class=[
-            "h-11 w-full rounded-xl border bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground outline-none transition-[border-color,box-shadow] duration-150 ease-out focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
-            {
-                "border-input": not invalid,
-                "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20": invalid
-            }
-        ]
+        class="h-11 w-full min-w-0 rounded-xl border border-input bg-transparent px-3.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
     ) }}>
 {%- endmacro %}
 
@@ -51,4 +45,21 @@
             <p id="{{ field_id }}-error" class="type-body-sm text-destructive" role="alert">{{ resolved_err }}</p>
         {%- endif %}
     </div>
+{%- endmacro %}
+
+{% macro switch(name, value="on", checked=false, id="", attrs={}) -%}
+    <span class="relative inline-flex shrink-0 cursor-pointer items-center">
+        <input {{ attributes(attrs).merge(
+            type="checkbox",
+            role="switch",
+            name=name,
+            value=value,
+            id=(id if id else none),
+            checked=(true if checked else none),
+            class="peer sr-only"
+        ) }}>
+        <span class="relative inline-flex h-[18.4px] w-[32px] shrink-0 items-center rounded-full border border-transparent bg-input transition-[background-color,border-color,box-shadow] duration-150 ease-out peer-checked:bg-primary peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 after:absolute after:-inset-x-3 after:-inset-y-3.5 peer-checked:[&>span]:translate-x-[calc(100%-2px)]">
+            <span class="pointer-events-none block size-4 rounded-full bg-background ring-0 transition-transform duration-150 ease-out motion-reduce:transition-none"></span>
+        </span>
+    </span>
 {%- endmacro %}

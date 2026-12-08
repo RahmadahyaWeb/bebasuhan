@@ -1,5 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, empty_state %}
+{% from "components.icon" import icon %}
+{% from "components.input" import input %}
 
 {% block content %}
 {{ page_header("Pelanggan", "Semua pelanggan toko, total order, dan belanja yang sudah lunas.") }}
@@ -7,8 +9,8 @@
 <div>
     <form role="search" action="/pelanggan" class="relative">
         <label for="customer-search" class="sr-only">Cari nama atau nomor WA</label>
-        <input id="customer-search" type="search" name="q" value="{{ q }}" placeholder="Cari nama atau nomor WA" enterkeyhint="search"
-            class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+        {{ icon("search", "pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground") }}
+        {{ input("q", value=q, type="search", id="customer-search", attrs={"placeholder": "Cari nama atau nomor WA", "aria-label": "Cari nama atau nomor WA", "enterkeyhint": "search", "class": "pl-10"}) }}
         {% if segment %}<input type="hidden" name="segmen" value="{{ segment }}">{% endif %}
         {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
     </form>
