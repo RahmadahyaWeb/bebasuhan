@@ -249,7 +249,7 @@ pub async fn index(
         "dashboard.reports.index",
         data! {
             pro => true,
-            description => format!("{label}{caption}"),
+            description => caption.trim_start_matches(" · ").to_owned(),
             period_label => label,
             presets,
             prev,

@@ -1,7 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, pro_locked %}
 {% from "components.button" import button %}
-{% from "components.icon" import icon %}
+{% from "components.period" import period_bar %}
 {% from "components.input" import input %}
 
 {% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
@@ -55,27 +55,13 @@
 {% else %}
     {{ page_header("Pengeluaran", "Biaya operasional per cabang. Dipakai untuk laba bersih dan saldo kas di laporan.") }}
 
-    <div class="space-y-2">
-        <div class="flex items-center gap-1">
-            <a href="/pengeluaran?bulan={{ prev_month }}" aria-label="Bulan sebelumnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-left", "size-5") }}</a>
-            <p class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums sm:flex-none">{{ heading }}</p>
-            {% if next_month %}
-                <a href="/pengeluaran?bulan={{ next_month }}" aria-label="Bulan berikutnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-right", "size-5") }}</a>
-            {% else %}
-                <span class="inline-flex size-11 items-center justify-center text-muted-foreground/40" aria-hidden="true">{{ icon("chevron-right", "size-5") }}</span>
-            {% endif %}
-        </div>
-        <details>
-            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Pilih bulan lain</summary>
-            <form method="GET" action="/pengeluaran" class="mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-border bg-card p-4">
-                <div class="grid w-44 gap-1">
-                    <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Bulan</label>
-                    {{ input("bulan", value=month, type="month", attrs={"max": today[:7]}) }}
-                </div>
-                {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
-            </form>
-        </details>
-    </div>
+    {% call period_bar(heading, "/pengeluaran?bulan=" ~ prev_month, ("/pengeluaran?bulan=" ~ next_month) if next_month else none, picker_label="Pilih bulan") %}
+        <form method="GET" action="/pengeluaran" class="grid gap-2">
+            <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Bulan</label>
+            {{ input("bulan", value=month, type="month", attrs={"max": today[:7]}) }}
+            {% call button(variant="primary", size="touch", type="submit") %}Tampilkan bulan{% endcall %}
+        </form>
+    {% endcall %}
 
     <div class="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
         <section class="flex flex-col rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="total-heading">

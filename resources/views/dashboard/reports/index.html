@@ -3,6 +3,7 @@
 {% from "components.button" import button, link_button %}
 {% from "components.icon" import icon %}
 {% from "components.input" import input %}
+{% from "components.period" import period_bar %}
 
 {% block content %}
 {% if not pro %}
@@ -24,47 +25,27 @@
 {% else %}
     {{ page_header("Laporan", description) }}
 
-    <div class="space-y-2">
-        <nav aria-label="Pilih periode" class="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-            <ul class="flex w-max gap-2">
-                {% for p in presets %}
-                    <li><a href="{{ p.href }}" {% if p.active %}aria-current="page"{% endif %} class="inline-flex h-11 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-[transform,background-color] duration-150 ease-out select-none active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none {{ 'border-foreground bg-foreground text-background font-semibold' if p.active else 'border-border bg-background hover:bg-muted' }}">{{ p.label }}</a></li>
-                {% endfor %}
-            </ul>
-        </nav>
-        <div class="flex items-center gap-1">
-            <a href="{{ prev }}" aria-label="Periode sebelumnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-left", "size-5") }}</a>
-            <p class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums sm:flex-none">{{ period_label }}</p>
-            {% if next %}
-                <a href="{{ next }}" aria-label="Periode berikutnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-right", "size-5") }}</a>
-            {% else %}
-                <span class="inline-flex size-11 items-center justify-center text-muted-foreground/40" aria-hidden="true">{{ icon("chevron-right", "size-5") }}</span>
-            {% endif %}
-        </div>
-        <details>
-            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Pilih bulan atau tanggal lain</summary>
-            <div class="mt-2 grid gap-3 rounded-2xl border border-border bg-card p-4">
-                <form method="GET" action="/laporan" class="flex flex-wrap items-end gap-2">
-                    <div class="grid w-44 gap-1">
-                        <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Bulan</label>
-                        {{ input("bulan", value=month, type="month") }}
-                    </div>
-                    {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
-                </form>
-                <form method="GET" action="/laporan" class="flex flex-wrap items-end gap-2 border-t border-border pt-3">
-                    <div class="grid w-40 gap-1">
-                        <label for="dari" class="text-[13px] leading-4 font-medium text-muted-foreground">Dari</label>
-                        {{ input("dari", value=from, type="date") }}
-                    </div>
-                    <div class="grid w-40 gap-1">
-                        <label for="sampai" class="text-[13px] leading-4 font-medium text-muted-foreground">Sampai</label>
-                        {{ input("sampai", value=last, type="date") }}
-                    </div>
-                    {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
-                </form>
+    {% call period_bar(period_label, prev, next, presets) %}
+        <form method="GET" action="/laporan" class="grid gap-2">
+            <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Per bulan</label>
+            {{ input("bulan", value=month, type="month") }}
+            {% call button(variant="primary", size="touch", type="submit") %}Tampilkan bulan{% endcall %}
+        </form>
+        <form method="GET" action="/laporan" class="mt-4 grid gap-2 border-t border-border pt-4">
+            <p class="text-[13px] leading-4 font-medium text-muted-foreground">Rentang tanggal</p>
+            <div class="grid grid-cols-2 gap-2">
+                <div class="grid gap-1">
+                    <label for="dari" class="text-[13px] leading-4 text-muted-foreground">Dari</label>
+                    {{ input("dari", value=from, type="date") }}
+                </div>
+                <div class="grid gap-1">
+                    <label for="sampai" class="text-[13px] leading-4 text-muted-foreground">Sampai</label>
+                    {{ input("sampai", value=last, type="date") }}
+                </div>
             </div>
-        </details>
-    </div>
+            {% call button(variant="primary", size="touch", type="submit") %}Tampilkan rentang{% endcall %}
+        </form>
+    {% endcall %}
 
     {#- Bento: the two answers an owner opens this page for (profit, cash) get the big cells; counts get small ones. -#}
     <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

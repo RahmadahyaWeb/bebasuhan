@@ -1858,6 +1858,22 @@ function initNavGroups(): void {
     });
 }
 
+// <details> popovers stay open until toggled; close them like a menu would.
+function initPopovers(): void {
+    const closeAll = (except?: Node) =>
+        document.querySelectorAll<HTMLDetailsElement>('details[data-popover][open]').forEach((d) => {
+            if (!except || !d.contains(except)) d.open = false;
+        });
+    document.addEventListener('click', (event) => closeAll(event.target as Node));
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const open = document.querySelector<HTMLDetailsElement>('details[data-popover][open]');
+        if (!open) return;
+        open.open = false;
+        open.querySelector('summary')?.focus();
+    });
+}
+
 type ToastVariant = 'success' | 'error' | 'info';
 
 function armToast(el: HTMLElement): void {
@@ -1883,6 +1899,7 @@ function initToasts(): void {
 }
 
 initNavGroups();
+initPopovers();
 initToasts();
 initWizardStep1();
 initWizardStep2();
