@@ -78,7 +78,7 @@ impl OfficialWaEvent {
 
 /// Manual `wa.me` message for an unused stamp-card reward voucher, sent from the customer page.
 pub const REWARD_TEMPLATE_KEY: &str = "hadiah_voucher";
-pub const DEFAULT_REWARD_TEMPLATE: &str = "Halo {nama}, ini dari {toko}.\nSelamat, kamu dapat hadiah kartu stempel: {hadiah}.\nKode voucher: {kode_voucher}\nBerlaku sampai {berlaku_sampai}. Masukkan kode ini di kolom voucher saat order berikutnya.\nLihat kartu stempel: {link_kartu}";
+pub const DEFAULT_REWARD_TEMPLATE: &str = "Halo {nama}! Kartu stempelmu di {toko} sudah tembus hadiah: *{hadiah}* 🎉\n\nKode voucher: *{kode_voucher}*\nMasukkan kode ini di kolom voucher waktu order berikutnya. Berlaku sampai {berlaku_sampai}, jangan sampai hangus ya.\n\nCek kartu stempelmu: {link_kartu}";
 
 pub struct RewardNoticeInput<'a> {
     pub customer_name: &'a str,

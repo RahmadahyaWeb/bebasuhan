@@ -154,7 +154,7 @@ async fn stamp_card_issues_a_voucher_per_milestone(app: Application) -> laravel:
         .assert_ok()
         .assert_see("Voucher hadiah belum dipakai")
         .assert_see(code)
-        .assert_see(&format!("Kode%20voucher%3A%20{code}"));
+        .assert_see(&format!("Kode%20voucher%3A%20%2A{code}%2A"));
 
     // The owner's "Hadiah voucher" template replaces the default text.
     app.post("/template-wa")
