@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::actions::expenses::{self, ExpenseInput, Period, month_range};
 use crate::http::handlers::dashboard;
 use crate::models::{ExpenseCategory, User};
-use crate::support::format::{format_date_short_id, month_long_id, rupiah, today_in};
+use crate::support::format::{add_days, format_date_short_id, month_long_id, rupiah, today_in};
 use crate::support::tenant::ShopScope;
 
 #[laravel::query]
@@ -68,6 +68,13 @@ pub async fn index(
         },
     )
     .await?;
+    let spent_by_category: Vec<_> = expenses::by_category(&list.rows)
+        .into_iter()
+        .map(|(c, total)| data! { label => c.label(), total, width => (total * 100 / list.total.max(1)).max(2) })
+        .collect();
+    let count = list.rows.len();
+    let prev_month = add_days(from, -1).to_string()[..7].to_owned();
+    let next_month = (to <= today).then(|| to.to_string()[..7].to_owned());
     let branch_list = scope.branches().await?;
     let branch_caption = match scope.active_branch_id {
         Some(id) => branch_list
@@ -113,6 +120,10 @@ pub async fn index(
             pro => true,
             rows,
             total => list.total,
+            count,
+            spent_by_category,
+            prev_month,
+            next_month,
             month,
             heading => month_heading(&month),
             branch_caption,

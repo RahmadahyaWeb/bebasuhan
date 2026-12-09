@@ -86,11 +86,16 @@ pub async fn sums(scope: &ShopScope, period: Period) -> laravel::Result<ExpenseS
         *sums.by_branch.entry(r.expense.branch_id).or_default() += i64::from(r.expense.amount);
         *sums.by_day.entry(r.expense.expense_date).or_default() += i64::from(r.expense.amount);
     }
-    sums.by_category = ExpenseCategory::ALL
+    sums.by_category = by_category(&list.rows);
+    Ok(sums)
+}
+
+/// Non-zero category totals, largest first.
+pub fn by_category(rows: &[ExpenseRow]) -> Vec<(ExpenseCategory, i64)> {
+    let mut totals: Vec<(ExpenseCategory, i64)> = ExpenseCategory::ALL
         .into_iter()
         .map(|c| {
-            let total = list
-                .rows
+            let total = rows
                 .iter()
                 .filter(|r| r.expense.category == c)
                 .map(|r| i64::from(r.expense.amount))
@@ -99,8 +104,8 @@ pub async fn sums(scope: &ShopScope, period: Period) -> laravel::Result<ExpenseS
         })
         .filter(|(_, total)| *total > 0)
         .collect();
-    sums.by_category.sort_by_key(|c| std::cmp::Reverse(c.1));
-    Ok(sums)
+    totals.sort_by_key(|c| std::cmp::Reverse(c.1));
+    totals
 }
 
 pub struct ExpenseInput {

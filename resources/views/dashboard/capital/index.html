@@ -1,6 +1,6 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, pro_locked %}
-{% from "components.button" import button, link_button %}
+{% from "components.button" import button %}
 {% from "components.input" import input %}
 
 {% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
@@ -44,47 +44,55 @@
 {% else %}
     {{ page_header("Modal & saldo", "Catat uang kas yang ada saat kamu mulai mencatat. Saldo dihitung dari situ.") }}
 
-    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="saldo-heading">
-        <p id="saldo-heading" class="text-sm text-muted-foreground">Saldo kas sekarang{% if branch_caption %} · {{ branch_caption }}{% endif %}</p>
-        {% if tracked %}
-            <p class="mt-1 font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if balance < 0 }}">{{ balance|rupiah }}</p>
-            <p class="mt-2 text-sm text-muted-foreground">Total modal {{ capital_total|rupiah }} + order lunas − pengeluaran, dihitung sejak {{ since }}.</p>
-            {% if untracked|length > 0 %}
-                <p class="mt-2 text-sm">Belum ada modal untuk cabang {{ untracked|join(", ") }}, jadi cabang itu belum ikut dihitung.</p>
+    <div class="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
+        <section class="flex flex-col rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="saldo-heading">
+            <div class="flex min-h-11 items-center justify-between gap-x-4">
+                <h2 id="saldo-heading" class="text-sm text-muted-foreground">Saldo kas sekarang{% if branch_caption %} · {{ branch_caption }}{% endif %}</h2>
+                {% if tracked %}<a href="/laporan" class="inline-flex min-h-11 shrink-0 items-center text-sm whitespace-nowrap font-medium underline underline-offset-4">Lihat laporan</a>{% endif %}
+            </div>
+            {% if tracked %}
+                <p class="font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if balance < 0 }}">{{ balance|rupiah }}</p>
+                <p class="mt-1 text-sm text-muted-foreground">Dihitung mulai modal pertama, {{ since }}.</p>
+                <dl class="mt-auto grid gap-1.5 pt-5 text-sm tabular-nums">
+                    <div class="flex justify-between gap-3"><dt>Total modal</dt><dd>{{ capital_total|rupiah }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>+ Omzet lunas</dt><dd>{{ revenue|rupiah }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>− Pengeluaran</dt><dd>{{ expenses|rupiah }}</dd></div>
+                </dl>
+                {% if untracked|length > 0 %}<p class="mt-3 text-[13px] text-muted-foreground">Cabang {{ untracked|join(", ") }} belum punya modal, jadi belum ikut dihitung.</p>{% endif %}
+            {% else %}
+                <p class="font-heading text-2xl font-semibold">Belum ada modal</p>
+                <p class="mt-1 max-w-prose text-sm text-muted-foreground">Hitung uang kas yang ada sekarang, lalu catat lewat form sebagai modal awal. Setelah itu saldo kas bergerak sendiri dari order lunas dan pengeluaran.</p>
             {% endif %}
-            {% call link_button("/laporan", variant="outline", size="touch", attrs={"class": "mt-4"}) %}Lihat arus kas di laporan{% endcall %}
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="new-heading">
+            <h2 id="new-heading" class="flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight">{{ "Tambah modal" if tracked else "Catat modal awal" }}</h2>
+            <p class="text-sm text-muted-foreground">{{ "Pakai ini saat kamu menambah uang ke kas toko." if tracked else "Isi dengan uang kas yang ada saat ini atau di tanggal kamu mulai mencatat." }}</p>
+            <form method="POST" action="/modal" class="mt-4 space-y-4" novalidate>
+                {{ csrf_field() }}
+                {{ fields("", none, true) }}
+                {% call button(variant="primary", size="touch", type="submit") %}Simpan modal{% endcall %}
+            </form>
+        </section>
+    </div>
+
+    <section aria-labelledby="history-heading">
+        <h2 id="history-heading" class="flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight">Riwayat modal</h2>
+        {% if entries|length == 0 %}
+            <p class="mt-2 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada catatan modal. Catat modal awal lewat form di atas.</p>
         {% else %}
-            <p class="mt-1 font-heading text-2xl font-semibold">Belum ada modal</p>
-            <p class="mt-1 max-w-prose text-sm text-muted-foreground">Hitung uang kas yang ada sekarang, lalu catat di bawah sebagai modal awal. Setelah itu saldo kas bergerak sendiri dari order lunas dan pengeluaran.</p>
-        {% endif %}
-    </section>
-
-    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <h2 class="font-heading text-xl font-semibold tracking-tight">{{ "Tambah modal" if tracked else "Catat modal awal" }}</h2>
-        <p class="mt-1 text-sm text-muted-foreground">{{ "Pakai ini saat kamu menambah uang ke kas toko." if tracked else "Isi dengan uang kas yang ada saat ini atau di tanggal kamu mulai mencatat." }}</p>
-        <form method="POST" action="/modal" class="mt-4 space-y-4" novalidate>
-            {{ csrf_field() }}
-            {{ fields("", none, true) }}
-            {% call button(variant="primary", size="touch", type="submit") %}Simpan modal{% endcall %}
-        </form>
-    </section>
-
-    {% if entries|length > 0 %}
-        <section>
-            <h2 class="font-heading text-xl font-semibold tracking-tight">Riwayat modal</h2>
-            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+            <ul class="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
                 {% for e in entries %}
-                    <li class="p-4">
-                        <div class="flex items-start justify-between gap-3">
+                    <li class="px-4 py-3">
+                        <div class="flex items-start justify-between gap-3 text-sm tabular-nums">
                             <div class="min-w-0">
-                                <p class="font-semibold">{{ "Modal awal" if e.first else "Tambah modal" }}</p>
-                                <p class="mt-0.5 text-sm text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}</p>
-                                {% if e.note %}<p class="mt-0.5 text-sm break-words">{{ e.note }}</p>{% endif %}
+                                <p class="font-medium">{{ "Modal awal" if e.first else "Tambah modal" }}</p>
+                                <p class="mt-0.5 truncate text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}{% if e.note %} · {{ e.note }}{% endif %}</p>
                             </div>
-                            <p class="shrink-0 font-semibold tabular-nums">{{ e.amount|rupiah }}</p>
+                            <p class="shrink-0 font-semibold">+{{ e.amount|rupiah }}</p>
                         </div>
-                        <details class="mt-2">
-                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">Ubah</summary>
+                        <details class="mt-1">
+                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Ubah</summary>
                             <form method="POST" action="/modal/{{ e.id }}" class="mt-3 space-y-4" novalidate>
                                 {{ csrf_field() }}
                                 {{ fields("e" ~ e.id ~ "-", e, false) }}
@@ -98,7 +106,7 @@
                     </li>
                 {% endfor %}
             </ul>
-        </section>
-    {% endif %}
+        {% endif %}
+    </section>
 {% endif %}
 {% endblock %}

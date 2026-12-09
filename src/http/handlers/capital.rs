@@ -37,16 +37,19 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     }
 
     let today = today_in(&scope.shop.timezone);
+    let rows = capital::list(&scope, scope.active_branch_id).await?;
+    // Counting from the oldest entry makes the flow's totals cover everything since the opening balance.
+    // shortcut: loads every paid order since then; switch to SQL sums if this page gets slow for old shops.
+    let start = rows.iter().map(|r| r.entry.entry_date).min().unwrap_or(today);
     let cash = reports::cash_flow(
         &scope,
         Period {
-            from: today,
+            from: start,
             to: add_days(today, 1),
             branch_id: scope.active_branch_id,
         },
     )
     .await?;
-    let rows = capital::list(&scope, scope.active_branch_id).await?;
     let branch_list = scope.branches().await?;
     let branch_caption = match scope.active_branch_id {
         Some(id) => branch_list
@@ -95,7 +98,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             pro => true,
             tracked => cash.since.is_some(),
             balance => cash.closing(),
-            capital_total => entries.iter().map(|e| e.amount).sum::<i64>(),
+            capital_total => cash.capital,
+            revenue => cash.revenue,
+            expenses => cash.expenses,
             since => cash.since.map(format_date_short_id),
             untracked => cash.untracked,
             entries,

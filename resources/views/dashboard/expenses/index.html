@@ -1,6 +1,7 @@
 {% extends "layouts.dashboard" %}
 {% from "components.page" import page_header, pro_locked %}
 {% from "components.button" import button %}
+{% from "components.icon" import icon %}
 {% from "components.input" import input %}
 
 {% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
@@ -52,51 +53,74 @@
     {{ page_header("Pengeluaran") }}
     {{ pro_locked("Pengeluaran & laba bersih tersedia di paket Pro", "Catat sabun dan bahan, gaji, sewa, listrik, dan lainnya per cabang. Laporan menghitung laba bersih dari omzet dikurangi pengeluaran.") }}
 {% else %}
-    {{ page_header("Pengeluaran", "Biaya operasional per cabang. Dipakai untuk menghitung laba bersih di laporan.") }}
+    {{ page_header("Pengeluaran", "Biaya operasional per cabang. Dipakai untuk laba bersih dan saldo kas di laporan.") }}
 
-    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <h2 class="font-heading text-xl font-semibold tracking-tight">Catat pengeluaran</h2>
-        <form method="POST" action="/pengeluaran" class="mt-4 space-y-4" novalidate>
-            {{ csrf_field() }}
-            {{ fields("", none, true) }}
-            {% call button(variant="primary", size="touch", type="submit") %}Simpan pengeluaran{% endcall %}
-        </form>
-    </section>
-
-    <section>
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
-                <h2 class="font-heading text-xl font-semibold tracking-tight">{{ heading }}</h2>
-                {% if branch_caption %}<p class="text-sm text-muted-foreground">{{ branch_caption }}</p>{% endif %}
-            </div>
-            <form method="GET" action="/pengeluaran" class="flex items-end gap-2">
-                <label for="bulan" class="sr-only">Bulan</label>
-                {{ input("bulan", value=month, type="month", attrs={"max": today[:7]}) }}
+    <div class="space-y-2">
+        <div class="flex items-center gap-1">
+            <a href="/pengeluaran?bulan={{ prev_month }}" aria-label="Bulan sebelumnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-left", "size-5") }}</a>
+            <p class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums sm:flex-none">{{ heading }}</p>
+            {% if next_month %}
+                <a href="/pengeluaran?bulan={{ next_month }}" aria-label="Bulan berikutnya" class="inline-flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{{ icon("chevron-right", "size-5") }}</a>
+            {% else %}
+                <span class="inline-flex size-11 items-center justify-center text-muted-foreground/40" aria-hidden="true">{{ icon("chevron-right", "size-5") }}</span>
+            {% endif %}
+        </div>
+        <details>
+            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Pilih bulan lain</summary>
+            <form method="GET" action="/pengeluaran" class="mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-border bg-card p-4">
+                <div class="grid w-44 gap-1">
+                    <label for="bulan" class="text-[13px] leading-4 font-medium text-muted-foreground">Bulan</label>
+                    {{ input("bulan", value=month, type="month", attrs={"max": today[:7]}) }}
+                </div>
                 {% call button(variant="outline", size="touch", type="submit") %}Tampilkan{% endcall %}
             </form>
-        </div>
+        </details>
+    </div>
 
-        <div class="mt-3 rounded-2xl border border-border bg-card p-4">
-            <p class="text-sm text-muted-foreground">Total pengeluaran bulan ini</p>
-            <p class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ total|rupiah }}</p>
-        </div>
-
-        {% if rows|length == 0 %}
-            <p class="mt-3 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada pengeluaran di bulan ini.</p>
-        {% else %}
-            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
-                {% for e in rows %}
-                    <li class="p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold">{{ e.category_label }}</p>
-                                <p class="mt-0.5 text-sm text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}</p>
-                                {% if e.note %}<p class="mt-0.5 text-sm break-words">{{ e.note }}</p>{% endif %}
-                            </div>
-                            <p class="shrink-0 font-semibold tabular-nums">{{ e.amount|rupiah }}</p>
+    <div class="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
+        <section class="flex flex-col rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="total-heading">
+            <h2 id="total-heading" class="flex min-h-11 items-center text-sm text-muted-foreground">Total pengeluaran{% if branch_caption %} · {{ branch_caption }}{% endif %}</h2>
+            <p class="font-heading text-[32px] leading-10 font-semibold tabular-nums">{{ total|rupiah }}</p>
+            <p class="mt-1 text-sm text-muted-foreground">{{ count }} catatan di {{ heading }}.</p>
+            {% if spent_by_category|length > 0 %}
+                <dl class="mt-auto grid gap-3 pt-5 text-sm tabular-nums">
+                    {% for c in spent_by_category %}
+                        <div>
+                            <div class="flex justify-between gap-3"><dt>{{ c.label }}</dt><dd class="font-semibold">{{ c.total|rupiah }}</dd></div>
+                            <span class="mt-1.5 block h-2 rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full bg-foreground" style="width: {{ c.width }}%"></span></span>
                         </div>
-                        <details class="mt-2">
-                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">Ubah</summary>
+                    {% endfor %}
+                </dl>
+            {% endif %}
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="new-heading">
+            <h2 id="new-heading" class="flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight">Catat pengeluaran</h2>
+            <form method="POST" action="/pengeluaran" class="mt-2 space-y-4" novalidate>
+                {{ csrf_field() }}
+                {{ fields("", none, true) }}
+                {% call button(variant="primary", size="touch", type="submit") %}Simpan pengeluaran{% endcall %}
+            </form>
+        </section>
+    </div>
+
+    <section aria-labelledby="list-heading">
+        <h2 id="list-heading" class="flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight">Rincian {{ heading }}</h2>
+        {% if rows|length == 0 %}
+            <p class="mt-2 rounded-2xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">Belum ada pengeluaran di {{ heading }}. Catat lewat form di atas.</p>
+        {% else %}
+            <ul class="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for e in rows %}
+                    <li class="px-4 py-3">
+                        <div class="flex items-start justify-between gap-3 text-sm tabular-nums">
+                            <div class="min-w-0">
+                                <p class="font-medium">{{ e.category_label }}</p>
+                                <p class="mt-0.5 truncate text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}{% if e.note %} · {{ e.note }}{% endif %}</p>
+                            </div>
+                            <p class="shrink-0 font-semibold">−{{ e.amount|rupiah }}</p>
+                        </div>
+                        <details class="mt-1">
+                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4 select-none">Ubah</summary>
                             <form method="POST" action="/pengeluaran/{{ e.id }}" class="mt-3 space-y-4" novalidate>
                                 {{ csrf_field() }}
                                 {{ fields("e" ~ e.id ~ "-", e, false) }}
