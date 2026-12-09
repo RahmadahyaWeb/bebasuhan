@@ -70,6 +70,8 @@ pub struct ExpenseSums {
     pub total: i64,
     pub by_branch: HashMap<u64, i64>,
     pub by_day: HashMap<Date, i64>,
+    /// Non-zero categories, largest first.
+    pub by_category: Vec<(ExpenseCategory, i64)>,
 }
 
 pub async fn sums(scope: &ShopScope, period: Period) -> laravel::Result<ExpenseSums> {
@@ -78,11 +80,26 @@ pub async fn sums(scope: &ShopScope, period: Period) -> laravel::Result<ExpenseS
         total: list.total,
         by_branch: HashMap::new(),
         by_day: HashMap::new(),
+        by_category: Vec::new(),
     };
     for r in &list.rows {
         *sums.by_branch.entry(r.expense.branch_id).or_default() += i64::from(r.expense.amount);
         *sums.by_day.entry(r.expense.expense_date).or_default() += i64::from(r.expense.amount);
     }
+    sums.by_category = ExpenseCategory::ALL
+        .into_iter()
+        .map(|c| {
+            let total = list
+                .rows
+                .iter()
+                .filter(|r| r.expense.category == c)
+                .map(|r| i64::from(r.expense.amount))
+                .sum();
+            (c, total)
+        })
+        .filter(|(_, total)| *total > 0)
+        .collect();
+    sums.by_category.sort_by_key(|c| std::cmp::Reverse(c.1));
     Ok(sums)
 }
 

@@ -3,11 +3,11 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    activity, admin, auth, billing, branches, campaign_queue, campaigns, customer_stamps, customers, dashboard, design,
-    expenses, files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos, orders, passwords,
-    payments, pricing, privacy, profile, public_orders, report_exports, reports, review_qr, reviews, root, scan,
-    services, session_hint, settings, shop, shop_branches, shop_photos, social, staff, stages, standee_requests,
-    verification, vouchers, wa_templates, warranty_claims, wizard, zones,
+    activity, admin, auth, billing, branches, campaign_queue, campaigns, capital, customer_stamps, customers,
+    dashboard, design, expenses, files, gallery, invitations, invoice_proofs, invoices, labels, loyalty, order_photos,
+    orders, passwords, payments, pricing, privacy, profile, public_orders, report_exports, reports, review_qr, reviews,
+    root, scan, services, session_hint, settings, shop, shop_branches, shop_photos, social, staff, stages,
+    standee_requests, verification, vouchers, wa_templates, warranty_claims, wizard, zones,
 };
 use crate::http::middleware::admin::admin_only;
 use crate::http::middleware::owner::owner_only;
@@ -170,6 +170,11 @@ pub fn routes(route: &mut Router) {
                 route.post("/pengeluaran", expenses::store);
                 route.post("/pengeluaran/{id}", expenses::update);
                 route.post("/pengeluaran/{id}/hapus", expenses::destroy);
+
+                route.get("/modal", capital::index);
+                route.post("/modal", capital::store);
+                route.post("/modal/{id}", capital::update);
+                route.post("/modal/{id}/hapus", capital::destroy);
 
                 route.get("/laporan", reports::index);
                 route.get("/laporan/ekspor", report_exports::show);

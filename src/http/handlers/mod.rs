@@ -5,6 +5,7 @@ pub mod billing;
 pub mod branches;
 pub mod campaign_queue;
 pub mod campaigns;
+pub mod capital;
 pub mod customer_stamps;
 pub mod customers;
 pub mod dashboard;

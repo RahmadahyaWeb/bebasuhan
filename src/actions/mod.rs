@@ -4,6 +4,7 @@ pub mod audit;
 pub mod billing;
 pub mod branches;
 pub mod campaigns;
+pub mod capital;
 pub mod customers;
 pub mod dashboard;
 pub mod expenses;

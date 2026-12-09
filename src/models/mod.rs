@@ -1,6 +1,7 @@
 mod audit_log;
 mod branch;
 mod campaign;
+mod capital_entry;
 mod customer;
 mod customer_tag;
 mod expense;
@@ -34,6 +35,7 @@ mod webhook_log;
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use branch::{Branch, BranchFactory, BranchPolicy};
 pub use campaign::{Campaign, CampaignKind, CampaignQueueEntry, QueueStatus};
+pub use capital_entry::CapitalEntry;
 pub use customer::{Customer, CustomerFactory, CustomerPolicy};
 pub use customer_tag::CustomerTag;
 pub use expense::{Expense, ExpenseCategory};

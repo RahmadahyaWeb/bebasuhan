@@ -337,6 +337,7 @@ async fn staff_gets_redirected_on_owner_pages_and_403_on_actions(app: Applicatio
     for path in [
         "/laporan",
         "/pengeluaran",
+        "/modal",
         "/langganan",
         "/voucher",
         "/loyalti",
@@ -359,6 +360,9 @@ async fn staff_gets_redirected_on_owner_pages_and_403_on_actions(app: Applicatio
         "/pengeluaran",
         "/pengeluaran/1",
         "/pengeluaran/1/hapus",
+        "/modal",
+        "/modal/1",
+        "/modal/1/hapus",
         "/voucher",
         "/voucher/1/aktif",
         "/voucher/1/hapus",

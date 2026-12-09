@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use laravel::time::civil::Date;
 
 use crate::actions::expenses::{self, Period};
-use crate::models::{Order, OrderItem, PayStatus};
+use crate::models::{CapitalEntry, Expense, ExpenseCategory, Order, OrderItem, PayStatus};
 use crate::support::format::{add_days, local_date, shop_day_start, today_in};
 use crate::support::order_status::OrderStatus;
 use crate::support::tenant::ShopScope;
@@ -36,7 +36,27 @@ pub struct UnpaidRow {
     pub customer_name: String,
 }
 
+/// Cash on hand over a period. Each branch counts from its first capital entry: capital + paid orders − expenses.
+#[derive(Default)]
+pub struct CashFlow {
+    pub opening: i64,
+    pub capital: i64,
+    pub revenue: i64,
+    pub expenses: i64,
+    /// Earliest first capital entry among the counted branches; `None` = no branch has capital yet.
+    pub since: Option<Date>,
+    pub untracked: Vec<String>,
+}
+
+impl CashFlow {
+    pub fn closing(&self) -> i64 {
+        self.opening + self.capital + self.revenue - self.expenses
+    }
+}
+
 pub struct Report {
+    pub cash: CashFlow,
+    pub expense_categories: Vec<(ExpenseCategory, i64)>,
     pub revenue: i64,
     pub paid_orders: i64,
     pub orders: i64,
@@ -44,7 +64,6 @@ pub struct Report {
     pub expenses: i64,
     pub net_profit: i64,
     pub days: Vec<DayRow>,
-    pub monthly: Vec<(String, i64)>,
     pub top_services: Vec<ServiceRow>,
     pub unpaid_total: i64,
     pub unpaid: Vec<UnpaidRow>,
@@ -115,10 +134,6 @@ pub async fn report(scope: &ShopScope, period: Period) -> laravel::Result<Report
         });
         d = add_days(d, 1);
     }
-    let mut monthly: BTreeMap<String, i64> = BTreeMap::new();
-    for day in &days {
-        *monthly.entry(day.date.to_string()[..7].to_owned()).or_default() += day.revenue;
-    }
 
     // Each item (pair) counts once per service on it, valued at the snapshot price.
     let mut services: Vec<ServiceRow> = Vec::new();
@@ -162,6 +177,8 @@ pub async fn report(scope: &ShopScope, period: Period) -> laravel::Result<Report
         .collect();
 
     Ok(Report {
+        cash: cash_flow(scope, period).await?,
+        expense_categories: exp.by_category,
         revenue,
         paid_orders: paid.len() as i64,
         orders: created.len() as i64,
@@ -169,7 +186,6 @@ pub async fn report(scope: &ShopScope, period: Period) -> laravel::Result<Report
         expenses: exp.total,
         net_profit: revenue - exp.total,
         days,
-        monthly: monthly.into_iter().collect(),
         top_services: services,
         unpaid_total: unpaid.iter().map(|o| i64::from(o.total)).sum(),
         unpaid: unpaid
@@ -181,6 +197,67 @@ pub async fn report(scope: &ShopScope, period: Period) -> laravel::Result<Report
             .collect(),
         per_branch,
     })
+}
+
+pub async fn cash_flow(scope: &ShopScope, period: Period) -> laravel::Result<CashFlow> {
+    scope.require_owner()?;
+    let entries = CapitalEntry::for_shop(scope).get().await?;
+    let mut flow = CashFlow::default();
+    for branch in scope.branches().await? {
+        if period.branch_id.is_some_and(|id| id != branch.id) {
+            continue;
+        }
+        let mine: Vec<&CapitalEntry> = entries.iter().filter(|e| e.branch_id == branch.id).collect();
+        let Some(start) = mine.iter().map(|e| e.entry_date).min() else {
+            flow.untracked.push(branch.name);
+            continue;
+        };
+        flow.since = Some(flow.since.map_or(start, |s| s.min(start)));
+        flow.opening += mine
+            .iter()
+            .filter(|e| e.entry_date < period.from)
+            .map(|e| e.amount)
+            .sum::<i64>()
+            + paid_sum(scope, branch.id, start, period.from).await?
+            - expense_sum(scope, branch.id, start, period.from).await?;
+        flow.capital += mine
+            .iter()
+            .filter(|e| e.entry_date >= period.from && e.entry_date < period.to)
+            .map(|e| e.amount)
+            .sum::<i64>();
+        let counted_from = start.max(period.from);
+        flow.revenue += paid_sum(scope, branch.id, counted_from, period.to).await?;
+        flow.expenses += expense_sum(scope, branch.id, counted_from, period.to).await?;
+    }
+    Ok(flow)
+}
+
+/// Paid order totals of one branch whose payment landed on shop-local days `[from, to)`.
+async fn paid_sum(scope: &ShopScope, branch_id: u64, from: Date, to: Date) -> laravel::Result<i64> {
+    if from >= to {
+        return Ok(0);
+    }
+    let tz = scope.shop.timezone.as_str();
+    let sum: Option<i64> = base(scope, Some(branch_id))
+        .filter(
+            Order::pay_status.eq(PayStatus::Lunas)
+                & Order::paid_at.ge(shop_day_start(from, tz))
+                & Order::paid_at.lt(shop_day_start(to, tz)),
+        )
+        .sum(Order::total)
+        .await?;
+    Ok(sum.unwrap_or(0))
+}
+
+async fn expense_sum(scope: &ShopScope, branch_id: u64, from: Date, to: Date) -> laravel::Result<i64> {
+    if from >= to {
+        return Ok(0);
+    }
+    let sum: Option<i64> = Expense::for_shop(scope)
+        .filter(Expense::branch_id.eq(branch_id) & Expense::expense_date.ge(from) & Expense::expense_date.lt(to))
+        .sum(Expense::amount)
+        .await?;
+    Ok(sum.unwrap_or(0))
 }
 
 pub struct TodayReport {

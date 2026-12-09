@@ -1,0 +1,104 @@
+{% extends "layouts.dashboard" %}
+{% from "components.page" import page_header, pro_locked %}
+{% from "components.button" import button, link_button %}
+{% from "components.input" import input %}
+
+{% macro err(name) %}{% if error(name) %}<p id="{{ name }}-error" class="type-body-sm text-destructive" role="alert">{{ error(name) }}</p>{% endif %}{% endmacro %}
+
+{% macro fields(prefix, e, use_old) %}
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}amount" class="block type-label font-medium">Nominal (Rp)</label>
+            {{ input("amount", value=(old("amount", "") if use_old else e.amount|string), invalid=(true if use_old and error("amount") else false), id=prefix ~ "amount", attrs={"inputmode": "numeric", "placeholder": "2000000"}) }}
+            {% if use_old %}{{ err("amount") }}{% endif %}
+        </div>
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}entry_date" class="block type-label font-medium">Tanggal</label>
+            {{ input("entry_date", value=(old("entry_date", today) if use_old else e.date), type="date", invalid=(true if use_old and error("entry_date") else false), id=prefix ~ "entry_date", attrs={"max": today}) }}
+            {% if use_old %}{{ err("entry_date") }}{% endif %}
+        </div>
+    </div>
+    {% if branches|length > 1 %}
+        <div class="space-y-1.5">
+            <label for="{{ prefix }}branch_id" class="block type-label font-medium">Cabang</label>
+            {% set bid = (old("branch_id", default_branch_id|string) if use_old else e.branch_id|string) %}
+            <select id="{{ prefix }}branch_id" name="branch_id" class="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base">
+                {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if bid == b.id|string }}>{{ b.name }}</option>{% endfor %}
+            </select>
+            {% if use_old %}{{ err("branch_id") }}{% endif %}
+        </div>
+    {% elif branches|length == 1 %}
+        <input type="hidden" name="branch_id" value="{{ branches[0].id }}">
+    {% endif %}
+    <div class="space-y-1.5">
+        <label for="{{ prefix }}note" class="block type-label font-medium">Catatan <span class="text-muted-foreground">(opsional)</span></label>
+        {{ input("note", value=(old("note", "") if use_old else e.note), invalid=(true if use_old and error("note") else false), id=prefix ~ "note", attrs={"maxlength": "255", "placeholder": "Contoh: uang kas di laci"}) }}
+        {% if use_old %}{{ err("note") }}{% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+{% if not pro %}
+    {{ page_header("Modal & saldo") }}
+    {{ pro_locked("Modal & saldo kas tersedia di paket Pro", "Catat modal awal, lalu Bebasuhan menghitung saldo kas dari order lunas dikurangi pengeluaran.") }}
+{% else %}
+    {{ page_header("Modal & saldo", "Catat uang kas yang ada saat kamu mulai mencatat. Saldo dihitung dari situ.") }}
+
+    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="saldo-heading">
+        <p id="saldo-heading" class="text-sm text-muted-foreground">Saldo kas sekarang{% if branch_caption %} · {{ branch_caption }}{% endif %}</p>
+        {% if tracked %}
+            <p class="mt-1 font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if balance < 0 }}">{{ balance|rupiah }}</p>
+            <p class="mt-2 text-sm text-muted-foreground">Total modal {{ capital_total|rupiah }} + order lunas − pengeluaran, dihitung sejak {{ since }}.</p>
+            {% if untracked|length > 0 %}
+                <p class="mt-2 text-sm">Belum ada modal untuk cabang {{ untracked|join(", ") }}, jadi cabang itu belum ikut dihitung.</p>
+            {% endif %}
+            {% call link_button("/laporan", variant="outline", size="touch", attrs={"class": "mt-4"}) %}Lihat arus kas di laporan{% endcall %}
+        {% else %}
+            <p class="mt-1 font-heading text-2xl font-semibold">Belum ada modal</p>
+            <p class="mt-1 max-w-prose text-sm text-muted-foreground">Hitung uang kas yang ada sekarang, lalu catat di bawah sebagai modal awal. Setelah itu saldo kas bergerak sendiri dari order lunas dan pengeluaran.</p>
+        {% endif %}
+    </section>
+
+    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <h2 class="font-heading text-xl font-semibold tracking-tight">{{ "Tambah modal" if tracked else "Catat modal awal" }}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{{ "Pakai ini saat kamu menambah uang ke kas toko." if tracked else "Isi dengan uang kas yang ada saat ini atau di tanggal kamu mulai mencatat." }}</p>
+        <form method="POST" action="/modal" class="mt-4 space-y-4" novalidate>
+            {{ csrf_field() }}
+            {{ fields("", none, true) }}
+            {% call button(variant="primary", size="touch", type="submit") %}Simpan modal{% endcall %}
+        </form>
+    </section>
+
+    {% if entries|length > 0 %}
+        <section>
+            <h2 class="font-heading text-xl font-semibold tracking-tight">Riwayat modal</h2>
+            <ul class="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+                {% for e in entries %}
+                    <li class="p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold">{{ "Modal awal" if e.first else "Tambah modal" }}</p>
+                                <p class="mt-0.5 text-sm text-muted-foreground">{{ e.date_label }}{% if branches|length > 1 %} · {{ e.branch_name }}{% endif %}</p>
+                                {% if e.note %}<p class="mt-0.5 text-sm break-words">{{ e.note }}</p>{% endif %}
+                            </div>
+                            <p class="shrink-0 font-semibold tabular-nums">{{ e.amount|rupiah }}</p>
+                        </div>
+                        <details class="mt-2">
+                            <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">Ubah</summary>
+                            <form method="POST" action="/modal/{{ e.id }}" class="mt-3 space-y-4" novalidate>
+                                {{ csrf_field() }}
+                                {{ fields("e" ~ e.id ~ "-", e, false) }}
+                                {% call button(variant="primary", size="touch", type="submit") %}Simpan perubahan{% endcall %}
+                            </form>
+                            <form method="POST" action="/modal/{{ e.id }}/hapus" class="mt-2" data-confirm="{{ e.confirm }}">
+                                {{ csrf_field() }}
+                                {% call button(variant="ghost", size="touch", type="submit") %}Hapus{% endcall %}
+                            </form>
+                        </details>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+{% endif %}
+{% endblock %}

@@ -19,13 +19,14 @@
 {%- set money_items = [
     {"href": "/laporan", "label": "Laporan", "icon": "chart-column", "nav": "reports", "owner_only": true},
     {"href": "/pengeluaran", "label": "Pengeluaran", "icon": "receipt", "nav": "expenses", "owner_only": true},
+    {"href": "/modal", "label": "Modal & saldo", "icon": "wallet", "nav": "capital", "owner_only": true},
     {"href": "/langganan", "label": "Paket & tagihan", "icon": "crown", "nav": "billing", "owner_only": true},
 ] %}
 {%- set nav_groups = [
     {"key": "promosi", "label": "Promosi & ulasan", "items": promo_items|rejectattr("owner_only")|list if not dash_is_owner else promo_items},
     {"key": "keuangan", "label": "Keuangan", "items": [] if not dash_is_owner else money_items},
 ] %}
-{%- set group_navs = ["campaigns", "vouchers", "loyalty", "reviews", "reports", "expenses", "billing"] %}
+{%- set group_navs = ["campaigns", "vouchers", "loyalty", "reviews", "reports", "expenses", "capital", "billing"] %}
 {%- set more_active = hub_active or dash_nav in ["scan", "warranty", "customers"] or dash_nav in group_navs %}
 {%- set pending_setup = [dash_setup.hours, dash_setup.qris, dash_setup.maps, dash_setup.wa]|reject|list|length %}
 {%- set shop_host = dash_public_url|replace("https://", "")|replace("http://", "") %}
