@@ -100,6 +100,20 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         (0, 1_000_000, 150_000, 950_000)
     );
     assert_eq!(wide.since, Some(add_days(today, -5)));
+    // Kartu mutasi: oldest first, the pre-capital order left out, running balance ends at the closing.
+    let rows: Vec<(&str, i64, i64)> = wide
+        .mutations
+        .iter()
+        .map(|m| (m.label.as_str(), m.amount, m.balance))
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            ("Modal awal", 1_000_000, 1_000_000),
+            ("Order CAP-AAAAA2", 150_000, 1_150_000),
+            ("Gaji", -200_000, 950_000),
+        ]
+    );
     assert_eq!(wide.untracked, vec![branch_b.name.clone()]);
 
     app.get("/modal")
@@ -118,7 +132,10 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         .await
         .assert_ok()
         .assert_see("Arus kas")
-        .assert_see("Rp950.000");
+        .assert_see("Rp950.000")
+        .assert_see("Kartu mutasi")
+        .assert_see("Order CAP-AAAAA2")
+        .assert_dont_see("Order CAP-AAAAA1");
     // Branch B has no capital yet: honest empty state.
     app.get("/laporan")
         .header("host", APP_HOST)

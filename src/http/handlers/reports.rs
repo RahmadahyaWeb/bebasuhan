@@ -225,6 +225,22 @@ pub async fn index(
         untracked => cash.untracked.clone(),
         // The first capital comes after this period: nothing to count yet.
         before_start => cash.since.is_some_and(|s| s >= to),
+        total_in => cash.capital + cash.revenue,
+        mutations => cash
+            .mutations
+            .iter()
+            .rev()
+            .map(|m| data! {
+                date => format_date_short_id(m.date),
+                label => m.label.clone(),
+                detail => m.detail.clone(),
+                branch => m.branch_name.clone(),
+                href => m.order_id.map(|id| format!("/order/{id}/nota")),
+                amount => m.amount,
+                abs => m.amount.abs(),
+                balance => m.balance,
+            })
+            .collect::<Vec<_>>(),
         first_label => cash.since.map(format_date_short_id),
     };
 

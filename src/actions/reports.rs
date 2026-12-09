@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
 use crate::actions::expenses::{self, Period};
@@ -46,6 +47,20 @@ pub struct CashFlow {
     /// Earliest first capital entry among the counted branches; `None` = no branch has capital yet.
     pub since: Option<Date>,
     pub untracked: Vec<String>,
+    /// Every counted movement of the period, oldest first, with the balance after it.
+    pub mutations: Vec<Mutation>,
+}
+
+pub struct Mutation {
+    pub date: Date,
+    pub at: Timestamp,
+    pub label: String,
+    pub detail: String,
+    pub branch_name: String,
+    pub order_id: Option<u64>,
+    /// Positive = money in, negative = money out.
+    pub amount: i64,
+    pub balance: i64,
 }
 
 impl CashFlow {
@@ -220,14 +235,83 @@ pub async fn cash_flow(scope: &ShopScope, period: Period) -> laravel::Result<Cas
             .sum::<i64>()
             + paid_sum(scope, branch.id, start, period.from).await?
             - expense_sum(scope, branch.id, start, period.from).await?;
-        flow.capital += mine
+        let first_id = mine.iter().min_by_key(|e| (e.entry_date, e.id)).map(|e| e.id);
+        for e in mine
             .iter()
             .filter(|e| e.entry_date >= period.from && e.entry_date < period.to)
-            .map(|e| e.amount)
-            .sum::<i64>();
+        {
+            flow.capital += e.amount;
+            flow.mutations.push(Mutation {
+                date: e.entry_date,
+                at: e.created_at,
+                label: if Some(e.id) == first_id {
+                    "Modal awal"
+                } else {
+                    "Tambah modal"
+                }
+                .to_owned(),
+                detail: e.note.clone().unwrap_or_default(),
+                branch_name: branch.name.clone(),
+                order_id: None,
+                amount: e.amount,
+                balance: 0,
+            });
+        }
         let counted_from = start.max(period.from);
-        flow.revenue += paid_sum(scope, branch.id, counted_from, period.to).await?;
-        flow.expenses += expense_sum(scope, branch.id, counted_from, period.to).await?;
+        if counted_from >= period.to {
+            continue;
+        }
+        let tz = scope.shop.timezone.as_str();
+        let paid = base(scope, Some(branch.id))
+            .with(Order::customer)
+            .filter(
+                Order::pay_status.eq(PayStatus::Lunas)
+                    & Order::paid_at.ge(shop_day_start(counted_from, tz))
+                    & Order::paid_at.lt(shop_day_start(period.to, tz)),
+            )
+            .get()
+            .await?;
+        for o in &paid {
+            let Some(at) = o.paid_at else { continue };
+            flow.revenue += i64::from(o.total);
+            flow.mutations.push(Mutation {
+                date: local_date(at, tz),
+                at,
+                label: format!("Order {}", o.code),
+                detail: o.customer.name.clone(),
+                branch_name: branch.name.clone(),
+                order_id: Some(o.id),
+                amount: i64::from(o.total),
+                balance: 0,
+            });
+        }
+        let spent = Expense::for_shop(scope)
+            .filter(
+                Expense::branch_id.eq(branch.id)
+                    & Expense::expense_date.ge(counted_from)
+                    & Expense::expense_date.lt(period.to),
+            )
+            .get()
+            .await?;
+        for e in spent {
+            flow.expenses += i64::from(e.amount);
+            flow.mutations.push(Mutation {
+                date: e.expense_date,
+                at: e.created_at,
+                label: e.category.label().to_owned(),
+                detail: e.note.unwrap_or_default(),
+                branch_name: branch.name.clone(),
+                order_id: None,
+                amount: -i64::from(e.amount),
+                balance: 0,
+            });
+        }
+    }
+    flow.mutations.sort_by_key(|m| (m.date, m.at));
+    let mut balance = flow.opening;
+    for m in &mut flow.mutations {
+        balance += m.amount;
+        m.balance = balance;
     }
     Ok(flow)
 }
