@@ -76,6 +76,32 @@ impl OfficialWaEvent {
     }
 }
 
+/// Manual `wa.me` message for an unused stamp-card reward voucher, sent from the customer page.
+pub const REWARD_TEMPLATE_KEY: &str = "hadiah_voucher";
+pub const DEFAULT_REWARD_TEMPLATE: &str = "Halo {nama}, ini dari {toko}.\nSelamat, kamu dapat hadiah kartu stempel: {hadiah}.\nKode voucher: {kode_voucher}\nBerlaku sampai {berlaku_sampai}. Masukkan kode ini di kolom voucher saat order berikutnya.\nLihat kartu stempel: {link_kartu}";
+
+pub struct RewardNoticeInput<'a> {
+    pub customer_name: &'a str,
+    pub shop_name: &'a str,
+    pub reward: &'a str,
+    pub voucher_code: &'a str,
+    pub valid_until: Option<&'a str>,
+    pub card_url: Option<&'a str>,
+}
+
+pub fn build_reward_message(template: Option<&str>, input: &RewardNoticeInput<'_>) -> String {
+    let vars = [
+        ("{nama_lengkap}", full_name(input.customer_name)),
+        ("{nama}", first_name(input.customer_name)),
+        ("{toko}", input.shop_name.to_owned()),
+        ("{hadiah}", input.reward.to_owned()),
+        ("{kode_voucher}", input.voucher_code.to_owned()),
+        ("{berlaku_sampai}", input.valid_until.unwrap_or("-").to_owned()),
+        ("{link_kartu}", input.card_url.unwrap_or("-").to_owned()),
+    ];
+    fill_template(template.unwrap_or(DEFAULT_REWARD_TEMPLATE), &vars)
+}
+
 pub const WA_TEMPLATE_MIN_LEN: usize = 10;
 pub const WA_TEMPLATE_MAX_LEN: usize = 1000;
 
@@ -336,6 +362,7 @@ pub fn build_manual_wa_link(
 #[derive(Clone, Debug, Default)]
 pub struct ManualTemplates {
     pub templates: std::collections::HashMap<&'static str, String>,
+    pub reward: Option<String>,
     pub timezone: String,
 }
 
@@ -345,18 +372,21 @@ impl ManualTemplates {
             .filter(crate::models::ShopWaTemplate::shop_id.eq(shop.id))
             .get()
             .await?;
-        let templates = rows
-            .into_iter()
-            .filter_map(|r| {
-                let event = CustomerNoticeEvent::parse(&r.event)?;
-                let tpl = r.template.filter(|t| !t.trim().is_empty())?;
-                Some((event.key(), tpl))
-            })
-            .collect();
-        Ok(Self {
-            templates,
+        let mut out = Self {
             timezone: shop.timezone.clone(),
-        })
+            ..Self::default()
+        };
+        for r in rows {
+            let Some(tpl) = r.template.filter(|t| !t.trim().is_empty()) else {
+                continue;
+            };
+            if r.event == REWARD_TEMPLATE_KEY {
+                out.reward = Some(tpl);
+            } else if let Some(event) = CustomerNoticeEvent::parse(&r.event) {
+                out.templates.insert(event.key(), tpl);
+            }
+        }
+        Ok(out)
     }
 
     pub fn get(&self, event: CustomerNoticeEvent) -> Option<&str> {
@@ -458,9 +488,9 @@ pub fn pay_status_label(pay_status: PayStatus) -> &'static str {
 }
 
 /// Normalize editor input: empty or identical to the default means "use default" (`None`).
-pub fn normalize_shop_template_input(event: CustomerNoticeEvent, raw: &str) -> Option<String> {
+pub fn normalize_shop_template_input(default: &str, raw: &str) -> Option<String> {
     let trimmed = raw.replace("\r\n", "\n").trim().to_owned();
-    if trimmed.is_empty() || trimmed == event.default_manual_template().trim() {
+    if trimmed.is_empty() || trimmed == default.trim() {
         None
     } else {
         Some(trimmed)

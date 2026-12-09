@@ -11,6 +11,8 @@ const WA_PRESETS: Record<string, Record<string, string>> = {
             'Halo {nama}, selamat {salam_waktu}!\nSepatu untuk order *{kode}* dari *{toko}* lagi dalam perjalanan diantar ke tempatmu.\n\nLayanan: {layanan}\nTotal: *{total}* ({status_bayar})\n\nDetail order:\n{link_lacak}',
         selesai:
             'Halo {nama}, order *{kode}* di *{toko}* sudah *selesai*!\nTerima kasih sudah percaya cuci sepatu di tempat kami.\n\nKalau berkenan, yuk tulis ulasan singkat atau cek notanya di sini:\n{link_lacak}',
+        hadiah_voucher:
+            'Halo {nama}, ada kabar seru dari *{toko}*!\nKartu stempelmu dapat hadiah *{hadiah}*.\n\nKode voucher: *{kode_voucher}*\nBerlaku sampai {berlaku_sampai}. Masukkan kodenya di kolom voucher waktu order berikutnya ya.\n\nCek kartu stempelmu di sini:\n{link_kartu}',
     },
     hangat: {
         diterima:
@@ -22,6 +24,8 @@ const WA_PRESETS: Record<string, Record<string, string>> = {
             'Halo {nama}, kurir kami sedang meluncur mengantar sepatumu! 🚚👟\n\n🧾 Order: *{kode}* ({toko})\n🧼 Layanan: {layanan}\n💳 Total: *{total}* ({status_bayar})\n\nDetail order:\n{link_lacak}',
         selesai:
             'Order *{kode}* di *{toko}* sudah selesai! 🎉\nTerima kasih banyak sudah mencuci sepatu bersama kami 🙏\n\nBantu kami jadi lebih baik dengan ulasan singkatmu di sini ya:\n{link_lacak}',
+        hadiah_voucher:
+            'Selamat, {nama}! 🎉\nKartu stempelmu di *{toko}* dapat hadiah *{hadiah}* 🎁\n\n🏷️ Kode voucher: *{kode_voucher}*\n📅 Berlaku sampai {berlaku_sampai}\n\nMasukkan kodenya di kolom voucher waktu order berikutnya ya 👟✨\nKartu stempelmu:\n{link_kartu}',
     },
     profesional: {
         diterima:
@@ -32,6 +36,8 @@ const WA_PRESETS: Record<string, Record<string, string>> = {
         diantar:
             'Selamat {salam_waktu}, {nama_lengkap}.\nSepatu untuk order *{kode}* dari *{toko}* sedang dalam proses pengantaran.\n• Layanan: {layanan}\n• Total: {total} ({status_bayar})\nDetail: {link_lacak}',
         selesai: 'Order *{kode}* di *{toko}* telah *Selesai*. Terima kasih.\nNota & ulasan: {link_lacak}',
+        hadiah_voucher:
+            'Halo {nama_lengkap}.\nHadiah kartu stempel *{toko}*: *{hadiah}*.\n• Kode voucher: *{kode_voucher}*\n• Berlaku sampai: {berlaku_sampai}\nGunakan kode saat order berikutnya. Kartu stempel: {link_kartu}',
     },
 };
 

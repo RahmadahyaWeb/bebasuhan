@@ -13,8 +13,8 @@ use crate::models::{ShopWaTemplate, User};
 use crate::support::format::rupiah;
 use crate::support::tenant::ShopScope;
 use crate::support::wa_templates::{
-    CUSTOMER_NOTICE_EVENTS, ManualTemplates, WA_TEMPLATE_MAX_LEN, normalize_shop_template_input, shop_track_url,
-    time_greeting_period, validate_manual_template,
+    CUSTOMER_NOTICE_EVENTS, DEFAULT_REWARD_TEMPLATE, ManualTemplates, REWARD_TEMPLATE_KEY, WA_TEMPLATE_MAX_LEN,
+    normalize_shop_template_input, shop_track_url, time_greeting_period, validate_manual_template,
 };
 
 #[laravel::input]
@@ -25,6 +25,7 @@ pub struct WaTemplatesForm {
     pub tpl_siap_diambil: Option<String>,
     pub tpl_diantar: Option<String>,
     pub tpl_selesai: Option<String>,
+    pub tpl_hadiah_voucher: Option<String>,
 }
 
 impl WaTemplatesForm {
@@ -34,7 +35,8 @@ impl WaTemplatesForm {
             "lunas" => self.tpl_lunas.as_deref(),
             "siap_diambil" => self.tpl_siap_diambil.as_deref(),
             "diantar" => self.tpl_diantar.as_deref(),
-            _ => self.tpl_selesai.as_deref(),
+            "selesai" => self.tpl_selesai.as_deref(),
+            _ => self.tpl_hadiah_voucher.as_deref(),
         }
         .unwrap_or("")
     }
@@ -71,6 +73,17 @@ pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) ->
             }
         })
         .collect();
+    let reward_event = EventView {
+        key: REWARD_TEMPLATE_KEY,
+        label: "Hadiah voucher",
+        description: "Saat staf menekan Kirim WA di voucher hadiah kartu stempel (halaman pelanggan).",
+        is_custom: saved.reward.is_some(),
+        draft: saved
+            .reward
+            .clone()
+            .unwrap_or_else(|| DEFAULT_REWARD_TEMPLATE.to_owned()),
+        default_text: DEFAULT_REWARD_TEMPLATE,
+    };
 
     let sample = serde_json::json!({
         "{nama}": "Dina",
@@ -84,12 +97,17 @@ pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) ->
         "{status_bayar_lunas}": "Lunas",
         "{estimasi}": "Sab, 5 Des",
         "{link_lacak}": shop_track_url(&scope.shop.slug, "CONTOH-TOKEN-LACAK"),
+        "{hadiah}": "Diskon 20%",
+        "{kode_voucher}": "HADIAH-7Q4M2X",
+        "{berlaku_sampai}": "7 Jan, 15.27",
+        "{link_kartu}": shop_track_url(&scope.shop.slug, "CONTOH-TOKEN-LACAK"),
     });
 
     Ok(view(
         "dashboard.wa_templates.edit",
         data! {
             events,
+            reward_event,
             sample => sample.to_string(),
             max_len => WA_TEMPLATE_MAX_LEN,
             shop_name => scope.shop.name.clone(),
@@ -106,7 +124,9 @@ pub async fn update(
 
     let entries: Vec<(&'static str, Option<String>)> = CUSTOMER_NOTICE_EVENTS
         .iter()
-        .map(|&event| (event.key(), normalize_shop_template_input(event, form.raw(event.key()))))
+        .map(|&event| (event.key(), event.default_manual_template()))
+        .chain([(REWARD_TEMPLATE_KEY, DEFAULT_REWARD_TEMPLATE)])
+        .map(|(key, default)| (key, normalize_shop_template_input(default, form.raw(key))))
         .collect();
 
     for (key, template) in &entries {

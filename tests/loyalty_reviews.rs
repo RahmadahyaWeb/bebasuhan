@@ -146,7 +146,7 @@ async fn stamp_card_issues_a_voucher_per_milestone(app: Application) -> laravel:
         .assert_see("Contoh kartu pelanggan");
 
     // Unused reward vouchers are listed on the customer page with a prefilled WA link.
-    let code = &rewards[0].code;
+    let code = &rewards.iter().find(|v| v.value == 10).expect("10% reward").code;
     app.get(format!("/pelanggan/{}", order.customer_id))
         .header("host", APP_HOST)
         .acting_as(&fx.staff)
@@ -155,6 +155,27 @@ async fn stamp_card_issues_a_voucher_per_milestone(app: Application) -> laravel:
         .assert_see("Voucher hadiah belum dipakai")
         .assert_see(code)
         .assert_see(&format!("Kode%20voucher%3A%20{code}"));
+
+    // The owner's "Hadiah voucher" template replaces the default text.
+    app.post("/template-wa")
+        .header("host", APP_HOST)
+        .acting_as(&fx.owner)
+        .form([("tpl_hadiah_voucher", "Bonus {hadiah} pakai {kode_voucher}")])
+        .await
+        .assert_redirect_to("/template-wa");
+    app.get("/template-wa")
+        .header("host", APP_HOST)
+        .acting_as(&fx.owner)
+        .await
+        .assert_ok()
+        .assert_see("Hadiah voucher")
+        .assert_see("Bonus {hadiah} pakai {kode_voucher}");
+    app.get(format!("/pelanggan/{}", order.customer_id))
+        .header("host", APP_HOST)
+        .acting_as(&fx.staff)
+        .await
+        .assert_ok()
+        .assert_see(&format!("text=Bonus%20Diskon%2010%25%20pakai%20{code}"));
 
     // Staff can reset a card; another tenant cannot.
     let other = shop_fixture("loy-multi-b", "LOB", Plan::Pro).await?;

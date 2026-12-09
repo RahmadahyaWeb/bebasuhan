@@ -13,7 +13,9 @@ use crate::support::format::{format_date_id, format_datetime_tz, local_date, tod
 use crate::support::order_status::{label_of, load_shop_stages};
 use crate::support::segments::{Segment, parse_tags};
 use crate::support::tenant::ShopScope;
-use crate::support::wa_templates::{shop_track_url, wa_me_link};
+use crate::support::wa_templates::{
+    ManualTemplates, RewardNoticeInput, build_reward_message, shop_track_url, wa_me_link,
+};
 
 #[laravel::query]
 pub struct CustomerQuery {
@@ -233,10 +235,21 @@ pub async fn show(
         None => Vec::new(),
     };
     let track_url = orders.first().map(|o| shop_track_url(&scope.shop.slug, &o.track_token));
+    let wa_templates = ManualTemplates::load(&scope.shop).await?;
     let reward_rows: Vec<_> = rewards
         .iter()
         .map(|r| {
-            let text = reward_wa_text(&customer.name, &scope.shop.name, r, track_url.as_deref());
+            let text = build_reward_message(
+                wa_templates.reward.as_deref(),
+                &RewardNoticeInput {
+                    customer_name: &customer.name,
+                    shop_name: &scope.shop.name,
+                    reward: &r.value_label,
+                    voucher_code: &r.code,
+                    valid_until: r.expires_label.as_deref(),
+                    card_url: track_url.as_deref(),
+                },
+            );
             data! {
                 code => r.code.clone(),
                 value_label => r.value_label.clone(),
@@ -273,22 +286,6 @@ pub async fn show(
             orders => order_rows,
         },
     ))
-}
-
-fn reward_wa_text(customer: &str, shop: &str, reward: &loyalty::RewardView, track_url: Option<&str>) -> String {
-    let mut lines = vec![
-        format!("Halo Kak {customer}, ini dari {shop}."),
-        format!("Selamat, Kakak dapat hadiah kartu stempel: {}.", reward.value_label),
-        format!("Kode voucher: {}", reward.code),
-    ];
-    lines.push(match &reward.expires_label {
-        Some(until) => format!("Berlaku sampai {until}. Masukkan kode ini di kolom voucher saat order berikutnya."),
-        None => "Masukkan kode ini di kolom voucher saat order berikutnya.".to_owned(),
-    });
-    if let Some(url) = track_url {
-        lines.push(format!("Lihat kartu stempel: {url}"));
-    }
-    lines.join("\n")
 }
 
 // The row always exists for a shop's own customer; this only keeps the page alive on a race with a delete.

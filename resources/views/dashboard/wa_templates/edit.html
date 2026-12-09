@@ -41,6 +41,8 @@
     {% for ev in events %}
         {{ event_section(ev, error("tpl_" ~ ev.key), old("tpl_" ~ ev.key, ev.draft), max_len, shop_name) }}
     {% endfor %}
+    {%- set reward_variables = [["{nama}","Nama depan"],["{nama_lengkap}","Nama lengkap"],["{toko}","Nama toko"],["{hadiah}","Hadiah"],["{kode_voucher}","Kode voucher"],["{berlaku_sampai}","Batas berlaku"],["{link_kartu}","Link kartu stempel"]] %}
+    {{ event_section(reward_event, error("tpl_" ~ reward_event.key), old("tpl_" ~ reward_event.key, reward_event.draft), max_len, shop_name, variables=reward_variables) }}
 
     <div class="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-10 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
         {% call button(type="submit", size="touch", attrs={"class": "w-full sm:w-auto sm:min-w-44"}) %}Simpan template{% endcall %}
