@@ -50,6 +50,18 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
     paid_on(&mut old, add_days(today, -10)).await?;
     let (mut fresh, _) = order_with_pairs(&fx, &fx.branch, "CAP-AAAAA2", OrderStatus::Selesai, 3).await?;
     paid_on(&mut fresh, today).await?;
+    // Recorded before the capital but dated the same day: still listed after the opening balance.
+    app.post("/pengeluaran")
+        .header("host", APP_HOST)
+        .acting_as(&fx.owner)
+        .form([
+            ("category", "listrik"),
+            ("amount", "10000"),
+            ("expense_date", start.as_str()),
+            ("branch_id", a.as_str()),
+        ])
+        .await
+        .assert_redirect();
     app.post("/modal")
         .header("host", APP_HOST)
         .acting_as(&fx.owner)
@@ -82,7 +94,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
     let flow = reports::cash_flow(&scope, only_a).await?;
     assert_eq!(
         (flow.opening, flow.capital, flow.revenue, flow.expenses, flow.closing()),
-        (1_000_000, 0, 150_000, 200_000, 950_000)
+        (990_000, 0, 150_000, 200_000, 940_000)
     );
 
     // A period that starts before the opening balance counts from the opening date.
@@ -97,7 +109,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
     .await?;
     assert_eq!(
         (wide.opening, wide.capital, wide.revenue, wide.closing()),
-        (0, 1_000_000, 150_000, 950_000)
+        (0, 1_000_000, 150_000, 940_000)
     );
     assert_eq!(wide.since, Some(add_days(today, -5)));
     // Kartu mutasi: oldest first, the pre-capital order left out, running balance ends at the closing.
@@ -110,8 +122,9 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         rows,
         vec![
             ("Modal awal", 1_000_000, 1_000_000),
-            ("Order CAP-AAAAA2", 150_000, 1_150_000),
-            ("Gaji", -200_000, 950_000),
+            ("Listrik", -10_000, 990_000),
+            ("Order CAP-AAAAA2", 150_000, 1_140_000),
+            ("Gaji", -200_000, 940_000),
         ]
     );
     assert_eq!(wide.untracked, vec![branch_b.name.clone()]);
@@ -122,7 +135,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         .with_session(json!({ "active_branch_id": fx.branch.id }))
         .await
         .assert_ok()
-        .assert_see("Rp950.000")
+        .assert_see("Rp940.000")
         .assert_see("Modal awal")
         .assert_see("Uang laci");
     app.get("/laporan")
@@ -132,7 +145,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         .await
         .assert_ok()
         .assert_see("Arus kas")
-        .assert_see("Rp950.000")
+        .assert_see("Rp940.000")
         .assert_see("Kartu mutasi")
         .assert_see("Order CAP-AAAAA2")
         .assert_dont_see("Order CAP-AAAAA1");
@@ -171,7 +184,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         ])
         .await
         .assert_redirect_to("/modal");
-    assert_eq!(reports::cash_flow(&scope, only_a).await?.closing(), 1_450_000);
+    assert_eq!(reports::cash_flow(&scope, only_a).await?.closing(), 1_440_000);
 
     // Another tenant gets 404 and cannot use a foreign branch.
     let other = shop_fixture("cap-flow-b", "CAQ", Plan::Pro).await?;

@@ -307,7 +307,9 @@ pub async fn cash_flow(scope: &ShopScope, period: Period) -> laravel::Result<Cas
             });
         }
     }
-    flow.mutations.sort_by_key(|m| (m.date, m.at));
+    // Capital opens the day it is dated, before that day's orders and expenses.
+    flow.mutations
+        .sort_by_key(|m| (m.date, !(m.order_id.is_none() && m.amount > 0), m.at));
     let mut balance = flow.opening;
     for m in &mut flow.mutations {
         balance += m.amount;

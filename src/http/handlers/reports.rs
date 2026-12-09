@@ -9,7 +9,7 @@ use crate::actions::reports;
 use crate::http::handlers::dashboard;
 use crate::http::handlers::expenses::{month_heading, pick_month};
 use crate::models::User;
-use crate::support::format::{add_days, format_date_short_id, month_short_id, today_in};
+use crate::support::format::{add_days, format_date_short_id, local_date, month_short_id, today_in};
 use crate::support::tenant::ShopScope;
 
 #[laravel::query]
@@ -145,7 +145,7 @@ pub async fn index(
             })
             .collect()
     };
-    let chart_max = buckets.iter().map(|b| b.2.max(b.3)).max().unwrap_or(0).max(1);
+    let chart_max = nice_ceiling(buckets.iter().map(|b| b.2.max(b.3)).max().unwrap_or(0));
     let label_every = if buckets.len() > 12 { 7 } else { 1 };
     let chart: Vec<_> = buckets
         .iter()
@@ -196,6 +196,7 @@ pub async fn index(
                 id => u.order.id,
                 code => u.order.code.clone(),
                 customer => u.customer_name.clone(),
+                since => format_date_short_id(local_date(u.order.created_at, &scope.shop.timezone)),
                 pay => u.order.pay_status.label(),
                 total => u.order.total,
             }
@@ -259,6 +260,7 @@ pub async fn index(
             exports,
             cash => cash_view,
             chart,
+            axis => [chart_max, chart_max / 2].map(rupiah_short),
             has_activity,
             by_month => r.days.len() > 62,
             categories,
@@ -278,4 +280,54 @@ pub async fn index(
             unpaid_total => r.unpaid_total,
         },
     ))
+}
+
+/// Round a chart's top value up to 1, 2, 2.5 or 5 × 10ⁿ so the top and middle gridlines read as clean amounts.
+fn nice_ceiling(max: i64) -> i64 {
+    if max <= 0 {
+        return 1;
+    }
+    let mut unit = 1_i64;
+    while unit * 10 <= max {
+        unit *= 10;
+    }
+    [1, 2, 5, 10]
+        .into_iter()
+        .map(|m| m * unit)
+        .chain([unit * 5 / 2])
+        .filter(|v| *v >= max)
+        .min()
+        .unwrap_or(unit * 10)
+}
+
+/// "Rp1,5 jt", "Rp750 rb": axis labels only, totals stay exact.
+fn rupiah_short(amount: i64) -> String {
+    let (value, unit) = match amount {
+        a if a >= 1_000_000_000 => (a as f64 / 1e9, " M"),
+        a if a >= 1_000_000 => (a as f64 / 1e6, " jt"),
+        a if a >= 1_000 => (a as f64 / 1e3, " rb"),
+        a => (a as f64, ""),
+    };
+    let text = format!("{value:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.').replace('.', ",");
+    format!("Rp{text}{unit}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chart_axis_rounds_to_readable_amounts() {
+        assert_eq!(nice_ceiling(0), 1);
+        assert_eq!(nice_ceiling(1_400_000), 2_000_000);
+        assert_eq!(nice_ceiling(2_100_000), 2_500_000);
+        assert_eq!(nice_ceiling(30_000), 50_000);
+        assert_eq!(nice_ceiling(100_000), 100_000);
+        assert_eq!(rupiah_short(1_250_000), "Rp1,25 jt");
+        assert_eq!(rupiah_short(2_500_000), "Rp2,5 jt");
+        assert_eq!(rupiah_short(2_000_000), "Rp2 jt");
+        assert_eq!(rupiah_short(750_000), "Rp750 rb");
+        assert_eq!(rupiah_short(500), "Rp500");
+    }
 }
