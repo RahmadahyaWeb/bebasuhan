@@ -66,42 +66,60 @@
         </details>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-        <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="summary-heading">
-            <h2 id="summary-heading" class="text-sm text-muted-foreground">Laba bersih</h2>
-            <p class="mt-1 font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if net_profit < 0 }}">{{ net_profit|rupiah }}</p>
+    {#- Bento: the two answers an owner opens this page for (profit, cash) get the big cells; counts get small ones. -#}
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <section class="col-span-2 flex flex-col rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="summary-heading">
+            <h2 id="summary-heading" class="flex min-h-11 items-center text-sm text-muted-foreground">Laba bersih</h2>
+            <p class="font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if net_profit < 0 }}">{{ net_profit|rupiah }}</p>
             <p class="mt-1 text-sm text-muted-foreground">Omzet lunas dikurangi pengeluaran di periode ini.</p>
-            <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border pt-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Omzet lunas</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ revenue|rupiah }}</dd></div>
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Pengeluaran</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ expenses|rupiah }}</dd></div>
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Rata-rata per order lunas</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ avg_ticket|rupiah }}</dd></div>
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Order lunas</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ paid_orders }} order</dd></div>
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Order masuk</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ orders }} order</dd></div>
-                <div><dt class="text-[13px] leading-4 text-muted-foreground">Sepatu masuk</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ pairs }} pasang</dd></div>
+            <dl class="mt-auto grid gap-3 pt-5 text-sm tabular-nums">
+                <div>
+                    <div class="flex justify-between gap-3"><dt>Omzet lunas</dt><dd class="font-semibold">{{ revenue|rupiah }}</dd></div>
+                    <span class="mt-1.5 block h-2 rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full bg-foreground" style="width: {{ revenue_w }}%"></span></span>
+                </div>
+                <div>
+                    <div class="flex justify-between gap-3"><dt>Pengeluaran</dt><dd class="font-semibold">{{ expenses|rupiah }}</dd></div>
+                    <span class="mt-1.5 block h-2 rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full bg-muted-foreground/45" style="width: {{ expenses_w }}%"></span></span>
+                </div>
             </dl>
         </section>
-        <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="cash-heading">
-            <div class="flex flex-wrap items-center justify-between gap-x-4">
-                <h2 id="cash-heading" class="font-heading text-xl font-semibold tracking-tight">Arus kas</h2>
+
+        <section class="col-span-2 flex flex-col rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="cash-heading">
+            <div class="flex min-h-11 items-center justify-between gap-x-4">
+                <h2 id="cash-heading" class="text-sm text-muted-foreground">Saldo kas{% if cash.tracked and not cash.before_start %} · {{ cash.closing_label }}{% endif %}</h2>
                 <a href="/modal" class="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">Modal & saldo</a>
             </div>
             {% if cash.tracked and cash.before_start %}
-                <p class="mt-2 max-w-prose text-sm text-muted-foreground">Modal pertama dicatat {{ cash.first_label }}, sesudah periode ini. Saldo kas baru dihitung mulai tanggal itu.</p>
+                <p class="font-heading text-2xl font-semibold">Belum dihitung</p>
+                <p class="mt-1 max-w-prose text-sm text-muted-foreground">Modal pertama dicatat {{ cash.first_label }}, sesudah periode ini. Saldo kas baru dihitung mulai tanggal itu.</p>
             {% elif cash.tracked %}
-                <dl class="mt-3 grid gap-2 text-sm tabular-nums">
-                    <div class="flex justify-between gap-3"><dt class="text-muted-foreground">Saldo awal · {{ cash.opening_label }}</dt><dd class="font-medium">{{ cash.opening|rupiah }}</dd></div>
-                    {% if cash.capital %}<div class="flex justify-between gap-3"><dt>+ Modal masuk</dt><dd class="font-medium">{{ cash.capital|rupiah }}</dd></div>{% endif %}
-                    <div class="flex justify-between gap-3"><dt>+ Omzet lunas</dt><dd class="font-medium">{{ cash.revenue|rupiah }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>− Pengeluaran</dt><dd class="font-medium">{{ cash.expenses|rupiah }}</dd></div>
-                    <div class="flex justify-between gap-3 border-t border-border pt-2 text-base"><dt class="font-semibold">Saldo akhir · {{ cash.closing_label }}</dt><dd class="font-semibold {{ 'text-destructive' if cash.closing < 0 }}">{{ cash.closing|rupiah }}</dd></div>
+                <p class="font-heading text-[32px] leading-10 font-semibold tabular-nums {{ 'text-destructive' if cash.closing < 0 }}">{{ cash.closing|rupiah }}</p>
+                <p class="mt-1 text-sm text-muted-foreground">{% if cash.since %}Dihitung mulai modal pertama, {{ cash.since }}.{% else %}Modal + omzet lunas − pengeluaran.{% endif %}</p>
+                <dl class="mt-auto grid gap-1.5 pt-5 text-sm tabular-nums">
+                    <div class="flex justify-between gap-3"><dt class="text-muted-foreground">Saldo awal · {{ cash.opening_label }}</dt><dd>{{ cash.opening|rupiah }}</dd></div>
+                    {% if cash.capital %}<div class="flex justify-between gap-3"><dt>+ Modal masuk</dt><dd>{{ cash.capital|rupiah }}</dd></div>{% endif %}
+                    <div class="flex justify-between gap-3"><dt>+ Omzet lunas</dt><dd>{{ cash.revenue|rupiah }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>− Pengeluaran</dt><dd>{{ cash.expenses|rupiah }}</dd></div>
                 </dl>
-                {% if cash.since %}<p class="mt-3 text-sm text-muted-foreground">Dihitung mulai modal pertama dicatat, {{ cash.since }}.</p>{% endif %}
-                {% if cash.untracked|length > 0 %}<p class="mt-3 text-sm text-muted-foreground">Cabang {{ cash.untracked|join(", ") }} belum punya modal, jadi belum ikut dihitung.</p>{% endif %}
+                {% if cash.untracked|length > 0 %}<p class="mt-3 text-[13px] text-muted-foreground">Cabang {{ cash.untracked|join(", ") }} belum punya modal, jadi belum ikut dihitung.</p>{% endif %}
             {% else %}
-                <p class="mt-2 max-w-prose text-sm text-muted-foreground">Catat modal awal dulu. Setelah itu saldo kas di sini dihitung sendiri dari modal, order lunas, dan pengeluaran.</p>
-                {% call link_button("/modal", variant="primary", size="touch", attrs={"class": "mt-4"}) %}Catat modal awal{% endcall %}
+                <p class="font-heading text-2xl font-semibold">Belum ada modal</p>
+                <p class="mt-1 max-w-prose text-sm text-muted-foreground">Catat modal awal dulu. Setelah itu saldo kas dihitung sendiri dari modal, order lunas, dan pengeluaran.</p>
+                <div class="mt-auto pt-4">{% call link_button("/modal", variant="primary", size="touch") %}Catat modal awal{% endcall %}</div>
             {% endif %}
         </section>
+
+        {% for t in [
+            {"label": "Order lunas", "value": paid_orders ~ " order"},
+            {"label": "Rata-rata per order", "value": avg_ticket|rupiah},
+            {"label": "Order masuk", "value": orders ~ " order"},
+            {"label": "Sepatu masuk", "value": pairs ~ " pasang"},
+        ] %}
+            <div class="rounded-2xl border border-border bg-card p-4">
+                <p class="text-[13px] leading-4 text-muted-foreground">{{ t.label }}</p>
+                <p class="mt-2 text-xl font-semibold tabular-nums">{{ t.value }}</p>
+            </div>
+        {% endfor %}
     </div>
 
     <section aria-labelledby="chart-heading">

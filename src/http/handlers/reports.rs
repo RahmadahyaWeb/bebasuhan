@@ -267,6 +267,8 @@ pub async fn index(
             monthly,
             avg_ticket => if r.paid_orders > 0 { r.revenue / r.paid_orders } else { 0 },
             paid_orders => r.paid_orders,
+            revenue_w => r.revenue * 100 / r.revenue.max(r.expenses).max(1),
+            expenses_w => r.expenses * 100 / r.revenue.max(r.expenses).max(1),
             revenue => r.revenue,
             expenses => r.expenses,
             net_profit => r.net_profit,

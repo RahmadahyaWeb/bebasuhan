@@ -144,7 +144,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         .with_session(json!({ "active_branch_id": fx.branch.id }))
         .await
         .assert_ok()
-        .assert_see("Arus kas")
+        .assert_see("Saldo kas")
         .assert_see("Rp940.000")
         .assert_see("Kartu mutasi")
         .assert_see("Order CAP-AAAAA2")
@@ -167,7 +167,7 @@ async fn capital_sets_the_cash_balance(app: Application) -> laravel::Result<()> 
         .await
         .assert_ok()
         .assert_see("sesudah periode ini")
-        .assert_dont_see("Saldo akhir");
+        .assert_see("Belum dihitung");
 
     let entry = CapitalEntry::query()
         .filter(CapitalEntry::shop_id.eq(fx.shop.id))
